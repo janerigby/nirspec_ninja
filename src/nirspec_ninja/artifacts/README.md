@@ -75,3 +75,43 @@ PYTHONPATH=src python -m pytest tests/test_artifact_pipeline.py -q
 
 It checks file/array score equivalence, actual default PNG creation without
 mutating SCI, and Stage 3 median/max propagation with detector-specific membership.
+
+## LEGGOS IFU quality reports
+
+The patched LEGGOS Detector1 worker scores its final cleaned `_rate.fits`
+using the final refined mask and returned image arrays. PNGs default on and are
+saved alongside RATEs in `L2a/sci` and `L2a/bkg`; the fixed-slit branch does not
+run this check. Set `save_artifact_png = False` in the patched LEGGOS script to
+disable PNGs.
+
+Each target/position has `L2a/artifact_scores.csv`, including science and
+background input RATEs. The batch drivers write `artifact_scores_all.csv` at
+the reduction root for the selected targets. Both reports put the largest
+available glow or column scores first; unavailable scores are blank and sort
+last. This ordering is for inspection, not an automatic rejection criterion.
+Rows retain unsupported, uncleaned, unscored, stale, or missing inputs. Leak
+calibrations deliberately excluded from Detector1 are excluded from this
+inventory. Scoring currently supports only full-frame PRISM/NRS1 IFU data.
+
+CSV columns are `target`, `role`, `rate_file`, `detector`, `grating`, `filter`,
+`glow_score`, `column_score`, `status`, `error`, and `diagnostic_png`. Reports
+are replaced atomically by the parent process and contain one row per absolute
+RATE path. Adjacent exposure records are validated against RATE and mask paths,
+sizes, modification times, and scoring version before reuse. Reports are also
+regenerated when Detector1 is disabled, without rescoring.
+
+To regenerate reports for existing reductions without running calibration:
+
+```sh
+python -m nirspec_ninja.artifacts.leggos /path/to/reduced/root --targets TARGET1 TARGET2
+```
+
+Add `--backfill` to score cleaned RATEs with missing/stale records. PNGs default
+on; add `--no-png` to disable them. This command checks only `L2a/sci` and
+`L2a/bkg`, and combines only the named targets. It never scores uncleaned RATEs.
+
+Short report/ordering/reuse test:
+
+```sh
+PYTHONPATH=src python -m pytest tests/test_leggos_artifacts.py -q
+```

@@ -4,6 +4,145 @@ These tools extract sky spectra and detect contaminating continuum sources in
 NIRSpec fixed-slit data. The fixed slits are always open during MSA and IFU
 observations, so their spectra can provide contemporaneous sky measurements.
 
+## DQ handling in median-background extraction
+
+`median_combine_level3_nirspecFS2` now excludes pixels carrying **DO_NOT_USE**
+or **NON_SCIENCE** before wavelength interpolation, medians, spatial scatter
+and MAD. Other DQ bits alone do not automatically reject a pixel. DQ is matched
+to each SCI by `EXTVER`, or by its HDU block in an unversioned file. Missing DQ
+is allowed, as in many pipeline S2Ds; malformed/ambiguous DQ causes an error.
+This applies automatically to the notebook's background extraction of S2D/CAL
+inputs. No earlier pipeline stage needs to be rerun to use existing DQ flags.
+
+Pixel flags are applied after defining the original edge/mostly-NaN row mask.
+They do not expand sparse flags into whole-row exclusion margins or change the
+wavelength grid. Input FITS and CSV naming, columns, units and header syntax
+are preserved. `frame.attrs['extraction_report']['pixel_rejections']` records
+counts without adding CSV header keywords. With no DQ or no rejected pixels,
+the background spectrum is unchanged.
+
+An optional **explicit** `artifact_mask_file` applies a boolean NPZ sidecar to
+a single-SCI S2D. There is no automatic nod-mask generation or discovery in the
+background default. The sidecar checks the full input-file SHA256, SCI EXTVER
+and mask shape before use. For a previously computed boolean exclusion mask:
+
+```python
+from nirspec_ninja.fixed_slit.background_masks import write_background_mask
+from nirspec_ninja.fixed_slit.extraction import median_combine_level3_nirspecFS2
+
+write_background_mask(infile, maskfile, mask)  # refuses to overwrite a sidecar
+frame = median_combine_level3_nirspecFS2(
+    str(infile), 'S200A1', str(output_dir) + '/', artifact_mask_file=maskfile)
+```
+
+See the [79-file mask-off/on test](../../../docs/experimental/BACKGROUND_NOD_ARTIFACTS.md#dq-fix-and-execution-test).
+The nod-aware background masks remain experimental; honoring DQ is now standard.
+
+## Known issue: across-slit moves and discrete sources
+
+The reduction was designed to measure zodiacal light, which is approximately
+uniform over these small pointing changes. A discrete source can instead move
+outside a fixed slit. Combining these different sky strips can dilute its flux
+and cause outlier rejection to discard real source pixels selectively with
+wavelength, creating artificial continuum breaks. Extracting the combined S2D
+cannot recover those rejected measurements.
+
+This is confirmed for VID08060009001/S200A2: the slit moves about0.8″ to either
+side of the source; CRF flags show rejection of its continuum below~3.83µm.
+The current55-source geometry audit finds22 products whose transverse pointing
+span exceeds their slit width; these are coverage risks, not22 confirmed failures.
+Existing source fluxes, spectral shapes, sizes and redshifts require review when
+the input pointings sample different source coverage.
+
+See the [concise extraction proposal](../../../docs/experimental/DISCRETE_SOURCE_EXTRACTION.md).
+The CAL source-extraction path below implements separate transverse groups.
+
+## CAL input for discrete sources
+
+**This is the default discrete-source path in the multiprocessing notebook and
+`wrap_extract_sources`.** The original paired CAL is required; missing CALs
+are reported as failures rather than silently using an already combined S2D.
+Background extraction continues to use the original products.
+
+Use `scripts/extract_cal_sources.py` for a selected source, or
+`scripts/extract_cal_source_sample.py` for sources in an existing assessment.
+These accept original CALs before Stage3 rejection, split different across-slit
+positions, and save a separate `<input>_<source>_S2DnodN.fits` for every group.
+`N` numbers transverse positions; a group may contain several along-slit nods.
+Only the brightest eligible position proceeds to 1D extraction by default.
+Off-source groups never contribute to its science arrays, noise or rejection.
+
+Pass `--reference-review` or `--radec` to keep the intended source position;
+without either, the single-source runner finds the strongest supported trace
+and assumes it is at that group's transverse slit center. Multiple sources in
+one slit require separate source IDs/coordinates. The sample runner uses the
+existing selected source positions, not the old spectral shapes.
+
+Example for the current assessment, processing only rank50:
+
+```sh
+PYTHONPATH=src python scripts/extract_cal_source_sample.py \
+  ~/AI_experiments/Temp/FS_source_assessment \
+  --cal-dir ~/AI_experiments/Temp/Nod_artifact \
+  --output /path/to/new_source_output --ranks 50
+```
+
+Each 2D FITS retains SCI, ERR, wavelength, weights, context, variance, WCS and
+member-exposure metadata. `NODGRP`, `SRCUSE` and `SRCOVR` identify the group,
+selection and transverse coverage; JSON records input hashes and membership.
+The selected 1D extraction retains the existing CSV columns, headers and units.
+Existing products are not overwritten. Redshift fitting is a separate step.
+
+Before resampling, CAL detector v2 checks detector residuals against the sky at
+the same WCS position in other nods. It pools repeated weak evidence with shared
+sky/flat uncertainty floors and exposure-specific flags. It uses no percentile
+quota. The generic Stage3 outlier step remains disabled in this grouped source
+path. Original detector-quality masks, including unreliable flats, are retained.
+Automatic post-combination nod-pattern masking is off in this path.
+
+**Policy: generic Level3 rejection stays off for discrete sources.** It clips
+valid undersampled trace ridges even without an across-slit move. In the bright
+VID01212008001/S400A1 test, disabling it restores about4.2–4.5% of2.5–4µm
+integrated flux, with per-bin recovery up to10%. Targeted CAL masks remain on;
+final combination still uses inverse-variance weights. Cached source products
+must record `S_OUTLIR=SKIPPED`. See the
+[policy, evidence and limits](../../../docs/experimental/FS_OUTLIER_REJECTION_POLICY.md).
+This policy does not switch rejection off in the zodiacal-background pipeline.
+
+The detector needs at least three distinct nod positions **within a transverse
+group**. Insufficient groups emit a warning and record a skip; they never borrow
+off-source pointings to make a rejection decision. Some artifacts remain below
+its thresholds. Validation so far is on PRISM; grating/source-scene validation
+remains limited. Counts and per-exposure decisions are written to
+`*_cal_artifacts.json`; CSV columns, units and header syntax are unchanged.
+
+Notebook source CSV names are preserved. Source-only S2Ds and all transverse
+groups are retained under `_cal_source_s2d/` in the source output directory,
+with content hashes/settings so changed CALs or code invalidate the cache.
+The extraction reports point to those products. Existing L3/background FITS
+are never edited. Use the source output directory when locating the corrected
+S2D for subsequent source review.
+
+`cal_artifact_detection=False` disables the detector; command-line runners use
+`--no-cal-artifacts`. `cal_based_sources=False` in `run_extract` (or
+`cal_based=False` in `wrap_extract_sources`) explicitly restores legacy
+combined-S2D extraction. The low-level `extract_source_s2d` remains available
+for that explicit S2D-only use. Group separation does not determine an exact transverse source
+position, correct slit losses or slit-illumination wavelength shifts, or model
+resampling covariance. The old S2D entry point remains for compatible products.
+
+## Experimental serendipitous-source assessment
+
+The multiprocessing notebook includes an optional `RUN_ASSESSMENT` step to
+analyze the existing extracted source spectra and write
+`ASSESSMENT.md` and review PNGs under the configured `FS_sources/` directory,
+with a clickable notebook report link. See [settings, products and limits](experimental/README.md#notebook-assessment-step).
+
+Source extraction, artifact masks, spatial classification and template review
+are **experimental and under development**. See [the code catalog](experimental/README.md)
+and the repository-root ASSESSMENT.md / RESTART_SOURCE_CLASSIFICATION.md.
+Existing import paths are retained; new report/batch glue is in `experimental/`.
+
 ## Detect sources
 
 The detector fits spatial profiles in rectified S2D spectra and reports source
@@ -221,11 +360,13 @@ beam products. Template coefficients are nonnegative; no additional fitted
 background is introduced. The measured `fnu,fnu_err` columns in Jy are used,
 not the extrapolated spectrum. Negative measurements remain in the fit.
 
-The default screening requires `trace_sig2 > 10` and `non-flat <= 6%`.
-Missing/nonfinite metrics are skipped. `source_threshold` is not used for
+Default screening requires `trace_sig2 > 10`. Non-flatness is diagnostic
+only; `--max-nonflat` enables an optional cut. Missing/nonfinite significance
+is skipped. `source_threshold` is not used for
 selection. The initial routine supports PRISM with local point-source and
-uniform-illumination resolving-power fits, restricted to 0.6–5.3 µm. Other
-gratings are reported skipped pending spectral-LSF calibration. These spectral
+uniform-illumination resolving-power fits, restricted to 0.6–5.3 µm.
+The default is point-source illumination; uniform is an explicit override.
+Other gratings are reported skipped pending spectral-LSF calibration. These spectral
 resolution fits are distinct from the spatial PSF reference. Along-slit source
 width does not determine across-slit illumination.
 
@@ -276,6 +417,30 @@ boundary solutions and χ² per used bin. Correlated resampling errors, fitted
 background uncertainty and wavelength-dependent aperture losses are not modeled;
 real-data/injection validation and template-family comparisons remain needed.
 
+## Source morphology and classification
+
+`scripts/review_source_spectra.py` produces human-review PNGs comparing local
+stellar/cool-dwarf templates with grizli galaxy suggestions. Cool-dwarf fits
+include all 429 models in the local Bobcat 2018 archive. Panels show residuals,
+redshift scores, coverage, and optional matching S2D/spatial PSF information.
+Supply `--output` and `--s2d-root`; see the classification document below for
+the command and scientific limitations. No source class is assigned.
+
+Successful source extractions also write `*_source_extract_morphology.json`,
+comparing the wavelength-dependent supplied PSF with intrinsic along-slit
+extension. This leaves extraction CSVs and spectral values unchanged. Labels
+are provisional; point-source compatibility does not establish a star.
+See [source classification](../../../SOURCE_CLASSIFICATION.md) for the proposed
+stellar/cool-dwarf/galaxy flow, local template audit and test limitations.
+
 ## Acknowledgments
 
 The original source detection code was written by Rosalía O'Brien.
+
+
+## Background nod-artifact experiment
+
+The source detector has also been tested experimentally for median-background
+extraction, using projected CAL-supported masks and an additional raw-sky veto.
+The background default is unchanged. See [results, limitations and proposed
+optional masking](../../../docs/experimental/BACKGROUND_NOD_ARTIFACTS.md).

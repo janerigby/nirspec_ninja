@@ -142,8 +142,11 @@ class NotebookStageSettingsTests(unittest.TestCase):
                          run_jwst_spec3=workers.run_jwst_spec3, run_extract=workers.run_extract, summarize_extract=Mock())
         for marker in ('if RUN_MASKS', 'if RUN_LEVEL3', 'if RUN_EXTRACT'):
             exec(stage_source(marker), namespace)
-        self.assertEqual([w for w, _ in captured],
-                         [workers.make_rate_custom_mask, workers.run_jwst_spec3, workers.run_extract])
+        self.assertEqual([w for w, _ in captured[:2]],
+                         [workers.make_rate_custom_mask, workers.run_jwst_spec3])
+        self.assertIs(captured[2][0].func, workers.run_extract)
+        self.assertEqual(captured[2][0].keywords,
+                         dict(cal_based_sources=True, cal_artifact_detection=True))
         self.assertEqual(captured[0][1][0][2], namespace['mask_param_nested_dict'])
         self.assertEqual(captured[1][1][0][2], namespace['spec3_param_nested_dict'])
         self.assertEqual(captured[2][1][0][2], namespace['clip_nan'])

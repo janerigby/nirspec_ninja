@@ -115,7 +115,8 @@ def run_jwst_det1_custom_mask(uncal_file, output_dir, paramdict):
 
 def run_extract(L3_destripedir, L3_extractdir, clip_nan=5, extract_sources=False,
                 source_significance_threshold=10., source_output_dir=None,
-                grating_smoothing_um=.5, prism_smoothing_um=.5, enclosed_flux=.84):
+                grating_smoothing_um=.5, prism_smoothing_um=.5, enclosed_flux=.84,
+                cal_based_sources=True, cal_artifact_detection=True):
     """Extract CSVs with trace_sig2 and masked non-flat (%) diagnostic headers."""
     from pathlib import Path
     from nirspec_ninja.fixed_slit.extraction import wrap_median_combine_level3_nirspecFS
@@ -144,7 +145,8 @@ def run_extract(L3_destripedir, L3_extractdir, clip_nan=5, extract_sources=False
                 L3_destripedir, source_output_dir, source_significance_threshold,
                 clip_nan, background_reports=report['files'],
                 grating_smoothing_um=grating_smoothing_um, prism_smoothing_um=prism_smoothing_um,
-                enclosed_flux=enclosed_flux)
+                enclosed_flux=enclosed_flux, cal_based=cal_based_sources,
+                cal_artifact_detection=cal_artifact_detection)
         except Exception as error:
             report['sources'] = [dict(status='failed', input=str(L3_destripedir),
                                       output=None, reason=f'{type(error).__name__}: {error}')]

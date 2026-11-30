@@ -1,6 +1,7 @@
 """Fixed-slit median extraction, moved from the supplied jrr/jrjwst.py.
 
-Original function names and extraction calculations are preserved.
+Original function names and CSV formats are preserved. Unusable DQ samples
+are excluded before spectral interpolation and spatial medians.
 Source detection uses only the migrated source_detection module.
 """
 import glob
@@ -11,14 +12,39 @@ from re import sub
 import numpy as np
 import pandas
 from astropy.io import fits
+from stdatamodels.jwst.datamodels.dqflags import pixel as pixel_dq
 from ._extraction_helpers import gethead, find_science_extensions, get_nirspec_good_fixedslit_names, get_keywords_from_jwst_header2, rebin_spec_new
 from .spatial_diagnostics import diagnostic_trace, trace_row_mask, profile, spatial_flatness
 from nirspec_ninja.subtract_background.fs_background import SlitPixels, spatial_pixel_mask
 
 
+# Match the standard resampling rejection policy, not "all nonzero DQ".
+BACKGROUND_REJECT_DQ = pixel_dq['DO_NOT_USE'] | pixel_dq['NON_SCIENCE']
+
+
+def _background_dq_mask(hdus, sci_index):
+    """Find this SCI's DQ by EXTVER, or within its unversioned HDU block."""
+    sci_index = hdus.index_of(sci_index)
+    science = hdus[sci_index]
+    version = science.header.get('EXTVER')
+    if version is not None:
+        matches = [h for h in hdus if h.name == 'DQ' and h.header.get('EXTVER', 1) == version]
+    else:
+        stop = next((i for i in range(sci_index + 1, len(hdus)) if hdus[i].name == 'SCI'), len(hdus))
+        matches = [h for h in hdus[sci_index + 1:stop] if h.name == 'DQ']
+    if not matches:
+        return np.zeros(science.data.shape, dtype=bool), False
+    if len(matches) != 1:
+        raise ValueError('Ambiguous DQ extensions for SCI')
+    dq = np.asarray(matches[0].data)
+    if dq.shape != science.data.shape or not np.issubdtype(dq.dtype, np.integer):
+        raise ValueError('DQ must be an integer array matching SCI shape')
+    return (dq & BACKGROUND_REJECT_DQ) != 0, True
+
+
 def measure_extraction_diagnostics(infile, thisslit, intype, median_2D,
                                    median_wave_1D, sci_extension, clip_nan=5,
-                                   detect_traces=True):
+                                   detect_traces=True, pixel_mask=None):
     """Measure CSV diagnostics independently of the 1D extraction calculation."""
     use_error = False
     if intype == 'S2D':
@@ -30,6 +56,10 @@ def measure_extraction_diagnostics(infile, thisslit, intype, median_2D,
             use_error = ('ERR', version) in hdus
             error = np.array(hdus['ERR', version].data, dtype=float, copy=True) if use_error else np.ones_like(data)
             dq = np.array(hdus['DQ', version].data, copy=True) if ('DQ', version) in hdus else None
+            bad_dq, _ = _background_dq_mask(hdus, sci_extension)
+            data[bad_dq] = np.nan
+            if pixel_mask is not None:
+                data[pixel_mask] = np.nan
     else:
         data = np.array(median_2D, dtype=float, copy=True)
         wave = np.broadcast_to(median_wave_1D, data.shape).copy()
@@ -100,13 +130,20 @@ def _nirspecfs_nan_mask_rows(sci_image, clip_nan):
     return mostly_nan_rows, neighbor_masked_rows, excluded_row_mask
 
 def median_combine_level3_nirspecFS2(infile, thisslit, outdir, sci_to_wave_off='Default', \
-                write2D=False, clip_nan=5, debug=False, detect_traces=True):
+                write2D=False, clip_nan=5, debug=False, detect_traces=True, artifact_mask_file=None):
     """  Makes a spatial (and exposure level, if CAL file) median combine of a level 3 JWST
     input spectral file.  Should handle L3 CAL or S2D files.  For making background measurements.
     v2.0.1 of JWST pipeline now makes a level 3 calfile that has an extension for every exposure.
     In principle, using this file may be best, since it ignores WCS.   In practice, outputs are v similar.
     sci_to_wave_off is the offset of extension nubmers of SCI and WAVELENGTH. Changed from edge-clipping
-    in v1 to clipping within clip_nan rows of the edges OR rows that are mostly nans. """
+    in v1 to clipping within clip_nan rows of the edges OR rows that are mostly nans.
+
+    DO_NOT_USE and NON_SCIENCE DQ samples are omitted before interpolation.
+    Missing DQ is allowed (common for S2D); other DQ bits alone are retained.
+    artifact_mask_file explicitly applies a hash-verified background NPZ mask
+    to a single-SCI S2D. Row geometry and wavelength grids remain independent
+    of these pixel exclusions. Neither the input nor CSV format is modified.
+    """
     if not isinstance(clip_nan, (int, np.integer)) or clip_nan < 0:
         raise ValueError('clip_nan must be a non-negative integer')
 
@@ -127,8 +164,14 @@ def median_combine_level3_nirspecFS2(infile, thisslit, outdir, sci_to_wave_off='
     if len(sci_extensions[thisslit]) == 0:
         raise Exception('ERROR: no SCI extensions for this slit', thisslit, infile)
 
+    if artifact_mask_file is not None:
+        with fits.open(infile, memmap=False) as hdus:
+            if intype != 'S2D' or sum(h.name == 'SCI' for h in hdus) != 1:
+                raise ValueError('External background masks require a single-SCI S2D')
     sci_images = []
     wave_images = []
+    pixel_rejections = []
+    diagnostic_mask = None
     for sci_extension in sci_extensions[thisslit]:
         with fits.open(infile, mode='readonly', memmap=False) as sfile:
             sci_image = np.array(
@@ -136,6 +179,12 @@ def median_combine_level3_nirspecFS2(infile, thisslit, outdir, sci_to_wave_off='
             wave_image = np.array(
                 sfile[sci_extension + sci_to_wave_off].data,
                 dtype=float, copy=True)
+            bad_dq, dq_available = _background_dq_mask(sfile, sci_extension)
+            version = sfile[sci_extension].header.get('EXTVER', 1)
+            extra_mask = np.zeros(sci_image.shape, dtype=bool)
+            if artifact_mask_file is not None:
+                from .background_masks import read_background_mask
+                extra_mask = read_background_mask(infile, artifact_mask_file, sci_image.shape, sci_extver=version)
 
         mostly_nan_rows, neighbor_masked_rows, excluded_row_mask = \
             _nirspecfs_nan_mask_rows(sci_image, clip_nan)
@@ -150,7 +199,17 @@ def median_combine_level3_nirspecFS2(infile, thisslit, outdir, sci_to_wave_off='
                 f'of a mostly-NaN row or image edge: '
                 f'{neighbor_masked_rows.tolist()}')
 
+        # Determine row geometry from the original SCI, then exclude individual
+        # samples. Sparse flags must not expand into a new whole-row margin.
+        usable = np.isfinite(sci_image) & ~excluded_row_mask[:, None]
+        rejected = bad_dq | extra_mask
+        pixel_rejections.append(dict(sci_extver=version, dq_available=dq_available,
+            dq_rejected_usable_pixels=int(np.count_nonzero(usable & bad_dq)),
+            artifact_rejected_additional_usable_pixels=int(np.count_nonzero(usable & extra_mask & ~bad_dq))))
+        if diagnostic_mask is None:
+            diagnostic_mask = rejected
         sci_image[excluded_row_mask, :] = np.nan
+        sci_image[rejected] = np.nan
         wave_image[excluded_row_mask, :] = np.nan
         sci_images.append(sci_image)
         wave_images.append(wave_image)
@@ -303,7 +362,8 @@ def median_combine_level3_nirspecFS2(infile, thisslit, outdir, sci_to_wave_off='
     try:
         trace, flatness = measure_extraction_diagnostics(
             infile, thisslit, intype, median_2D, median_wave_1D,
-            sci_extensions[thisslit][0], clip_nan=clip_nan, detect_traces=detect_traces)
+            sci_extensions[thisslit][0], clip_nan=clip_nan, detect_traces=detect_traces,
+            pixel_mask=diagnostic_mask if intype == 'S2D' else None)
     except Exception as error:
         reason = f'{type(error).__name__}: {error}'
         trace = dict(status='failed', reason=reason, detected=False)
@@ -327,6 +387,8 @@ def median_combine_level3_nirspecFS2(infile, thisslit, outdir, sci_to_wave_off='
         'input': str(Path(infile).resolve()), 'slit': thisslit,
         'output': str(Path(outdir + outfile).resolve()),
         'status': 'unusable' if unusable else 'ok', 'trace': trace, 'spatial_flatness': flatness,
+        'pixel_rejections': pixel_rejections,
+        'artifact_mask_file': str(Path(artifact_mask_file).resolve()) if artifact_mask_file is not None else None,
     }
     if unusable:
         print(f'EXTRACTION UNUSABLE | {Path(infile).resolve()} | slit={thisslit} | '

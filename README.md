@@ -24,6 +24,15 @@ Teams: TEMPLATES, LEGGOS
 See [INSTALL.md](INSTALL.md) for installation, package imports, and notebook setup.
 The links above provide usage instructions for each tool.
 
+The multiprocessing notebook also has an optional [selected-source assessment step](src/nirspec_ninja/fixed_slit/experimental/README.md#notebook-assessment-step)
+that analyzes already extracted FS source spectra and writes review PNGs and
+`ASSESSMENT.md` under `FS_sources/`, with a clickable notebook report link.
+
+Discrete-source fixed-slit extraction now defaults to CAL detector v2 before
+resampling, separately within each transverse pointing group. Keep the original
+paired `*_cal.fits` beside each `*_s2d.fits`. See the [source extraction defaults](src/nirspec_ninja/fixed_slit/README.md#cal-input-for-discrete-sources)
+for cache products, explicit opt-outs, and the minimum three-nod requirement.
+
 ## Development notes
 
 See [migration status and development notes](MIGRATION_STATUS.md) for implementation history, compatibility changes, and remaining work, and [live-service test instructions](scripts/README.md) for WISE and AWS/MAST smoke tests.

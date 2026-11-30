@@ -53,7 +53,8 @@ def spatial_flatness(fraction, values):
                 fractional_departure=None if abs(baseline) <= 1e-12 else abs(delta) / abs(baseline))
 
 
-def diagnostic_trace(slit, threshold=2.5, enclosed_flux=.99, clip_nan=5, use_error=True):
+def diagnostic_trace(slit, threshold=2.5, enclosed_flux=.99, clip_nan=5, use_error=True,
+                     center_hint=None):
     """Detect the strongest continuum trace and enclose 99% of Gaussian flux."""
     from nirspec_ninja.fixed_slit import source_detection as detector
     good, excluded = bg.spatial_pixel_mask(slit, clip_nan=clip_nan)
@@ -67,9 +68,14 @@ def diagnostic_trace(slit, threshold=2.5, enclosed_flux=.99, clip_nan=5, use_err
             excluded_rows=np.flatnonzero(excluded).tolist(), usable_rows=usable_rows,
             rows_before_margin=passing_before_margin, threshold_sigma=threshold,
             enclosed_source_flux_fraction=enclosed_flux)
+    allowed_centers = ~excluded
+    if center_hint is not None:
+        if not np.isfinite(center_hint):
+            raise ValueError('center_hint must be finite')
+        allowed_centers = allowed_centers & (np.abs(np.arange(len(excluded)) - center_hint) <= 2.)
     result = detector.detect_source_s2d(
         np.where(good & ~excluded[:, None], slit.brightness, np.nan),
-        error_2d=slit.error if use_error else None, dq_2d=slit.dq, allowed_source_center_rows=~excluded,
+        error_2d=slit.error if use_error else None, dq_2d=slit.dq, allowed_source_center_rows=allowed_centers,
         slit_length_pixels=detector.NIRSPEC_FIXED_SLIT_LENGTH_ARCSEC[slit.name]
         / detector.NIRSPEC_SPATIAL_PIXEL_SCALE_ARCSEC)
     record = {key: result.get(key) for key in

@@ -100,3 +100,13 @@ seconds per chart/download command. --output must name a new directory.
 The WISE cache is fresh for each test run so a prior image does not bypass
 retrieval. Logs are retained when a service fails; the other tests still run.
 Open wise_finder.png to check the chart visually after the script finishes.
+
+## Human review of discrete fixed-slit sources
+
+`review_source_spectra.py INPUT --output OUTPUT --s2d-root S2D_DIRECTORY`
+creates one review PNG per eligible PRISM extraction, plus model CSV and
+diagnostic JSON. It compares measured spectra against local stellar/cool-dwarf
+and grizli galaxy templates, with spatial evidence when S2D is present.
+See [SOURCE_CLASSIFICATION.md](../SOURCE_CLASSIFICATION.md) for coverage and
+interpretation. Inputs and existing extraction products are preserved.
+
