@@ -5,7 +5,7 @@ script use shared helpers while keeping their own reduction settings.
 
 ## Choose a workflow
 
-- The [fixed-slit notebook](../../../Reduce-and-extract_fixedslit-multicores_v2.ipynb) reduces large amounts of NIRSpec fixed slit data. It   runs Detector1, mask generation, Spec2, Spec3, extraction, and optional PRISM source assessment in separate cells.
+- The [fixed-slit notebook](../../../Reduce-and-extract_fixedslit-multicores_v2.ipynb) reduces large amounts of NIRSpec fixed slit data. It   runs Detector1, mask generation, Spec2, Spec3 and extraction in separate cells. Source-spectrum analysis is a standalone script.
   It applies 1/f cleaning to RATE data during Spec2.
 - The [LEGGOS script](../../../../JWST_pipeline/run_pipeline_LEGGOS_v3.0.0patched.py) reduces NIRSpec IFS observations of galaxies.  It applies 1/f cleaning
   during Detector1 and has separate IFU and fixed-slit stage settings.
@@ -41,6 +41,16 @@ cause an error. Subtraction defaults to off and retains the unsubtracted cube.
 
 ## Notebook stage settings
 
+Known FS PRISM limitation: the default global cutoff on inverse-read-variance
+weights can leave the red Level3 outlier comparison image blank, so defects
+escape rejection into FS backgrounds and source spectra. Final red science
+data remain present; limited tests show no apparent material effect on median
+sky backgrounds. Standard IFU rejection uses detector-neighbor differences
+and does not have this weighted-reference failure. The CAL-based discrete-source
+path skips generic rejection. Main FS pipeline defaults remain unchanged. See
+[the known issue](../../../docs/LEVEL3_RED_REFERENCE_KNOWN_ISSUE.md) and
+[restart context](../../../RESTART_RED_REFERENCE.md).
+
 Parameter dictionaries beside the stage calls control the reduction. Explicit
 settings take precedence over worker defaults.
 
@@ -51,13 +61,6 @@ settings take precedence over worker defaults.
 | Spec2 | Requires cleaning and supplies each exposure's custom mask. Choose `fit_method` and cleaning-output flags in the step dictionary. Pipeline `save_results` defaults to True. |
 | Spec3 | Configure the nested step dictionary, including outlier detection. Pipeline products are saved. |
 | Extraction | `clip_nan` controls excluded edge rows; its default is 5. Optional `extract_sources=False` enables a separate CAL-based source pass when set to True; `source_significance_threshold=10.0` requires corrected significance strictly above the threshold. |
-| Source assessment | Set `RUN_ASSESSMENT=True` to analyze the existing spectra under `source_output_dir` (`FS_sources/`). Writes review PNGs and `ASSESSMENT.md` there, then displays a clickable report link; default 3 workers. |
-
-Background extraction now excludes `DO_NOT_USE` and `NON_SCIENCE` DQ pixels
-when a matching DQ extension is present. Many S2Ds have no DQ; those files are
-unchanged by this fix alone. Existing flags need only an extraction rerun.
-Nod-aware background masks remain optional/experimental. See
-[DQ handling and mask tests](../fixed_slit/README.md#dq-handling-in-median-background-extraction).
 
 The notebook's extraction worker runs continuum source detection and writes
 `trace_sig2` (corrected sigma) and `non-flat` (masked spatial non-flatness, %)
@@ -126,20 +129,77 @@ for eligibility, cache products and validation limits.
 
 ## Analyze extracted FS sources
 
-The optional `RUN_ASSESSMENT` cell follows extraction. It analyzes source CSVs
-already in `source_output_dir` (`FS_sources/`), without rerunning CAL preparation
-or extraction. It can run with `RUN_EXTRACT=False`; execute the extraction
-configuration cell first to define the source output path.
+Run the standalone `scripts/analyze_extracted_fs_sources.py` after extraction:
 
-The cell writes review PNG/CSV/JSON files alongside their source spectra,
-retaining visit subdirectories. `ASSESSMENT.md` and run records go at the
-FS_sources root. The cell displays a clickable report link. Extracted spectra,
-extraction plots and sidecars are preserved; reruns replace analysis products.
+```sh
+python scripts/analyze_extracted_fs_sources.py /path/to/FS_sources --workers 3
+```
 
-Existing visit/glow screening and corrected significance >20 apply. Fitting
-is currently PRISM-only; other gratings are listed as skips. Template fits and
-spatial labels require human review. Three workers are the starting setting;
-templates require memory plus grizli/eazy and local stellar/Bobcat data.
-The notebook's interpreter launches a separate process that owns its pool.
+It analyzes existing spectra, preserving extracted CSVs and sidecars. Review
+PNG/CSV/JSON files are written alongside the spectra in their visit subdirectories;
+`ASSESSMENT.md` and run records go at the FS_sources root. No notebook run switch
+is needed. See [settings, outputs and scientific limits](../fixed_slit/experimental/README.md#standalone-analysis-of-extracted-fs-sources).
 
-See [analysis settings, outputs and scientific limits](../fixed_slit/experimental/README.md#notebook-assessment-step).
+## Nod-aware background S2Ds
+
+The fixed-slit notebook now exposes **`FIND_NOD_ARTIFACTS = True`** in its
+run-switch cell. With `RUN_LEVEL3=True` and `RUN_EXTRACT=True`,
+to regenerate background S2Ds and their median spectra from existing Spec2
+CALs. Leave `RUN_LEVEL1`, `RUN_MASKS` and `RUN_LEVEL2` off. Source-spectrum
+analysis is separate. Restart the kernel after updating the package.
+
+The Level 3 and extraction cells route this branch to separate directories:
+`L3_destripe_nodaware/` and `L3_extracted_nodaware/` (derived from the configured
+folder names). Original reduction directories are preserved. Setting the option
+back to `False` selects the ordinary directories and original worker behavior.
+The extraction cell requires the corrected L3 directory to exist.
+
+`run_jwst_spec3(..., background_nod_aware=True)` installs an instance-local hook
+in JWST 3.0.0 Spec3, immediately before the outlier-detection call:
+
+1. Spec3 loads the original association and saves its usual combined CAL.
+2. The hook deep-copies the per-source slit container and separates transverse
+   pointing groups for **detection only**. CAL detector v2 plus the tested raw-sky
+   veto sets `DO_NOT_USE` on the suspect samples in those working copies.
+3. The configured Spec3 outlier step runs, followed by resampling and normal
+   pipeline 1D extraction. **All association exposures and transverse groups
+   remain present.** No brightest-source selection is used for backgrounds.
+4. The notebook's unchanged custom median extraction reads the corrected S2D.
+
+Pixel replacement and adaptive trace oversampling are explicitly skipped in
+this branch so rejected native samples cannot be replaced or moved before
+resampling. Explicit parameters enabling either step raise an error. Outlier
+settings, including an explicit outlier skip, are retained. Detector1, dark
+subtraction, flat-fielding, Spec2 and 1/f cleaning are not repeated.
+
+This acts on the native **CAL DQ arrays**, which exist. A new DQ extension or
+external mask in the S2D is unnecessary: resampling excludes those samples and
+retains clean contributors to the same output pixels. Background extraction
+and its historical DQ behavior are not changed by this feature.
+
+### Products and diagnostics
+
+- Standard product names and FITS/CSV formats are retained inside the separate
+  output directories. Input CAL files and the association membership are unchanged.
+- The root combined `*_cal.fits` is saved **before** the added flags. This
+  preserves the original CAL input for discrete-source extraction. **Use the
+  corrected `*_s2d_extract.csv` for nod-corrected median backgrounds.** A median
+  extracted from that root CAL is not corrected by this option.
+- `_background_nod_inputs/` contains the flagged working CALs saved before
+  outlier rejection. These are diagnostic inputs, not replacements for original
+  Spec2 files. Do not feed them back through the detector.
+- `*_background_nod_artifacts.json` records exposure membership, transverse
+  groups, detector decisions, flags, raw-sky scores and explicit skips. Worker
+  progress prints the report path and counts even when notebook warnings are muted.
+
+Only PRISM S200A1/S200A2/S400A1/S1600A1 groups are validated. Other configurations
+skip nod detection. Groups with fewer than three distinct nods also skip;
+malformed geometry or previously outlier-rejected inputs cause an error rather
+than an unreported fallback. A skip does not establish artifact-free data.
+
+The raw-sky threshold (2 combined ERR after a gradient allowance) remains
+provisional. It protects broad sky features in the limited tests but misses
+some weaker known defects. Native rejection differs from the earlier S2D
+footprint-mask experiment because it retains clean contributions. Compare sky
+features, coverage and backgrounds before adopting the new products. See the
+[background experiment](../../../docs/experimental/BACKGROUND_NOD_ARTIFACTS.md).

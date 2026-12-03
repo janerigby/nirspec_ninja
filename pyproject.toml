@@ -5,9 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "nirspec-ninja"
 version = "0.1.0"
-description = "Reusable NIRSpec masks and reduction tools"
+description = "NIRSpec reduction, instrument-response and spectral-analysis tools"
 requires-python = ">=3.11"
 dependencies = ["jwst>=3.0.0", "numpy", "astropy", "gwcs", "stdatamodels", "scipy", "matplotlib", "pandas", "pysiaf", "astroquery", "requests"]
+
+[project.scripts]
+nirspec-fit-lines = "nirspec_ninja.line_fitting.cli:main"
 
 [project.optional-dependencies]
 jbt = ["jwst-backgrounds"]
@@ -27,5 +30,9 @@ include = ["nirspec_ninja*"]
 
 "nirspec_ninja.masks" = ["*.md"]
 "nirspec_ninja.fixed_slit" = ["*.md", "data/*.csv"]
+"nirspec_ninja.fixed_slit.experimental" = ["*.html"]
 "nirspec_ninja.subtract_background" = ["*.md"]
 "nirspec_ninja.diagnostics" = ["*.md"]
+
+"nirspec_ninja.nirspec_instrument" = ["*.md", "data/*.csv", "data/*.json", "data/*.fits"]
+"nirspec_ninja.line_fitting" = ["*.md", "data/*.csv", "data/*.json"]

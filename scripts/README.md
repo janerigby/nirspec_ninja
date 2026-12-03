@@ -1,3 +1,16 @@
+# Analyze extracted FS discrete-source spectra
+
+```sh
+python scripts/analyze_extracted_fs_sources.py \
+  /Users/jrrigby1/SCIENCE/JWST_Data/NIRSpec_FS/FS_sources/ --workers 3
+```
+
+Uses existing extracted spectra; no pipeline stage or extraction is repeated.
+Review PNG/CSV/JSON files are written beside the spectra in their visit folders;
+`ASSESSMENT.md` and run records go in FS_sources. `--output` selects another
+output directory. Use the JWST/grizli/eazy environment and local stellar/Bobcat
+templates. See [settings and scientific limits](../src/nirspec_ninja/fixed_slit/experimental/README.md#standalone-analysis-of-extracted-fs-sources).
+
 # Standalone extraction tests
 
 In your JWST reduction Python environment, run:
@@ -110,3 +123,7 @@ and grizli galaxy templates, with spatial evidence when S2D is present.
 See [SOURCE_CLASSIFICATION.md](../SOURCE_CLASSIFICATION.md) for coverage and
 interpretation. Inputs and existing extraction products are preserved.
 
+
+## Joint emission-line fitting
+
+`fit_prism_lines.py` fits existing extracted spectra and writes results to the supplied output directory. `--refresh` redraws saved products without refitting. See the [line-fitting documentation](../src/nirspec_ninja/line_fitting/README.md) for foreground components, spatial-width inputs, covariance and limitations.

@@ -22,7 +22,7 @@ def stage_source(marker):
 
 
 def stage_settings(marker):
-    namespace = dict(RUN_MASKS=True, RUN_LEVEL3=True, RUN_EXTRACT=True,
+    namespace = dict(RUN_MASKS=True, RUN_LEVEL3=True, RUN_EXTRACT=True, FIND_NOD_ARTIFACTS=False,
                      dirs_to_handle=[], Pool=MagicMock(),
                      run_jwst_spec3=workers.run_jwst_spec3, run_extract=workers.run_extract, summarize_extract=Mock())
     exec(stage_source(marker), namespace)
@@ -131,7 +131,7 @@ class NotebookStageSettingsTests(unittest.TestCase):
                 return ['/out/L2b/example_cal.fits']
             return []
 
-        namespace = dict(RUN_MASKS=True, RUN_LEVEL3=True, RUN_EXTRACT=True,
+        namespace = dict(RUN_MASKS=True, RUN_LEVEL3=True, RUN_EXTRACT=True, FIND_NOD_ARTIFACTS=False,
                          dirs_to_handle=['/input/'], leggos_out='/out/', pipev='3.0.0',
                          sort_out_paths=lambda *a, **k: ('epoch', 'target', '/input/', '/out/'),
                          folder_L2a='L2a/', folder_L2b='L2b/', folder_L3='L3/', folder_extracted='extracted/',

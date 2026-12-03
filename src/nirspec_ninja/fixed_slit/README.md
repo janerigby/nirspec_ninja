@@ -4,40 +4,6 @@ These tools extract sky spectra and detect contaminating continuum sources in
 NIRSpec fixed-slit data. The fixed slits are always open during MSA and IFU
 observations, so their spectra can provide contemporaneous sky measurements.
 
-## DQ handling in median-background extraction
-
-`median_combine_level3_nirspecFS2` now excludes pixels carrying **DO_NOT_USE**
-or **NON_SCIENCE** before wavelength interpolation, medians, spatial scatter
-and MAD. Other DQ bits alone do not automatically reject a pixel. DQ is matched
-to each SCI by `EXTVER`, or by its HDU block in an unversioned file. Missing DQ
-is allowed, as in many pipeline S2Ds; malformed/ambiguous DQ causes an error.
-This applies automatically to the notebook's background extraction of S2D/CAL
-inputs. No earlier pipeline stage needs to be rerun to use existing DQ flags.
-
-Pixel flags are applied after defining the original edge/mostly-NaN row mask.
-They do not expand sparse flags into whole-row exclusion margins or change the
-wavelength grid. Input FITS and CSV naming, columns, units and header syntax
-are preserved. `frame.attrs['extraction_report']['pixel_rejections']` records
-counts without adding CSV header keywords. With no DQ or no rejected pixels,
-the background spectrum is unchanged.
-
-An optional **explicit** `artifact_mask_file` applies a boolean NPZ sidecar to
-a single-SCI S2D. There is no automatic nod-mask generation or discovery in the
-background default. The sidecar checks the full input-file SHA256, SCI EXTVER
-and mask shape before use. For a previously computed boolean exclusion mask:
-
-```python
-from nirspec_ninja.fixed_slit.background_masks import write_background_mask
-from nirspec_ninja.fixed_slit.extraction import median_combine_level3_nirspecFS2
-
-write_background_mask(infile, maskfile, mask)  # refuses to overwrite a sidecar
-frame = median_combine_level3_nirspecFS2(
-    str(infile), 'S200A1', str(output_dir) + '/', artifact_mask_file=maskfile)
-```
-
-See the [79-file mask-off/on test](../../../docs/experimental/BACKGROUND_NOD_ARTIFACTS.md#dq-fix-and-execution-test).
-The nod-aware background masks remain experimental; honoring DQ is now standard.
-
 ## Known issue: across-slit moves and discrete sources
 
 The reduction was designed to measure zodiacal light, which is approximately
@@ -133,10 +99,10 @@ resampling covariance. The old S2D entry point remains for compatible products.
 
 ## Experimental serendipitous-source assessment
 
-The multiprocessing notebook includes an optional `RUN_ASSESSMENT` step to
-analyze the existing extracted source spectra and write
-`ASSESSMENT.md` and review PNGs under the configured `FS_sources/` directory,
-with a clickable notebook report link. See [settings, products and limits](experimental/README.md#notebook-assessment-step).
+Analyze extracted spectra with the standalone
+[`scripts/analyze_extracted_fs_sources.py`](../../../scripts/analyze_extracted_fs_sources.py).
+It writes `ASSESSMENT.md` and review PNGs under the supplied `FS_sources/`
+directory. See [settings, products and limits](experimental/README.md#standalone-analysis-of-extracted-fs-sources).
 
 Source extraction, artifact masks, spatial classification and template review
 are **experimental and under development**. See [the code catalog](experimental/README.md)
@@ -444,3 +410,12 @@ The source detector has also been tested experimentally for median-background
 extraction, using projected CAL-supported masks and an additional raw-sky veto.
 The background default is unchanged. See [results, limitations and proposed
 optional masking](../../../docs/experimental/BACKGROUND_NOD_ARTIFACTS.md).
+
+## Optional native rejection for background S2Ds
+
+The notebook now has a `FIND_NOD_ARTIFACTS` option (enabled in the notebook by default) that
+flags working CAL copies before Spec3 outliers/resampling. It retains every
+background exposure, separates transverse groups only for detection, and writes
+separate corrected S2D/background products. The median extractor itself is
+unchanged; no S2D DQ extension or external-mask reader is added. See
+[run switches, products and limits](../pipeline/README.md#nod-aware-background-s2ds).

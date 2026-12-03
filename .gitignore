@@ -42,6 +42,8 @@ mpl_config/
 *.fits
 *.fits.gz
 *.fits.fz
+# Deliberately bundled instrument calibration, not downloaded science data.
+!src/nirspec_ninja/nirspec_instrument/data/*.fits
 *.asdf
 *.extrapolation.json
 *.flicker_patch.json

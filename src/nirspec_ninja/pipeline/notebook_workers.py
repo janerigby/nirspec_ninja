@@ -192,7 +192,12 @@ def run_jwst_JR_custom_extract(L3_destripedir, L3_extractdir, clip_nan=5):
     return(spec1)
 
         
-def run_jwst_spec3(asn_file, output_dir, paramdict=None):
+def run_jwst_spec3(asn_file, output_dir, paramdict=None, background_nod_aware=False):
+    """Run Spec3, optionally rejecting native background defects before outliers.
+
+    The optional hook retains standard pre-outlier CALs and every exposure.
+    Only working copies get DO_NOT_USE; S2D needs no added DQ extension.
+    """
     import warnings
     warnings.filterwarnings("ignore", message=r"Input association file contains path information;.*", \
         category=UserWarning, module=r"jwst\.associations\.association",)
@@ -205,8 +210,18 @@ def run_jwst_spec3(asn_file, output_dir, paramdict=None):
         apply_pipeline_parameters(spec3, deepcopy(paramdict))
     spec3.output_dir = output_dir
     spec3.save_results = True
-    print("Starting Spec3:", output_dir, flush=True)
-    _close_pipeline_result(spec3.run(asn_file))
+    owned = []
+    if background_nod_aware:
+        if paramdict and any(paramdict.get(name, {}).get('skip') is False
+                             for name in ('pixel_replace', 'adaptive_trace_model')):
+            raise ValueError('Background nod rejection requires pixel_replace and adaptive_trace_model skipped')
+        from nirspec_ninja.pipeline.background_nod import install_background_nod_hook
+        owned = install_background_nod_hook(spec3, output_dir)
+    try:
+        _close_pipeline_result(spec3.run(asn_file))
+    finally:
+        for container in owned:
+            container.close()
     from nirspec_ninja.artifacts.pipeline import propagate_stage3
     propagate_stage3(asn_file, output_dir)
 
