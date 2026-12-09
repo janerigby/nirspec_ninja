@@ -6,6 +6,9 @@
 
 ## Organization and capabilities
 
+For a step-by-step LEGGOS reduction, including raw-data downloads and fixed-slit
+background subtraction, see [Reduce the LEGGOS NIRSpec data](REDUCE_LEGGOS_NIRSPEC.md).
+
 <pre>
 nirspec_ninja/
 │

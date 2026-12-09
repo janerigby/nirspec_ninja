@@ -178,12 +178,12 @@ for using fixed-slit measurements to estimate IFU sky backgrounds.
 ## Extract detected sources
 
 The package PSF reference is the user-supplied
-`data/prism_PSF_subsampled_x4.csv`, preserved unchanged. `psf.py` provides
+`nirspec_instrument/data/nirspec_PSF_FS_measured_4xsampled.csv`, including its documentation header. `psf.py` provides
 `psf_fwhm_arcsec(wavelength_um, grating, filt)` and
 `convolved_fwhm_arcsec(wavelength_um, intrinsic_fwhm_arcsec, grating, filt)`.
 The latter assumes a Gaussian intrinsic source convolved with a Gaussian
 PSF, adding FWHMs in quadrature. The table supplies widths, not full PSF images;
-its author/generation method were not supplied. Interpolation is linear within
+its header documents the author, standard stars, programs, and measurement method. Interpolation is linear within
 each configuration's tabulated range, with NaN outside coverage and no fallback
 for configurations absent from the reference. These helpers establish the
 wavelength-dependent width model; the existing collapsed-profile detector

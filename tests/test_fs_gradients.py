@@ -14,9 +14,21 @@ from nirspec_ninja.diagnostics.fs_gradients import diagnostic_trace
 from nirspec_ninja.diagnostics.fs_gradients import trace_row_mask
 from nirspec_ninja.diagnostics.fs_gradients import interpolate_background_gaps
 from nirspec_ninja.diagnostics.fs_gradients import smooth_background_spline, create_bkg_override
+from nirspec_ninja.diagnostics.fs_gradients import background_smoothing_scale
 
 
 class CrowdingNotesTests(unittest.TestCase):
+    def test_fractional_smoothing_tracks_usable_span_and_ignores_gaps(self):
+        wave = np.array([1., 2., 3., 4., 5.])
+        values = np.array([np.nan, 1., np.nan, 2., np.nan])
+        self.assertAlmostEqual(background_smoothing_scale(wave, values), .4)
+        self.assertAlmostEqual(background_smoothing_scale(wave * 3, values), 1.2)
+        self.assertEqual(background_smoothing_scale(wave, values, .75), 1.5)
+        self.assertIsNone(background_smoothing_scale(wave, np.full(5, np.nan)))
+        for fraction in (0, -1, 1.1, np.nan):
+            with self.assertRaises(ValueError):
+                background_smoothing_scale(wave, values, fraction)
+
     def test_override_starter_never_overwrites_existing_choices(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'FS_bkg_override.txt'

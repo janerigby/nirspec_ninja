@@ -13,6 +13,56 @@ script use shared helpers while keeping their own reduction settings.
 See [installation and notebook setup](../../../INSTALL.md) before running.
 Set worker counts and scientific parameters in the workflow you use.
 
+## Extract LEGGOS fixed-slit sources
+
+Discrete-source extraction is enabled by default in `leggos.run_pipeline`
+(`runfs_sources=True`) and the `nirspec-leggos-targets` workflow. Disable it
+with `runfs_sources=False` in Python or `--no-fs-sources` in the target launcher.
+The dedicated IFU background-cube launcher keeps this stage disabled.
+
+To extract sources from all existing LEGGOS reductions without rerunning the
+reduction or background diagnostics:
+
+```bash
+python -u -m nirspec_ninja.pipeline.leggos_fs_sources
+```
+
+The default root is `~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p`. To select an
+object or another reduction root:
+
+```bash
+python -u -m nirspec_ninja.pipeline.leggos_fs_sources \
+  --root /path/to/reduction-root --targets SGAS1110-IFU-POS1
+```
+
+Use `--dry-run` to list targets, or `--threshold 10` to set the detection threshold
+(corrected significance must exceed the threshold). After installing the package,
+`nirspec-leggos-fs-sources` is an equivalent command.
+
+This stage reads original `FS/L2b/*_cal.fits`, groups exposures by visit, slit,
+detector, grating and filter, and excludes S200B1. It uses CAL artifact detection,
+separates across-slit positions, and skips generic Stage3 outlier rejection.
+It extracts the strongest supported continuum source per group; additional
+sources in one slit require explicit coordinates via the single-source runner.
+Source extraction retains its own smoothing settings, independent of gradient-report smoothing.
+When the PSF aperture cannot be supported, detected sources are retried with a
+fixed, possibly partial aperture. Fallbacks can use one background row or rows
+outside the aperture but inside the usual wing guard, with contamination warnings.
+If no sky rows remain, background is explicitly left unsubtracted. CSV headers,
+plots and terminal output flag these cases. Fallback fluxes are observed aperture
+fluxes with total-flux extrapolation disabled; statistical errors do not include
+background systematic uncertainty.
+Each invocation saves a new run under `<target>/FS/sources/`, with final source CSVs,
+diagnostic plots and a single `source_extraction_summary.json` including detection
+details and specific skip reasons, which are also printed in the terminal.
+Intermediate rectified FITS and per-position JSON reports are discarded by default.
+Use `--keep-intermediates` with the source-only command,
+`--keep-source-intermediates` with the full-target launcher, or
+`keep_source_intermediates=True` in `leggos.run_pipeline` to retain them.
+Existing output directories are preserved.
+Failures are recorded and produce a nonzero exit status; other groups and
+targets are still attempted by the source-only command.
+
 ## Review fixed-slit background diagnostics
 
 The LEGGOS fixed-slit branch creates gradient/continuum plots and a spatial

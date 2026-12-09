@@ -191,6 +191,17 @@ def interpolate_background_gaps(wave, values):
     return filled, interpolated
 
 
+def background_smoothing_scale(wave, values, fraction=.2):
+    """Resolve a smoothing scale from the measured spectrum's wavelength span."""
+    if not np.isfinite(fraction) or not 0 < fraction <= 1:
+        raise ValueError('Smoothing fraction must be finite and in (0, 1]')
+    finite = np.isfinite(wave) & np.isfinite(values)
+    if finite.sum() < 2:
+        return None
+    span = float(np.ptp(wave[finite]))
+    return fraction * span if span > 0 else None
+
+
 def smooth_background_spline(wave, values, scale_um=.5):
     """Robust, wavelength-based continuum fit across measured chips and gaps.
 
@@ -270,13 +281,18 @@ def predicted_jbt_background(header, cache_dir, models):
 
 def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jbt_background=True,
                             include_l2=False, detect_traces=True, use_bkg_override=None,
-                            grating_smoothing_um=.5, prism_smoothing_um=.1):
+                            grating_smoothing_um=None, prism_smoothing_um=.1,
+                            grating_smoothing_fraction=.2):
     """Plot calibrated slits and save the smoothed candidate sky.
 
-    Smoothing scales are in microns; PRISM defaults to 0.1. Pass
+    Gratings default to 20% of the usable wavelength span, controlled by
+    grating_smoothing_fraction. grating_smoothing_um overrides this with a
+    fixed micron scale. PRISM defaults to 0.1 microns. Pass
     prism_smoothing_um=None to disable PRISM smoothing. The fitted median
     is also saved for subtraction; individual spectra remain unsmoothed.
     """
+    if not np.isfinite(grating_smoothing_fraction) or not 0 < grating_smoothing_fraction <= 1:
+        raise ValueError('Grating smoothing fraction must be finite and in (0, 1]')
     if prism_smoothing_um is not None and (
             not np.isfinite(prism_smoothing_um) or prism_smoothing_um <= 0):
         raise ValueError('PRISM smoothing scale must be positive and finite')
@@ -516,13 +532,15 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
     jbt_records = []
     for row, configuration in enumerate(configurations):
         axis = axes[row, -1]
+        plotted_jbt = np.array([])
         spectra = sorted(spectra_by_configuration.get(configuration, []),
                          key=lambda item: GRADIENT_SLITS.index(item[0]))
         is_grating = configuration[0].upper() != 'PRISM'
-        smoothing_um = grating_smoothing_um if is_grating else prism_smoothing_um
         for name, wave, values in spectra:
-            axis.plot(wave, values, lw=.5, label=name, zorder=2)
+            axis.plot(wave, values, lw=.5, alpha=.4, label=name, zorder=2)
         wave, median = combined_median_spectrum(spectra)
+        smoothing_um = (grating_smoothing_um if grating_smoothing_um is not None else
+                        background_smoothing_scale(wave, median, grating_smoothing_fraction)) if is_grating else prism_smoothing_um
         if len(wave) and np.any(np.isfinite(median)):
             if smoothing_um is not None:
                 filled, interpolated = smooth_background_spline(wave, median, smoothing_um)
@@ -542,7 +560,8 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
                 grating=configuration[0], filter=configuration[1], units='MJy/sr',
                 wavelength_units='micron', contributing_slits=[name for name, _, _ in spectra],
                 smoothing='robust cubic spline' if smoothing_um is not None else 'PRISM unchanged; PCHIP gap interpolation',
-                grating_smoothing_um=grating_smoothing_um if is_grating else None,
+                grating_smoothing_um=smoothing_um if is_grating else None,
+                grating_smoothing_fraction=grating_smoothing_fraction if is_grating and grating_smoothing_um is None else None,
                 prism_smoothing_um=prism_smoothing_um if not is_grating else None,
                 crowding_table=None if crowding_notes is None else str(Path(crowding_notes).expanduser().resolve()),
                 interpolated_bins=int(interpolated.sum()), uncertainty='not estimated for fitted continuum'),
@@ -569,6 +588,7 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
                     lo = min(x.min() for _, x, _ in spectra)
                     hi = max(x.max() for _, x, _ in spectra)
                     keep = (predicted_wave >= lo) & (predicted_wave <= hi)
+                    plotted_jbt = predicted_total[keep]
                     axis.plot(predicted_wave[keep], predicted_total[keep], color='purple',
                               ls='--', lw=.5, label='JBT predicted total', zorder=2)
                 provenance.update(configuration=list(configuration), input=str(source))
@@ -595,7 +615,18 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
             if finite_background.size:
                 lower, upper = float(finite_background.min()), float(finite_background.max())
                 padding = .05 * (upper - lower) if upper > lower else max(abs(lower) * .05, 1e-6)
-                axis.set_ylim(lower - padding, upper + padding)
+                axis.set_ylim(0, max(upper + padding, 1e-6))
+        # Keep a zero baseline even when no combined background is available.
+        axis.set_ylim(bottom=0)
+        if configuration[0].upper() == 'G140H':
+            # Show the full median and JBT prediction with 10% headroom.
+            scale_values = [median, plotted_jbt]
+            if len(wave) and np.any(np.isfinite(median)):
+                scale_values.append(filled)
+            values = np.concatenate(scale_values)
+            finite_values = values[np.isfinite(values)]
+            if finite_values.size:
+                axis.set_ylim(0, max(1.1 * float(finite_values.max()), 1e-6))
         suffix = f'\nSmooth continuum: {smoothing_um:g} μm scale' if smoothing_um is not None else ''
         axis.set(title='/'.join(configuration) + ': median bkg spectrum' + suffix,
                  xlabel='Wavelength [μm]', ylabel='Median surface brightness [MJy/sr]')
@@ -647,6 +678,7 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
         crowding_table=None if crowding_notes is None else str(Path(crowding_notes).expanduser().resolve()),
         override_table=str(override_path.resolve()), grating_smoothing='robust cubic smoothing spline',
         grating_smoothing_um=grating_smoothing_um,
+        grating_smoothing_fraction=grating_smoothing_fraction if grating_smoothing_um is None else None,
         prism_smoothing='robust cubic smoothing spline' if prism_smoothing_um is not None else 'none',
         prism_smoothing_um=prism_smoothing_um,
         smoothed_curve_used_when_FS_selected=True), indent=2) + '\n')

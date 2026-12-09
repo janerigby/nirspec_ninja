@@ -39,8 +39,8 @@ actual weighted rows, saved as `aperture_model_fraction`. These do not correct
 slit losses or include profile-model uncertainty. `enclosed_flux=.99` recovers
 the prior aperture. Existing background extraction products are unaffected.
 
-The user supplied `prism_PSF_subsampled_x4.csv`, now moved unchanged into
-`fixed_slit/data/` and included in package data. It tabulates FWHM versus
+The user supplied `nirspec_PSF_FS_measured_4xsampled.csv`, packaged in
+`nirspec_instrument/data/` and included in package data. It tabulates FWHM versus
 wavelength for PRISM and several gratings, rather than full PSF images.
 `fixed_slit/psf.py` interpolates these widths within coverage and defines the
 Gaussian source-plus-PSF quadrature model. No unsupported configuration or

@@ -93,7 +93,7 @@ Whole-slit overrides use unmasked source rows and should be assessed separately.
 At each wavelength, the sky estimate is the spatial median of each good slit,
 then an equal-weight median across slits. Equal weights prevent longer slits
 from dominating. Grating spectra use a robust cubic smoothing spline with a
-default scale of 0.5 μm: the background is expected to vary smoothly, and a
+default scale of 20% of each spectrum's usable wavelength span: the background is expected to vary smoothly, and a
 joint fit across both chips avoids independently fitted chip-edge jumps.
 PRISM uses the same robust spline method with a default scale of 0.1 μm;
 `--prism-smoothing MICRONS` changes that scale. Inferred gap portions of the black curve
@@ -104,8 +104,11 @@ including gap estimates and interpolation flags. The raw median is retained
 separately. Review the choices and rerun before using the curve for subtraction.
 In LEGGOS, use `python -m nirspec_ninja.diagnostics.rerun_leggos_gradients --use-bkg-overrides` to apply edited
 local files, or omit that flag to retain the central crowding table. Direct
-calls use `use_bkg_override=True`. `grating_smoothing_um` changes the smoothing
-scale for gratings; `prism_smoothing_um` sets the PRISM scale in Python (default
+calls use `use_bkg_override=True`. `grating_smoothing_fraction` sets the fraction
+of the span between the first and last finite median samples (default 0.2;
+chip gaps remain part of the span). Larger fractions give stronger smoothing.
+`grating_smoothing_um` optionally overrides this with a fixed micron scale;
+`prism_smoothing_um` sets the PRISM scale in Python (default
 0.1; pass `None` to disable PRISM smoothing).
 The selected file and scales are recorded in `diagnostic_settings.json`.
 
@@ -133,7 +136,9 @@ selection is `~/SCIENCE/JWST_Data/LEGGOS/Aperture_placement/FS_crowding_notes.tx
 Use `--crowding-notes PATH` for a different central table, or
 `--no-crowding-notes` to plot without human slit selection. `--dry-run` lists
 matching objects without writing products; `--no-jbt` disables the predicted
-background overlay. `--grating-smoothing MICRONS` defaults to 0.5.
+background overlay. Grating smoothing defaults to 20% of the usable wavelength span.
+`--grating-smoothing-fraction 0.6` increases smoothing to 60% of that span.
+`--grating-smoothing MICRONS` overrides fractional smoothing with a fixed scale.
 
 To explicitly select the default PRISM smoothing scale of 0.1 μm:
 
