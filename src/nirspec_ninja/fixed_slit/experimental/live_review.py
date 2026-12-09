@@ -50,7 +50,7 @@ class ReviewService:
         with self.lock:
             self.jobs[job_id]['status'] = 'running'
         try:
-            script = Path(__file__).resolve().parents[4] / 'scripts/apply_fs_review_masks.py'
+            script = Path(__file__).resolve().parents[4] / 'scripts/experimental/source_analysis/apply_fs_review_masks.py'
             with (folder / 'refit.log').open('w') as log:
                 result = self.runner([sys.executable, str(script), str(request_path), '--output', str(self.output)],
                                      stdout=log, stderr=subprocess.STDOUT, check=False)

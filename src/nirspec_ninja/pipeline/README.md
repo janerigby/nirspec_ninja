@@ -24,20 +24,20 @@ To extract sources from all existing LEGGOS reductions without rerunning the
 reduction or background diagnostics:
 
 ```bash
-python -u -m nirspec_ninja.pipeline.leggos_fs_sources
+python -u -m nirspec_ninja.pipeline.leggos_extract_fs_sources
 ```
 
 The default root is `~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p`. To select an
 object or another reduction root:
 
 ```bash
-python -u -m nirspec_ninja.pipeline.leggos_fs_sources \
+python -u -m nirspec_ninja.pipeline.leggos_extract_fs_sources \
   --root /path/to/reduction-root --targets SGAS1110-IFU-POS1
 ```
 
-Use `--dry-run` to list targets, or `--threshold 10` to set the detection threshold
+Use `--dry-run` to list targets, or `--threshold 6` to override the default 4σ detection threshold
 (corrected significance must exceed the threshold). After installing the package,
-`nirspec-leggos-fs-sources` is an equivalent command.
+`nirspec-leggos-extract-fs-sources` is an equivalent command.
 
 This stage reads original `FS/L2b/*_cal.fits`, groups exposures by visit, slit,
 detector, grating and filter, and excludes S200B1. It uses CAL artifact detection,
@@ -52,18 +52,28 @@ If no sky rows remain, background is explicitly left unsubtracted. CSV headers,
 plots and terminal output flag these cases. Fallback fluxes are observed aperture
 fluxes with total-flux extrapolation disabled; statistical errors do not include
 background systematic uncertainty.
-Each invocation saves a new run under `<target>/FS/sources/`, with final source CSVs,
-diagnostic plots and a single `source_extraction_summary.json` including detection
+Spectra and plots go directly into `<target>/FS/sources/<SLIT>_<GRATING>_<FILTER>/`,
+for example `S200A2_G235M_F170LP/`. Reruns update matching products, removing stale
+spectra/plots when a previously extracted group is now skipped. Visit and detector
+remain in filenames and metadata rather than directory names.
+A single `FS/sources/source_extraction_summary.json` includes detection
 details and specific skip reasons, which are also printed in the terminal.
 Intermediate rectified FITS and per-position JSON reports are discarded by default.
 Use `--keep-intermediates` with the source-only command,
 `--keep-source-intermediates` with the full-target launcher, or
 `keep_source_intermediates=True` in `leggos.run_pipeline` to retain them.
-Existing output directories are preserved.
+Retained intermediates go under the slit/configuration's `_intermediates/` directory.
+Older timestamp directories are not migrated.
 Failures are recorded and produce a nonzero exit status; other groups and
 targets are still attempted by the source-only command.
 
 ## Review fixed-slit background diagnostics
+
+LEGGOS writes slit-median spectra for diffuse-background assessment to
+`<target>/FS/extracted_bkg/`, separate from discrete-source extractions in
+`FS/sources/`. These medians can retain source contamination; they are not the
+reviewed, smoothed background curves used for IFU subtraction.
+Combined S2D FITS remain in `FS/L3/`.
 
 The LEGGOS fixed-slit branch creates gradient/continuum plots and a spatial
 non-flatness CSV under each object's `FS/diagnostics/`. It also creates an
@@ -273,10 +283,10 @@ for eligibility, cache products and validation limits.
 
 ## Analyze extracted FS sources
 
-Run the standalone `scripts/analyze_extracted_fs_sources.py` after extraction:
+Run the standalone `scripts/experimental/source_analysis/analyze_extracted_fs_sources.py` after extraction:
 
 ```sh
-python scripts/analyze_extracted_fs_sources.py /path/to/FS_sources --workers 3
+python scripts/experimental/source_analysis/analyze_extracted_fs_sources.py /path/to/FS_sources --workers 3
 ```
 
 It analyzes existing spectra, preserving extracted CSVs and sidecars. Review

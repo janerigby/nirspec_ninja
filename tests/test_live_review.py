@@ -71,7 +71,7 @@ def test_failed_application_restores_masks_and_review_products(tmp_path, monkeyp
     monkeypatch.setattr(source_review,'make_source_review',fail)
     monkeypatch.setattr(assessment,'write_assessment',lambda *a,**kw: None)
     monkeypatch.setattr(html_review,'write_html_review',lambda *a,**kw: None)
-    script=Path(__file__).resolve().parents[1]/'scripts/apply_fs_review_masks.py'
+    script=Path(__file__).resolve().parents[1]/'scripts/experimental/source_analysis/apply_fs_review_masks.py'
     spec=importlib.util.spec_from_file_location('apply_masks_test',script)
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     monkeypatch.setattr('sys.argv',[str(script),str(decisions),'--output',str(tmp_path)])

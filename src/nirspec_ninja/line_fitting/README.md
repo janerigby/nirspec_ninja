@@ -118,7 +118,7 @@ Output directories are selected by the caller, with no automatic version suffixe
 
 ## Catalog batch results
 
-`scripts/extend_hydrogen_limits.py LINE_RESULTS --output OUTPUT` selects a
+`scripts/experimental/source_analysis/extend_hydrogen_limits.py LINE_RESULTS --output OUTPUT` selects a
 detected Paschen anchor without requiring Balmer detections. Below S/N=3,
 covered blue lines receive approximate 3-sigma-equivalent profile flux upper
 limits (delta robust deviance=9) and joint-profile Av lower limits. Halpha
@@ -133,7 +133,7 @@ as dictionary keys. The original selected sample is retained, so this does not
 provide a complete dust-selected catalog. Limits use the existing robust fitter
 objective and remain conditional approximations, without systematic errors.
 
-`scripts/compare_hydrogen_pair_attenuation.py LINE_RESULTS --output OUTPUT`
+`scripts/experimental/source_analysis/compare_hydrogen_pair_attenuation.py LINE_RESULTS --output OUTPUT`
 compares Av from Halpha/Hbeta with Paschen-only and Paschen/Halpha pairs.
 It uses the Case B inputs saved by `plot_hydrogen_attenuation.py` and assumes
 CCM89 Rv=3.1, matching the law used in Reddy Figure 6. No empirical curve or
@@ -144,7 +144,7 @@ which need not bracket the nominal fit. Source IDs and all pair estimates
 are saved in CSVs and a source-keyed DataFrame dictionary. Stellar absorption
 and slit-loss/calibration systematics are not included.
 
-`scripts/plot_hydrogen_attenuation.py LINE_RESULTS --output OUTPUT` explores
+`scripts/experimental/source_analysis/plot_hydrogen_attenuation.py LINE_RESULTS --output OUTPUT` explores
 attenuation using isolated/model-deblended HI features at S/N>=3. It requires
 PyNeb, dust_extinction and extinction. Case B ratios use Hummer–Storey data at
 15000 K and 100 cm^-3. Halpha deblending and flux covariance use the full saved
@@ -160,7 +160,7 @@ illustrative mean must not be interpreted as a measured attenuation law.
 ignored for this initial experiment, and calibration/slit-loss/model systematics
 are not included in the conditional bootstrap uncertainties.
 
-`scripts/fit_precise_galaxy_lines.py CATALOG --output OUTPUT` fits all catalog
+`scripts/experimental/source_analysis/fit_precise_galaxy_lines.py CATALOG --output OUTPUT` fits all catalog
 Good galaxies with human-believable redshifts, then selects those with at least
 three source features having bootstrap SD / flux <0.20 and >=80% modeled
 profile coverage. It uses 100 conditional bootstrap refits, the pilot joint
@@ -175,7 +175,7 @@ sample. Existing completed fits can be resumed with matching spectra and
 bootstrap counts. Statistical precision does not include model/calibration
 systematics or establish independent detections of blended transitions.
 
-For a continuum-only first pass, `scripts/fit_good_source_continua.py CATALOG
+For a continuum-only first pass, `scripts/experimental/source_analysis/fit_good_source_continua.py CATALOG
 --output OUTPUT` selects Good sources with existing detected features, masks
 catalog lines at the saved redshift and the previous observed detection, and
 fits only the continuum. It preserves artifact exclusions and expands continuum
@@ -186,7 +186,7 @@ dictionary of DataFrames keyed by assessment source ID, including exact masks
 and fitted continuum. Masks depend on provisional redshifts, the bundled catalog
 lacks UV lines, and continuum interpolation across broad masked gaps needs review.
 
-`scripts/fit_good_source_lines.py` runs on catalog Good sources with an existing
+`scripts/experimental/source_analysis/fit_good_source_lines.py` runs on catalog Good sources with an existing
 `line_status=detected` measurement. Choose `--selection detected` or
 `--selection believable-detected` to additionally require a human-accepted
 redshift. These detections are preliminary; especially in stars they need not

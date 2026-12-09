@@ -224,9 +224,10 @@ Key products for each target/position are:
   L3/                # IFU cubes: *_s3d.fits
   FS/
     L2b/             # fixed-slit Spec2 products
-    L3/              # fixed-slit combined S2Ds and custom extracted CSVs
+    L3/              # fixed-slit combined S2Ds
+    extracted_bkg/   # slit-median CSV spectra for diffuse-background assessment
     diagnostics/     # plots, selection table, and candidate background curves
-    sources/         # separate runs of discrete-source spectra, plots, and 2D products
+    sources/         # discrete-source spectra and plots, grouped by slit/configuration
 ```
 
 A RATE is a count-rate image; a CAL is a calibrated exposure; an S2D is a
@@ -240,19 +241,19 @@ To process all targets with existing `FS/L2b/*_cal.fits`, without repeating
 the reduction or background diagnostics:
 
 ```bash
-python -u -m nirspec_ninja.pipeline.leggos_fs_sources --root "$REDUCED_ROOT"
+python -u -m nirspec_ninja.pipeline.leggos_extract_fs_sources --root "$REDUCED_ROOT"
 ```
 
 For one target/position:
 
 ```bash
-python -u -m nirspec_ninja.pipeline.leggos_fs_sources \
+python -u -m nirspec_ninja.pipeline.leggos_extract_fs_sources \
   --root "$REDUCED_ROOT" --targets SGAS1110-IFU-POS1
 ```
 
 Add `--dry-run` to preview the selected targets. With no `--root`, the command
 uses `~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p`. The default detection threshold
-is corrected significance strictly above 10σ; change it with `--threshold`.
+is corrected significance strictly above 4σ; change it with, for example, `--threshold 6`.
 
 The stage groups original CAL exposures by visit, slit, detector, grating and
 filter, excludes S200B1, and separates across-slit positions. CAL artifact
@@ -272,13 +273,18 @@ aperture flux; total-flux extrapolation is disabled. Statistical errors include
 the measured background noise where available, but exclude background systematic
 uncertainty. Review these warnings before interpreting the spectrum.
 
-Each invocation creates a new run under `<target-or-position>/FS/sources/`,
-containing final extracted CSVs, diagnostic plots and a single
-`source_extraction_summary.json` with detection and skip details. Intermediate
+Outputs go directly into `<target-or-position>/FS/sources/<SLIT>_<GRATING>_<FILTER>/`,
+for example `FS/sources/S200A2_G235M_F170LP/`, with spectra and plots directly
+inside that directory. There are no timestamp or random suffix directories.
+Visit and detector remain in filenames and metadata, preserving distinct spectra
+when more than one visit/detector shares a slit/configuration. Reruns update matching
+products and remove a group's old spectrum/plot if it is now skipped.
+A single `FS/sources/source_extraction_summary.json` records detection and skip details. Intermediate
 rectified FITS and per-position JSON reports are discarded by default. Add
 `--keep-intermediates` to the source-only command to retain them for debugging;
 the full-target launcher uses `--keep-source-intermediates`, and Python calls
-use `keep_source_intermediates=True`. Existing runs are not cleaned up.
+use `keep_source_intermediates=True`. Retained intermediates go under
+`<SLIT>_<GRATING>_<FILTER>/_intermediates/`. Older timestamp directories are not migrated.
 The launcher prints specific skip reasons. Inspect the summary for skipped or failed
 groups. The source-only command continues through other groups and targets,
 and returns a nonzero exit status if any failed. The later IFU background-cube
@@ -445,7 +451,8 @@ analysis.
 | `L3/*NOBG*_s3d.fits` | Regenerated unsubtracted IFU cubes. |
 | `L3/*FSBGSUB*_s3d.fits` | Fixed-slit-background-subtracted IFU cubes. |
 | `FS/diagnostics/*_smoothed_bkg.csv` | Original fitted backgrounds used as inputs. |
-| `FS/sources/<run>/` | Discrete-source CSVs, diagnostic plots, and extraction summary; intermediate products only when requested. |
+| `FS/sources/<SLIT>_<GRATING>_<FILTER>/` | Discrete-source CSVs and diagnostic plots; intermediate products only when requested. |
+| `FS/sources/source_extraction_summary.json` | Detection, warnings and extraction status for each source group. |
 | `FS/background/<reference-cube-name>/*_background.csv` and `.fits` | Per-exposure background products evaluated on the cube's wavelength grid. |
 | `FS/background/background_report.txt` and `.json` | Source curves, coverage, input exposures, and subtraction status. |
 

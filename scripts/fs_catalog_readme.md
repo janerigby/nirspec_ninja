@@ -2,7 +2,7 @@
 
 Discrete-source spectra from JWST NIRSpec fixed-slit PRISM observations, reviewed by Jane Rigby. The current ratings are **{good} Good, {bad} Bad, and {skipped} Skipped**. Spectrum quality and confidence in the fitted redshift are separate judgments.
 
-Start with the [assessment](ASSESSMENT.md) for Good and Bad spectra, or the [combined review page](redshift_review/review.html) to inspect and rate spectrum quality and redshift together. The [methods report](METHODS.md) explains selection, extraction, fitting, and scientific limitations.
+Start with the [assessment](../docs/experimental/source_analysis/ASSESSMENT.md) for Good and Bad spectra, or the [combined review page](redshift_review/review.html) to inspect and rate spectrum quality and redshift together. The [methods report](METHODS.md) explains selection, extraction, fitting, and scientific limitations.
 
 ## Where are the spectra?
 

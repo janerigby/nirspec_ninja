@@ -48,6 +48,14 @@ docs/
 The fitter also accepts other instruments’ response models.
 
 
+## Experimental source analysis
+
+Source classification, redshift review, wavelength assessment, and the deferred
+Balmer/Paschen analysis are organized under
+[docs/experimental/source_analysis](docs/experimental/source_analysis/README.md).
+Start with its [current handoff](docs/experimental/source_analysis/CONTEXT.md).
+The corresponding scripts live in `scripts/experimental/source_analysis/`.
+
 ## Getting started
 
 See [INSTALL.md](INSTALL.md) for installation, package imports, and notebook setup.
@@ -67,7 +75,7 @@ and the [installation guide](INSTALL.md) for environment setup.
 
 - The fixed-slit notebook offers [optional nod-aware background S2Ds](src/nirspec_ninja/pipeline/README.md#nod-aware-background-s2ds),
   using native CAL rejection before Spec3 resampling with separate output directories.
-- The standalone [source-analysis script](scripts/analyze_extracted_fs_sources.py)
+- The standalone [source-analysis script](scripts/experimental/source_analysis/analyze_extracted_fs_sources.py)
   analyzes already extracted FS source spectra and writes review PNGs and
   `ASSESSMENT.md` under `FS_sources/`.
 - Discrete-source fixed-slit extraction defaults to CAL detector v2 before

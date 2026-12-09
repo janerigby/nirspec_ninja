@@ -36,8 +36,8 @@ Entry points in `scripts/`:
 - `refresh_fixed_slit_assessment.py`: redraw existing plots.
 - `review_source_spectra.py`, `fit_source_redshifts.py`: lower-level fitting CLIs.
 
-Read the repository's SOURCE_CLASSIFICATION.md for assumptions and limitations.
-Use RESTART_SOURCE_CLASSIFICATION.md to resume this particular dataset.
+Read [source-analysis documentation](../../../../docs/experimental/source_analysis/README.md) for assumptions and limitations.
+Use its [current handoff](../../../../docs/experimental/source_analysis/CONTEXT.md) to resume.
 
 Assessment reruns now use CAL detector v2 and separate transverse groups before
 resampling. Supply `--cal-dir` to `scripts/assess_fixed_slit_sources.py` when
@@ -50,7 +50,7 @@ to preserve earlier assessments; the original selection is never edited.
 Analyze existing source CSVs after extraction, outside the reduction notebook:
 
 ```sh
-python scripts/analyze_extracted_fs_sources.py \
+python scripts/experimental/source_analysis/analyze_extracted_fs_sources.py \
   /Users/jrrigby1/SCIENCE/JWST_Data/NIRSpec_FS/FS_sources/ --workers 3
 ```
 
@@ -94,7 +94,7 @@ point **rebuilds** a selected sample from CALs; that is a different operation.
 
 ## Human review in HTML
 
-Run `python scripts/build_fs_review_html.py /path/to/assessment` to generate
+Run `python scripts/experimental/source_analysis/build_fs_review_html.py /path/to/assessment` to generate
 `REVIEW.html` beside `run_summary.json`. Open it in a browser. It shows one
 source at a time, with search, status filtering, Next/Previous (J/K), notes,
 Good/Bad/Unreviewed flags (G/B/U), and wavelength-mask requests in observed µm.
@@ -126,7 +126,7 @@ after applying masks or updating fits to refresh its displayed results.
 Apply an exported set of mask requests and refit affected sources with:
 
 ```sh
-python scripts/apply_fs_review_masks.py /path/to/fs_review_decisions.json \
+python scripts/experimental/source_analysis/apply_fs_review_masks.py /path/to/fs_review_decisions.json \
   --output /path/to/assessment
 ```
 
@@ -144,7 +144,7 @@ flags alone do not trigger refitting or deletion.
 Run the local service in the JWST reduction environment:
 
 ```sh
-python scripts/serve_fs_review.py /path/to/assessment
+python scripts/experimental/source_analysis/serve_fs_review.py /path/to/assessment
 ```
 
 Open `http://127.0.0.1:8765/REVIEW.html`. The header confirms live refitting is
@@ -173,7 +173,7 @@ review products, and carry human decisions by source ID into the expanded
 sample's decision file. The HTML page seeds its initial decisions from
 `human_review_decisions.json`; new sources start unreviewed.
 
-`python scripts/build_fs_skip_reviews.py /path/to/assessment` adds PNGs for
+`python scripts/experimental/source_analysis/build_fs_skip_reviews.py /path/to/assessment` adds PNGs for
 sources skipped because background/aperture support is inadequate. The
 assessment's **2D/background** links and the HTML review show unsubtracted
 SCI, the median spatial profile, and usable background-row counts. Initial

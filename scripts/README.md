@@ -1,7 +1,13 @@
+# Source-analysis organization
+
+Canonical source-classification, redshift and science-analysis scripts are in
+[experimental/source_analysis/](experimental/source_analysis/README.md). Older
+paths below remain compatibility links. The [current handoff](../docs/experimental/source_analysis/CONTEXT.md) records the deferred work.
+
 # Analyze extracted FS discrete-source spectra
 
 ```sh
-python scripts/analyze_extracted_fs_sources.py \
+python scripts/experimental/source_analysis/analyze_extracted_fs_sources.py \
   /Users/jrrigby1/SCIENCE/JWST_Data/NIRSpec_FS/FS_sources/ --workers 3
 ```
 
@@ -67,7 +73,7 @@ Existing science products and production smoothing defaults are not changed.
 
 # Fit source redshift likelihoods
 
-Run `python scripts/fit_source_redshifts.py /path/to/FS_sources` in the JWST
+Run `python scripts/experimental/source_analysis/fit_source_redshifts.py /path/to/FS_sources` in the JWST
 environment with grizli/eazy available. It uses the local grizli checkout under
 `~/AI_experiments/References_and_Tools/grizli`. The default cuts are measured
 `trace_sig2 > 10` and `non-flat <= 6%`; missing metrics are skipped.
@@ -120,7 +126,7 @@ Open wise_finder.png to check the chart visually after the script finishes.
 creates one review PNG per eligible PRISM extraction, plus model CSV and
 diagnostic JSON. It compares measured spectra against local stellar/cool-dwarf
 and grizli galaxy templates, with spatial evidence when S2D is present.
-See [SOURCE_CLASSIFICATION.md](../SOURCE_CLASSIFICATION.md) for coverage and
+See [SOURCE_CLASSIFICATION.md](../docs/experimental/source_analysis/SOURCE_CLASSIFICATION.md) for coverage and
 interpretation. Inputs and existing extraction products are preserved.
 
 

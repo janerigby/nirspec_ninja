@@ -100,7 +100,7 @@ resampling covariance. The old S2D entry point remains for compatible products.
 ## Experimental serendipitous-source assessment
 
 Analyze extracted spectra with the standalone
-[`scripts/analyze_extracted_fs_sources.py`](../../../scripts/analyze_extracted_fs_sources.py).
+[`scripts/experimental/source_analysis/analyze_extracted_fs_sources.py`](../../../scripts/experimental/source_analysis/analyze_extracted_fs_sources.py).
 It writes `ASSESSMENT.md` and review PNGs under the supplied `FS_sources/`
 directory. See [settings, products and limits](experimental/README.md#standalone-analysis-of-extracted-fs-sources).
 
@@ -344,7 +344,7 @@ The initial grid spans z=0–12 in steps of 0.002 in log(1+z), configurable at
 the command line. It is a grid search, without continuous redshift refinement.
 
 ```sh
-python scripts/fit_source_redshifts.py /path/to/FS_sources
+python scripts/experimental/source_analysis/fit_source_redshifts.py /path/to/FS_sources
 ```
 
 The runner finds the local grizli checkout under
@@ -385,7 +385,7 @@ real-data/injection validation and template-family comparisons remain needed.
 
 ## Source morphology and classification
 
-`scripts/review_source_spectra.py` produces human-review PNGs comparing local
+`scripts/experimental/source_analysis/review_source_spectra.py` produces human-review PNGs comparing local
 stellar/cool-dwarf templates with grizli galaxy suggestions. Cool-dwarf fits
 include all 429 models in the local Bobcat 2018 archive. Panels show residuals,
 redshift scores, coverage, and optional matching S2D/spatial PSF information.
@@ -396,7 +396,7 @@ Successful source extractions also write `*_source_extract_morphology.json`,
 comparing the wavelength-dependent supplied PSF with intrinsic along-slit
 extension. This leaves extraction CSVs and spectral values unchanged. Labels
 are provisional; point-source compatibility does not establish a star.
-See [source classification](../../../SOURCE_CLASSIFICATION.md) for the proposed
+See [source classification](../../../docs/experimental/source_analysis/SOURCE_CLASSIFICATION.md) for the proposed
 stellar/cool-dwarf/galaxy flow, local template audit and test limitations.
 
 ## Acknowledgments

@@ -4,7 +4,7 @@
 
 ### Spectrum-derived galaxy redshift likelihoods
 
-Added `fixed_slit/redshift.py` and `scripts/fit_source_redshifts.py` for a 1D
+Added `fixed_slit/redshift.py` and `scripts/experimental/source_analysis/fit_source_redshifts.py` for a 1D
 redshift scan with grizli FSPS continua and line complexes. It fits measured
 `fnu` only, with nonnegative template coefficients and no fitted background.
 Default eligibility requires measured `trace_sig2 > 10` and `non-flat <= 6%`;

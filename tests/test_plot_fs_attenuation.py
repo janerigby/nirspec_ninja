@@ -6,7 +6,7 @@ import pandas as pd
 
 
 def test_attenuation_uses_integrated_light(tmp_path):
-    spec=importlib.util.spec_from_file_location('fs_plot',Path(__file__).parents[1]/'scripts/plot_good_fs_spectra.py')
+    spec=importlib.util.spec_from_file_location('fs_plot',Path(__file__).parents[1]/'scripts/experimental/source_analysis/plot_good_fs_spectra.py')
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     low=tmp_path/'low.dat';high=tmp_path/'high.dat'
     wave=np.linspace(1000,60000,40)

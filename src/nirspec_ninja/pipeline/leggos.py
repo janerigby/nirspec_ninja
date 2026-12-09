@@ -481,11 +481,12 @@ def extract_fixed_slit_s2d(s2d_files, output_dir, clip_nan=5):
 def run_fixed_slit_pipeline(target, output_path, rate_files, cores2use=4,
                             runspec2=True, runspec3=True, runextract=True,
                             rungradients=True, fs_crowding_notes=None,
-                            runsources=True, source_significance_threshold=10.,
+                            runsources=True, source_significance_threshold=4.,
                             keep_source_intermediates=False):
     """Independent fixed-slit stages alongside the existing IFU reduction.
 
-    Shared rates stay in L2a/sci. Products are FS/L2b and FS/L3 (FITS and CSV).
+    Shared rates stay in L2a/sci. FITS products are FS/L2b and FS/L3;
+    slit-median background-assessment CSVs go to FS/extracted_bkg.
     No IFU cleaning thresholds, cube settings or background subtraction are
     applied to this branch. Extraction matches the notebook's clip_nan=5.
     """
@@ -543,13 +544,13 @@ def run_fixed_slit_pipeline(target, output_path, rate_files, cores2use=4,
         make_fs_gradient_report(fs_root, fs_root / 'diagnostics', target,
                                 crowding_notes=fs_crowding_notes)
     if runsources:
-        from nirspec_ninja.pipeline.leggos_fs_sources import extract_leggos_sources
+        from nirspec_ninja.pipeline.leggos_extract_fs_sources import extract_leggos_sources
         extract_leggos_sources(cal_files, fs_root / 'sources', source_significance_threshold,
                                keep_intermediates=keep_source_intermediates)
     if runextract:
         if not s2d_files:
             raise FileNotFoundError(f'Fixed-slit extraction requires S2D products in {l3}')
-        return extract_fixed_slit_s2d(s2d_files, l3, clip_nan=5)
+        return extract_fixed_slit_s2d(s2d_files, fs_root / 'extracted_bkg', clip_nan=5)
     return s2d_files
 
 
@@ -618,7 +619,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
                  runfs_gradients=True, input_directories=None, output_root=None,
                  output_target=None, fs_crowding_notes=None, background_source='expected',
                  reuse_calibrated=False, runfs_sources=True,
-                 source_significance_threshold=10., keep_source_intermediates=False):
+                 source_significance_threshold=4., keep_source_intermediates=False):
     '''
     runspec3_PRISM == use non-linear wavelength solution for prism observations
         only runs the prism data through spec3 pipeline (things break trying to do all data here)
@@ -634,11 +635,11 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
     runfs_tracefinding = legacy screening flag; saved-CSV subtraction uses the diagnostics' stored decisions
     runfs_gradients = save L2/L3 spatial-gradient comparisons under FS/diagnostics
     runfs_sources = extract discrete sources from original FS/L2b CALs (default True),
-        saving separate runs under FS/sources; source_significance_threshold defaults to 10 sigma.
+        updating FS/sources/SLIT_GRATING_FILTER; source_significance_threshold defaults to 4 sigma.
     keep_source_intermediates = retain source-only FITS and artifact reports (default False).
     fs_crowding_notes = optional path to a target/slit 0/1 table (FS_crowding_notes.txt);
         marked-bad slits are labeled DO NOT USE and excluded from candidate background medians;
-        all calibrated slits are still plotted and extracted to FS/L3.
+        all calibrated slits are still plotted and extracted to FS/extracted_bkg.
     reuse_calibrated = use existing output_root CALs without reading raw data;
         requires Detector1, Spec2, cleaning and all FS stages disabled.
     runfs_spec2/runfs_spec3/runfs_extract/runfs_sources = independent fixed-slit stages under FS/
