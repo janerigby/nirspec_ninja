@@ -1,0 +1,37 @@
+name,wavelengths_um,weights,group,frame,profile,illumination,weight_parameter,weight_mode,complement_index,center_parameter,width_parameter,width_um,asymmetry,label,notes
+OII_total,"[0.3727092, 0.3729875]","[1, 1]",0,rest,gaussian,source,OII_ratio,ratio,0,,,0.04,0.52,[O II] doublet total,Integrated flux is the total of listed component wavelengths.
+NeIII_3869,"[0.386986, 0.3968593]","[1, 0.316555]",0,rest,gaussian,source,,fixed,0,,,0.04,0.52,[Ne III] doublet total,Integrated flux is the total of listed component wavelengths.
+H8_HeI_blend,[0.3890151],[1],0,rest,gaussian,source,,fixed,0,,,0.04,0.52,H8 + He I blend,Integrated flux is the total of listed component wavelengths.
+Hepsilon,[0.3971195],[1],0,rest,gaussian,source,,fixed,0,,,0.04,0.52,Hε,Integrated flux is the total of listed component wavelengths.
+Hdelta,[0.4102892],[1],0,rest,gaussian,source,,fixed,0,,,0.04,0.52,Hδ,Integrated flux is the total of listed component wavelengths.
+Hgamma,[0.4341684],[1],0,rest,gaussian,source,,fixed,0,,,0.04,0.52,Hγ,Integrated flux is the total of listed component wavelengths.
+OIII_4364,[0.4364436],[1],0,rest,gaussian,source,,fixed,0,,,0.04,0.52,[O III] 4364,Integrated flux is the total of listed component wavelengths.
+Hbeta,[0.4862683],[1],1,rest,gaussian,source,,fixed,0,,,0.04,0.52,Hβ,Integrated flux is the total of listed component wavelengths.
+OIII_total,"[0.4960295, 0.500824]","[0.33189, 1]",1,rest,gaussian,source,,fixed,0,,,0.04,0.52,[O III] doublet total,Integrated flux is the total of listed component wavelengths.
+HeI_5877,[0.587759],[1],2,rest,gaussian,source,,fixed,0,,,0.04,0.52,He I 5877,Integrated flux is the total of listed component wavelengths.
+OI_total,"[0.6302046, 0.6365535]","[3.05, 1]",2,rest,gaussian,source,,fixed,0,,,0.04,0.52,[O I] doublet total,Integrated flux is the total of listed component wavelengths.
+Halpha_NII_total,"[0.654985, 0.656461, 0.658528]","[0.24563989191844757, 0, 0.7543601080815525]",2,rest,gaussian,source,NII_fraction,fraction,1,,,0.04,0.52,Hα + [N II] total,Integrated flux is the total of listed component wavelengths.
+SII_total,"[0.671829, 0.673267]","[1, 1]",2,rest,gaussian,source,SII_ratio,ratio,0,,,0.04,0.52,[S II] doublet total,Integrated flux is the total of listed component wavelengths.
+SIII_total,"[0.90711, 0.953321]","[1, 2.44]",3,rest,gaussian,source,,fixed,0,,,0.04,0.52,[S III] doublet total,Integrated flux is the total of listed component wavelengths.
+HeI_10833,[1.08333],[1],4,rest,gaussian,source,,fixed,0,,,0.04,0.52,He I 10833,Integrated flux is the total of listed component wavelengths.
+Pagamma,[1.094116],[1],4,rest,gaussian,source,,fixed,0,,,0.04,0.52,Paγ,Integrated flux is the total of listed component wavelengths.
+Pabeta,[1.282157],[1],5,rest,gaussian,source,,fixed,0,,,0.04,0.52,Paβ,Integrated flux is the total of listed component wavelengths.
+Paalpha,[1.87561],[1],6,rest,gaussian,source,,fixed,0,,,0.04,0.52,Paα,Integrated flux is the total of listed component wavelengths.
+ArIII_total,"[0.713777, 0.77533]","[4.1, 1]",2,rest,gaussian,source,,fixed,0,,,0.04,0.52,[Ar III] doublet total,Approximate branching ratio 7138/7753=4.1; pilot sensitivity checked 4.0 and 4.2.
+ArIV4713_HeI4714_blend,[0.47135],[1],1,rest,gaussian,source,,fixed,0,,,0.04,0.52,[Ar IV] 4713 + He I 4714 blend,Integrated flux is the total of listed component wavelengths.
+ArIV_4742,[0.4741449],[1],1,rest,gaussian,source,,fixed,0,,,0.04,0.52,[Ar IV] 4741.449,Integrated flux is the total of listed component wavelengths.
+Paepsilon,[0.954865],[1],3,rest,gaussian,source,,fixed,0,,,0.04,0.52,Paε,Integrated flux is the total of listed component wavelengths.
+Padelta,[1.00522],[1],3,rest,gaussian,source,,fixed,0,,,0.04,0.52,Paδ,Integrated flux is the total of listed component wavelengths.
+SIII_6314,[0.63138],[1],2,rest,gaussian,source,,fixed,0,,,0.04,0.52,[S III] 6314,Integrated flux is the total of listed component wavelengths.
+HeI_7067,[0.706714],[1],2,rest,gaussian,source,,fixed,0,,,0.04,0.52,He I 7067,Integrated flux is the total of listed component wavelengths.
+OII_red_total,"[0.732194, 0.733274]","[1, 1]",2,rest,gaussian,source,,fixed,0,,,0.04,0.52,[O II] red multiplet total,Integrated flux is the total of listed component wavelengths.
+HeII_4687,[0.468702],[1],1,rest,gaussian,source,,fixed,0,,,0.04,0.52,He II 4687,Integrated flux is the total of listed component wavelengths.
+HeI_4473,[0.44727],[1],0,rest,gaussian,source,,fixed,0,,,0.04,0.52,He I 4472.7,Integrated flux is the total of listed component wavelengths.
+ArIII_5193,[0.519327],[1],1,rest,gaussian,source,,fixed,0,,,0.04,0.52,[Ar III] 5193,Integrated flux is the total of listed component wavelengths.
+SIII3722_H14_blend,[0.37228],[1],0,rest,gaussian,source,,fixed,0,,,0.04,0.52,[S III] 3722 + H14 blend,Integrated flux is the total of listed component wavelengths.
+Brepsilon,[1.81792],[1],6,rest,gaussian,source,,fixed,0,,,0.04,0.52,Brε (9→4),Integrated flux is the total of listed component wavelengths.
+Br10,[1.73669],[1],6,rest,gaussian,source,,fixed,0,,,0.04,0.52,Br10 (10→4),Integrated flux is the total of listed component wavelengths.
+Br11,[1.68111],[1],6,rest,gaussian,source,,fixed,0,,,0.04,0.52,Br11 (11→4),Integrated flux is the total of listed component wavelengths.
+Br12,[1.64117],[1],6,rest,gaussian,source,,fixed,0,,,0.04,0.52,Br12 (12→4),Integrated flux is the total of listed component wavelengths.
+MW_HeI_10833,[1.0833],[1],-1,observed,gaussian,uniform,,fixed,0,,,0.04,0.52,ISM He I 10833,Integrated flux is the total of listed component wavelengths.
+MW_PAH_3p3,[3.29],[1],-1,observed,drude,uniform,,fixed,0,PAH_center_um,PAH_FWHM_um,0.04,0.52,ISM PAH 3.3 µm,"Donnan et al. 2024 equations 16-17; nominal shape fixed, foreground amplitude nonnegative."

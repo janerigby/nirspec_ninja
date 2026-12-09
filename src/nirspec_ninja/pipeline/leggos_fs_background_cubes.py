@@ -1,0 +1,113 @@
+#!/usr/bin/env python
+"""Build LEGGOS IFU cubes using the saved, reviewed fixed-slit backgrounds.
+
+Discovers existing reductions and defaults to 0.1 arcsec cubes. Existing flat target/position
+output directories are retained. Detector1, Spec2, fixed-slit reductions,
+and background diagnostics are not rerun. Spec3 regenerates NOBG cubes
+and writes additional FSBGSUB cubes using the saved smoothed CSV curves.
+
+python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes
+python -m nirspec_ninja.pipeline.leggos_fs_background_cubes --dry-run
+"""
+
+import argparse
+from pathlib import Path
+
+from nirspec_ninja.pipeline import leggos as pipeline
+
+
+def discover_reduced_targets(output_root, pids=None):
+    """Discover CAL-backed target/position directories without consulting raw data."""
+    jobs = []
+    known = pipeline.targetlist + ['SPARKLER', 'SUNBURST', 'J1757132']
+    for reduced in sorted(output_root.iterdir()):
+        calibrations = sorted((reduced / 'L2b' / 'sci').glob('*_cal.fits'))
+        if not calibrations:
+            continue
+        if pids:
+            programs = {str(pipeline.fits.getheader(path)['PROGRAM']).zfill(5)
+                        for path in calibrations}
+            if not programs.intersection(pids):
+                continue
+            if not programs.issubset(set(pids)):
+                raise ValueError(f'Mixed selected/unselected programs in {reduced}')
+        matches = [target for target in known
+                   if reduced.name.upper() == target.upper()
+                   or any(reduced.name.upper().startswith(target.upper() + sep)
+                          for sep in ('-', '.', '_'))]
+        if reduced.name.upper() == 'COSMICEYE':
+            matches = ['COSMIC.EYE']
+        if len(matches) != 1:
+            raise ValueError(f'Unrecognized reduced target directory: {reduced}')
+        jobs.append((reduced.name, matches[0]))
+    return jobs
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--output-root', type=Path, default=Path(pipeline.dir_outputdata))
+    parser.add_argument('--pids', nargs='+', choices=['03843', '04125'],
+                        default=None, help='Optional filter using PROGRAM in existing CAL headers')
+    parser.add_argument('--targets', nargs='+', help='reduced directory names, e.g. SGAS1110-IFU-POS1')
+    parser.add_argument('--cube-resolutions', nargs='+', type=float, default=[0.1])
+    parser.add_argument('--gap-policy', choices=['flag', 'withhold'], default='flag')
+    parser.add_argument('--dry-run', action='store_true', help='validate inputs and show jobs without reducing')
+    args = parser.parse_args(argv)
+    if any(not 0 < resolution < float('inf') for resolution in args.cube_resolutions):
+        parser.error('cube resolutions must be positive finite values')
+
+    args.output_root = args.output_root.expanduser().resolve()
+    if not args.output_root.is_dir():
+        parser.error(f'Reduction root does not exist: {args.output_root}')
+    jobs = discover_reduced_targets(args.output_root, args.pids)
+    if args.targets:
+        missing = set(args.targets) - {name for name, _ in jobs}
+        if missing:
+            parser.error('reduced targets with CAL files not found: ' + ', '.join(sorted(missing)))
+        jobs = [(name, target) for name, target in jobs if name in args.targets]
+    if not jobs:
+        parser.error(f'No matching IFU CAL reductions in {args.output_root}')
+
+    # Validate every job before starting any expensive cube builds.
+    for name, target in jobs:
+        reduced = args.output_root / name
+        calibrations = sorted((reduced / 'L2b' / 'sci').glob('*_cal.fits'))
+        if not calibrations:
+            raise FileNotFoundError(f'No IFU Spec2 CAL files in {reduced / "L2b" / "sci"}')
+        configurations = set()
+        for calibration in calibrations:
+            with pipeline.fits.open(calibration) as hdus:
+                configurations.add((str(hdus[0].header['GRATING']).upper(),
+                                    str(hdus[0].header['FILTER']).upper()))
+        for grating, filt in sorted(configurations):
+            curve = reduced / 'FS' / 'diagnostics' / f'{grating}_{filt}_smoothed_bkg.csv'
+            if not curve.is_file():
+                raise FileNotFoundError(f'Missing saved FS background: {curve}')
+            print(f'{name}: {grating}/{filt} uses {curve}', flush=True)
+        print(f'Cube output: {reduced / "L3"}', flush=True)
+    if args.dry_run:
+        print('Preflight complete; no reductions started.')
+        return
+
+    for name, target in jobs:
+        print(f'Starting FS-background cubes: {name}', flush=True)
+        pipeline.run_pipeline(
+            target, reuse_calibrated=True, output_root=args.output_root,
+            output_target=name, rundet1=False, runspec2=False, runspec3=True,
+            runspec3_PRISM=False, clean_data=False,
+            run_bgsub=True, background_source='FS',
+            cube_resolutions=tuple(args.cube_resolutions), cores2use=1,
+            runfs_spec2=False, runfs_spec3=False, runfs_extract=False,
+            runfs_background=True, fs_background_gap_policy=args.gap_policy,
+            runfs_tracefinding=False, runfs_gradients=False,
+            runfs_sources=False,
+        )
+    from nirspec_ninja.artifacts.leggos import combine_reports
+    combine_reports([args.output_root / name / 'L2a' for name, _ in jobs],
+                    args.output_root / 'artifact_scores_all.csv')
+    print('Completed FS-background cubes for all selected targets.', flush=True)
+
+
+if __name__ == '__main__':
+    main()

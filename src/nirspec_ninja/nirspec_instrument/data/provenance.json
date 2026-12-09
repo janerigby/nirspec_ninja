@@ -1,0 +1,49 @@
+{
+  "sources": {
+    "nirspec_PSF_FS_measured_4xsampled.csv": {
+      "sha256": "68e091a472c40e038a8d3e4ff109bc5eec858f8debea86635b71ff55b95b3f7a",
+      "repository_path": "src/nirspec_ninja/nirspec_instrument/data/nirspec_PSF_FS_measured_4xsampled.csv"
+    },
+    "nirspec_measured_R_prism_uniformillum_fromconvolution_allFS.pkl": {
+      "sha256": "e0dafafc217952a287b1190cee6c8dfa0957d3ed7ed71f8c716aa0348f570bc0",
+      "repository_path": "docs/nirspec_instrument/reference_data/nirspec_measured_R_prism_uniformillum_fromconvolution_allFS.pkl"
+    },
+    "nirspec_R_allgratings_uniformillum_fromconvolution_polyfit.csv": {
+      "sha256": "86e0a3d0d7047d7f5ca7a407db9ed5f422a12a9d075a32f6e13e1dc7841454a5",
+      "repository_path": "docs/nirspec_instrument/reference_data/nirspec_R_allgratings_uniformillum_fromconvolution_polyfit.csv"
+    },
+    "NIRSpec_LSF_from_ptsrc_to_uniform_illum.ipynb": {
+      "sha256": "68e89843ea4217269841283395118f69942b05fc2f822ee11d79de06357f843d",
+      "repository_path": "docs/nirspec_instrument/notebooks/NIRSpec_LSF_from_ptsrc_to_uniform_illum.ipynb"
+    },
+    "nirspec_measured_R_uniformillum_fromconvolution_allFS.pkl": {
+      "sha256": "e0dafafc217952a287b1190cee6c8dfa0957d3ed7ed71f8c716aa0348f570bc0",
+      "repository_path": "docs/nirspec_instrument/reference_data/nirspec_measured_R_uniformillum_fromconvolution_allFS.pkl"
+    },
+    "nirspec_measured_R_prism_ptsrc_polynomial_MSAandfixedslit.pkl": {
+      "sha256": "6f4e8b898ed84a387ce20f546db8585f073f19226a498e5fb026a523e4699ddd",
+      "repository_path": "docs/nirspec_instrument/reference_data/nirspec_measured_R_prism_ptsrc_polynomial_MSAandfixedslit.pkl"
+    },
+    "Measure_NIRSpec_FS_LSF_ptsrc.ipynb": {
+      "sha256": "f48d7cb2e9b951996784c2643ca0f52f7d67abe5a52631a074d70121e760ddab",
+      "repository_path": "docs/nirspec_instrument/notebooks/Measure_NIRSpec_FS_LSF_ptsrc.ipynb"
+    },
+    "Measure_NIRSpec_FS_PSF.ipynb": {
+      "sha256": "aedf4efe52f04f1c071bed623277f144580c8c587c799ce3796543ee8469c869",
+      "repository_path": "docs/nirspec_instrument/notebooks/Measure_NIRSpec_FS_PSF.ipynb"
+    },
+    "jwst_nirspec_prism_disp.fits": {
+      "sha256": "58f9330440c50af624313e70f3e5b9f58a6b22d06af094e0085ed66408d0d937",
+      "repository_path": "src/nirspec_ninja/nirspec_instrument/data/jwst_nirspec_prism_disp.fits"
+    }
+  },
+  "derived": {
+    "prism_resolution.json": "MSA+FS coefficients from verified point-source pickle; slit-specific and uniform PRISM coefficients match pre-existing redshift.py; slit widths from uniform-illumination notebook."
+  },
+  "notes": [
+    "Uniform-illumination R curves are Gaussian fits to convolved profiles, not variances to subtract.",
+    "S200A2 uses the S200A1 slit-specific empirical polynomial when that legacy curve is selected.",
+    "No point-source IFU calibration is asserted.",
+    "Trusted original pickle files are retained for provenance only; runtime does not unpickle them."
+  ]
+}

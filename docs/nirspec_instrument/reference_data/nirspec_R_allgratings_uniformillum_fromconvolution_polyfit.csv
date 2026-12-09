@@ -1,0 +1,243 @@
+F100LPG140H_S200A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+            c0                c1                 c2        
+    ----------------- ------------------ ------------------
+    95.13918836307415 1693.6206572196263 29.899834044936842
+F100LPG140H_S400A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+            c0                 c1                 c2       
+    ------------------ ------------------ -----------------
+    16.666443680197165 1109.4225774204092 5.221820271612054
+F100LPG140H_S1600A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+             c0                 c1                  c2         
+    ------------------- ------------------ --------------------
+    0.07433700312280321 299.94161901750334 0.001729687994850013
+F100LPG140M_S200A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+            c0                 c1                 c2        
+    ------------------ ----------------- -------------------
+    -120.1902394141622 837.8153645528589 -12.521822523522802
+F100LPG140M_S400A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+            c0                 c1                c2        
+    ------------------ ----------------- ------------------
+    -23.22493400699052 466.0605844942317 -4.247027293608617
+F100LPG140M_S1600A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+             c0                 c1                  c2         
+    ------------------- ------------------ --------------------
+    -0.9008076947405341 117.64936602629506 -0.41883816034135257
+prism_S200A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 5
+Parameters:
+             c0                 c1        ...         c4                 c5        
+    ------------------- ----------------- ... ------------------ ------------------
+    -16.161746057318616 140.3620754154178 ... -8.952323760818093 0.5332306893545313
+prism_S400A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 5
+Parameters:
+             c0                 c1         ...         c4                 c5       
+    ------------------- ------------------ ... ------------------ -----------------
+    -21.448395339733143 100.80345021993442 ... -6.069330823939314 0.385144206540582
+prism_S1600A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 5
+Parameters:
+            c0                c1         ...         c4                  c5         
+    ----------------- ------------------ ... ------------------ --------------------
+    2.030034675748304 0.9667865653934752 ... 0.4830398228244167 -0.03592680465501158
+F070LPG140M_S200A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+            c0                c1                 c2        
+    ----------------- ----------------- -------------------
+    72.61085123005462 695.8273573109924 -35.289322778818224
+F070LPG140M_S400A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+            c0                c1                 c2        
+    ----------------- ------------------ ------------------
+    7.619737411718521 444.60861538685435 -9.027256055188802
+F070LPG140M_S1600A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+            c0                 c1                 c2        
+    ------------------ ------------------ ------------------
+    -4.602377133778073 126.05397590574512 -4.994752879626343
+F070LPG140H_S200A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+            c0               c1                c2        
+    ----------------- --------------- -------------------
+    287.1834906384629 1779.0587905489 -177.27661536452203
+F070LPG140H_S400A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+            c0                 c1                 c2        
+    ------------------ ------------------ ------------------
+    20.696827062421352 1203.7581047806204 -57.51531264114074
+F070LPG140H_S1600A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+             c0                 c1                  c2        
+    ------------------- ------------------ -------------------
+    -3.1249393602947837 315.38993495121207 -3.5471203449741084
+F170LPG235H_S200A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+             c0                 c1                 c2        
+    ------------------- ------------------ ------------------
+    -103.38003205454814 1091.4148835919789 11.399432754540372
+F170LPG235H_S400A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+             c0                c1               c2        
+    ------------------- --------------- ------------------
+    -21.214070733100293 677.51642817264 1.4935221893636934
+F170LPG235H_S1600A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+             c0                  c1                  c2         
+    -------------------- ----------------- ---------------------
+    -0.38279905029769357 178.7787161463561 -0.009614725254747925
+F170LPG235M_S200A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+            c0                 c1                 c2        
+    ------------------ ------------------ ------------------
+    -46.27447523810266 438.85619101226007 0.1492152689525523
+F170LPG235M_S400A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+           c0                c1                  c2         
+    ---------------- ------------------ --------------------
+    -8.6982342469124 265.34893415328406 -0.08335296008671089
+F170LPG235M_S1600A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+             c0                c1                 c2        
+    ------------------- ---------------- -------------------
+    -3.1840523274477466 72.1328496668433 -0.5817034385805544
+F290LPG395H_S200A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+            c0                 c1                c2        
+    ------------------ ----------------- ------------------
+    -479.7938304157138 762.0949603697351 -1.039327090542958
+F290LPG395H_S400A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+             c0                 c1                c2        
+    ------------------- ----------------- ------------------
+    -110.49301490549216 433.9075902433606 -1.673354341178062
+F290LPG395H_S1600A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+             c0                 c1                  c2         
+    ------------------- ------------------ --------------------
+    -1.4363769493863459 106.73146140559197 -0.03205631655047584
+F290LPG395M_S200A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+            c0                c1                  c2        
+    ----------------- ------------------ -------------------
+    69.71507946712092 229.53428652719336 -0.4324568735649415
+F290LPG395M_S400A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+            c0                 c1                  c2         
+    ------------------ ------------------ --------------------
+    11.058466453681325 152.68573743550212 -0.18158141213594084
+F290LPG395M_S1600A1: Model: Polynomial1D
+Inputs: ('x',)
+Outputs: ('y',)
+Model set size: 1
+Degree: 2
+Parameters:
+            c0                 c1                c2        
+    ------------------ ----------------- ------------------
+    -3.458240840561753 43.09290846328797 -0.239803609082261

@@ -1,0 +1,26 @@
+2022-09-13_VID01272008001_s200a2_s000000002_s2d_source_extract.csv: skipped | trace_sig2 5.663 <= 10
+2022-10-25_VID02418023001_s400a1_s000000003_s2d_source_extract.csv: skipped | non-flat 7.559% > 6%
+2022-10-26_VID02418049001_s400a1_s000000003_s2d_source_extract.csv: skipped | trace_sig2 6.368 <= 10
+2022-11-03_VID02418011001_s200a1_s000000001_s2d_source_extract.csv: skipped | trace_sig2 6.402 <= 10
+Failed to `import dust_attenuation`
+Install from the repo with $ pip install git+https://github.com/karllark/dust_attenuation.git
+2022-11-12_VID01191016001_s200a1_s000000001_s2d_source_extract.csv: ok | z=0.9542373206359396
+2022-11-22_VID02418043001_s200a2_s000000002_s2d_source_extract.csv: skipped | trace_sig2 7.633 <= 10
+2022-11-22_VID02418043001_s400a1_s000000003_s2d_source_extract.csv: ok | z=0.6553293631570549
+2022-12-06_VID02418124001_s400a1_s000000003_s2d_source_extract.csv: ok | z=1.778746703581197
+2023-01-01_VID02418012001_s200a1_s000000001_s2d_source_extract.csv: ok | z=4.322802764197557
+2023-01-05_VID02418015001_s200a2_s000000002_s2d_source_extract.csv: ok | z=1.41089970641721
+2023-01-05_VID02418039001_s1600a1_s000000004_s2d_source_extract.csv: skipped | non-flat/trace_sig2 unavailable
+2023-01-12_VID02418033001_s400a1_s000000003_s2d_source_extract.csv: skipped | non-flat 19.298% > 6%
+2023-01-13_VID02418044001_s200a1_s000000001_s2d_source_extract.csv: skipped | trace_sig2 5.183 <= 10
+2023-01-17_VID02418035001_s400a1_s000000003_s2d_source_extract.csv: ok | z=0.7263338533505097
+2023-01-18_VID02418026001_s400a1_s000000003_s2d_source_extract.csv: skipped | trace_sig2 6.028 <= 10
+2023-01-22_VID02418045001_s400a1_s000000003_s2d_source_extract.csv: skipped | trace_sig2 5.244 <= 10
+2023-02-14_VID02418041001_s200a1_s000000001_s2d_source_extract.csv: skipped | non-flat 11.892% > 6%
+2023-02-22_VID02418002001_s200a2_s000000002_s2d_source_extract.csv: ok | z=1.5805434079706435
+2023-03-13_VID02418047001_s400a1_s000000003_s2d_source_extract.csv: skipped | trace_sig2 6.025 <= 10
+2023-07-28_VID02418133001_s400a1_s000000003_s2d_source_extract.csv: ok | z=0.024290317890621534
+2023-11-22_VID03716033001_s400a1_s000000003_s2d_source_extract.csv: ok | z=1.3303069567618055
+2024-11-21_VID05940001001_s200a1_s000000001_s2d_source_extract.csv: skipped | trace_sig2 5.733 <= 10
+2025-02-15_VID05940003001_s400a1_s000000003_s2d_source_extract.csv: ok | z=0.7471746543074462
+Outputs: /Users/jrrigby1/SCIENCE/JWST_Data/NIRSpec_FS/FS_source/Redshift_likelyhood
