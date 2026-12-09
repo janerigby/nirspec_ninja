@@ -7,8 +7,8 @@ script use shared helpers while keeping their own reduction settings.
 
 - The [fixed-slit notebook](../../../Reduce-and-extract_fixedslit-multicores_v2.ipynb) reduces large amounts of NIRSpec fixed slit data. It   runs Detector1, mask generation, Spec2, Spec3 and extraction in separate cells. Source-spectrum analysis is a standalone script.
   It applies 1/f cleaning to RATE data during Spec2.
-- The [LEGGOS script](../../../../JWST_pipeline/run_pipeline_LEGGOS_v3.0.0patched.py) reduces NIRSpec IFS observations of galaxies.  It applies 1/f cleaning
-  during Detector1 and has separate IFU and fixed-slit stage settings.
+- The [LEGGOS pipeline](leggos.py) reduces NIRSpec IFS observations of galaxies.  It applies 1/f cleaning
+  during Detector1 and has separate IFU and fixed-slit stage settings.  It can use the backgrounds measured in the fixed slits to make background-subtracted IFU data cubes.
 
 See [installation and notebook setup](../../../INSTALL.md) before running.
 Set worker counts and scientific parameters in the workflow you use.
@@ -25,19 +25,113 @@ the candidate background, and `-1` keeps the whole valid slit despite detections
 Rerun diagnostics using these local files, without repeating reduction:
 
 ```bash
-python ~/AI_experiments/Coding/JWST_pipeline/rerun_LEGGOS_gradients.py --use-bkg-overrides
+python -m nirspec_ninja.diagnostics.rerun_leggos_gradients --use-bkg-overrides
 ```
 
 The normal rerun command retains the central crowding table. Add
 `--targets OBJECT-DIRECTORY` for one object, or `--grating-smoothing 0.2` to
-compare lighter grating-continuum smoothing (default 0.5 microns). PRISM is
-unchanged. Starter values are for review, not automatic confirmation of clean sky.
+compare lighter grating-continuum smoothing (default 0.5 microns). PRISM uses
+the same robust spline at a default scale of 0.1 microns; change it with
+`--prism-smoothing MICRONS`. Starter values are for
+review, not automatic confirmation of clean sky.
 
 The exact black curve is saved as `GRATING_FILTER_smoothed_bkg.csv`, including
 inferred gap values and interpolation flags. In the LEGGOS driver, enable
 `run_bgsub=True, background_source='FS'` to subtract this saved curve; use
 `runfs_gradients=False` when reusing a reviewed CSV. Missing matching curves
 cause an error. Subtraction defaults to off and retains the unsubtracted cube.
+
+### Worked example: choose the slits used for LEGGOS background subtraction
+
+1. After generating the fixed-slit diagnostics, edit
+   `<reduction-root>/<object-directory>/FS/diagnostics/FS_bkg_override.txt`.
+   Keep its generated target names, grating rows, and column header. For example:
+
+   ```text
+   target grating S200A2 S400A1 S1600A1 S200A1
+   SGAS1110 G235H 1 0 0 1
+   SGAS1110 G395H 0 1 -1 0
+   ```
+
+   The G235H fit uses S200A2 and S200A1 with detected source rows masked.
+   The G395H fit uses S400A1 with source masking and S1600A1 without source
+   masking. `0` excludes a slit from the background fit, while keeping its
+   diagnostic plots and extracted products. Ordinary pixel, edge, and gap
+   masks still apply to `-1`. Choices apply per object directory and grating,
+   rather than per exposure or filter. Edit each position's table separately
+   when positions have separate object directories.
+
+2. Apply the edited table and regenerate the fitted background from existing
+   L3 products (replace the root and object directory below):
+
+   ```bash
+   python -m nirspec_ninja.diagnostics.rerun_leggos_gradients \
+     --root /path/to/reduction-root --targets SGAS1110 --use-bkg-overrides
+   ```
+
+   **Include `--use-bkg-overrides`:** this rerun script otherwise defaults to
+   the central `FS_crowding_notes.txt` table. Review the updated plots and
+   `GRATING_FILTER_smoothed_bkg.csv` in that object's `FS/diagnostics/`.
+   The fit takes a spatial median within each selected slit, then an
+   equal-weight median across slits, and smooths the grating spectrum.
+
+3. In the LEGGOS `run_pipeline(...)` call for the same reduction output, set:
+
+   ```python
+   run_bgsub=True,
+   background_source='FS',
+   runfs_gradients=False,
+   ```
+
+   These are keyword arguments to the existing call, not a standalone call.
+   Subtraction reads the saved fitted CSV, so editing the slit table alone
+   does **not** update the background being subtracted: complete step 2 first.
+   Keeping `runfs_gradients=False` preserves the reviewed fit during this run;
+   a diagnostics run with `fs_crowding_notes` supplied uses that central table
+   instead of automatically selecting the local override.
+
+See [diagnostic selection and fitting details](../diagnostics/README.md) and
+[fixed-slit background subtraction](../subtract_background/README.md).
+
+## Build LEGGOS background-subtracted cubes
+
+The cube-only driver and its LEGGOS dependencies are maintained in this package;
+the old `JWST_pipeline` directory is not required. In your JWST environment:
+
+```bash
+python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes --dry-run
+python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes
+```
+
+To select one target/position and the existing reduction directory:
+
+```bash
+python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
+  --targets SGAS1110-IFU-POS1 --output-root /path/to/reductions
+```
+
+This skips Detector1, Spec2, cleaning, fixed-slit reductions, extraction, and
+gradient diagnostics. It reruns Spec3 to regenerate `NOBG` cubes and create
+additional `FSBGSUB` cubes under each object's `L3/`, using the reviewed
+`FS/diagnostics/GRATING_FILTER_smoothed_bkg.csv` curves. Regenerate those CSVs
+first if you have changed slit selection or smoothing.
+
+The command discovers target/position directories from existing `L2b/sci/*_cal.fits`
+under `--output-root`; no raw drive, UNCALs, or RATEs are required. Defaults are
+all available reductions and 0.1-arcsecond cubes, using the output directory
+configured in [leggos.py](leggos.py). Use `--output-root`, `--targets`, or
+`--cube-resolutions 0.1 0.05` to select products. Optional `--pids 03843` filters
+using the `PROGRAM` metadata in the CAL headers. Matching saved background CSVs
+are required for every CAL grating/filter configuration.
+`--gap-policy flag` flags uncovered wavelengths; `--gap-policy withhold` withholds
+cubes with incomplete background coverage. `--dry-run` checks inputs without
+starting reductions.
+
+After reinstalling/updating the package, the equivalent console command is
+`nirspec-leggos-fs-background-cubes`. The full reduction launcher is available as
+`python -m nirspec_ninja.pipeline.leggos_targets` or `nirspec-leggos-targets`.
+For Python callers, import `run_pipeline` from `nirspec_ninja.pipeline.leggos`.
+The old scripts are compatibility launchers only.
 
 ## Notebook stage settings
 

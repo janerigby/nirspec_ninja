@@ -270,8 +270,16 @@ def predicted_jbt_background(header, cache_dir, models):
 
 def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jbt_background=True,
                             include_l2=False, detect_traces=True, use_bkg_override=None,
-                            grating_smoothing_um=.5):
-    """Plot all calibrated fixed slits; human bad marks exclude only candidate sky."""
+                            grating_smoothing_um=.5, prism_smoothing_um=.1):
+    """Plot calibrated slits and save the smoothed candidate sky.
+
+    Smoothing scales are in microns; PRISM defaults to 0.1. Pass
+    prism_smoothing_um=None to disable PRISM smoothing. The fitted median
+    is also saved for subtraction; individual spectra remain unsmoothed.
+    """
+    if prism_smoothing_um is not None and (
+            not np.isfinite(prism_smoothing_um) or prism_smoothing_um <= 0):
+        raise ValueError('PRISM smoothing scale must be positive and finite')
     selections = {}
     def selection(grating):
         key = str(grating).upper()
@@ -314,7 +322,8 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
     print(f'{"Created" if created else "Preserved"} background override table: {override_path.resolve()}', flush=True)
     if use_bkg_override is True or (use_bkg_override is None and crowding_notes is None):
         crowding_notes = override_path
-    print('Review FS_bkg_override.txt; edit 1/0/-1 choices and rerun with --use-bkg-overrides '
+    print('Review FS_bkg_override.txt; edit 1/0/-1 choices and rerun with '
+          'python -m nirspec_ninja.diagnostics.rerun_leggos_gradients --use-bkg-overrides '
           '(or use_bkg_override=True).', flush=True)
     # Read bad L3 profiles too, solely for the de-emphasized comparison overlay.
     comparisons = {}
@@ -510,31 +519,18 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
         spectra = sorted(spectra_by_configuration.get(configuration, []),
                          key=lambda item: GRADIENT_SLITS.index(item[0]))
         is_grating = configuration[0].upper() != 'PRISM'
+        smoothing_um = grating_smoothing_um if is_grating else prism_smoothing_um
         for name, wave, values in spectra:
-            if is_grating:
-                fitted, _ = smooth_background_spline(wave, values, grating_smoothing_um)
-                displayed = np.where(np.isfinite(values), fitted, np.nan)
-            else:
-                displayed = values
-            axis.plot(wave, displayed, lw=1, label=name)
+            axis.plot(wave, values, lw=.5, label=name, zorder=2)
         wave, median = combined_median_spectrum(spectra)
         if len(wave) and np.any(np.isfinite(median)):
-            if is_grating:
-                filled, interpolated = smooth_background_spline(wave, median, grating_smoothing_um)
+            if smoothing_um is not None:
+                filled, interpolated = smooth_background_spline(wave, median, smoothing_um)
                 displayed = np.where(np.isfinite(median), filled, np.nan)
             else:
                 displayed = median
                 filled, interpolated = interpolate_background_gaps(wave, displayed)
             label = 'Median bkg (traces masked)' if detect_traces else 'Median bkg'
-            axis.plot(wave, displayed, color='black', lw=2.5, label=label)
-            # Include the adjoining valid endpoints in each dashed segment.
-            gap_indices = np.flatnonzero(interpolated)
-            for index, run in enumerate(np.split(gap_indices, np.flatnonzero(np.diff(gap_indices) > 1) + 1)):
-                if not run.size:
-                    continue
-                segment = slice(max(0, run[0] - 1), min(len(wave), run[-1] + 2))
-                axis.plot(wave[segment], filled[segment], color='black', lw=2.5, ls='--',
-                          label='Interpolated gap' if index == 0 else None)
             np.savetxt(OUT / ('_'.join(configuration) + '_median_bkg.csv'),
                        np.column_stack((wave, median)), delimiter=',',
                        header='wavelength_um,median_bkg_MJy_sr', comments='')
@@ -545,8 +541,9 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
                 object_directory=ROOT.parent.name, product_target=target,
                 grating=configuration[0], filter=configuration[1], units='MJy/sr',
                 wavelength_units='micron', contributing_slits=[name for name, _, _ in spectra],
-                smoothing='robust cubic spline' if is_grating else 'PRISM unchanged; PCHIP gap interpolation',
+                smoothing='robust cubic spline' if smoothing_um is not None else 'PRISM unchanged; PCHIP gap interpolation',
                 grating_smoothing_um=grating_smoothing_um if is_grating else None,
+                prism_smoothing_um=prism_smoothing_um if not is_grating else None,
                 crowding_table=None if crowding_notes is None else str(Path(crowding_notes).expanduser().resolve()),
                 interpolated_bins=int(interpolated.sum()), uncertainty='not estimated for fitted continuum'),
                 indent=2) + '\n')
@@ -573,7 +570,7 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
                     hi = max(x.max() for _, x, _ in spectra)
                     keep = (predicted_wave >= lo) & (predicted_wave <= hi)
                     axis.plot(predicted_wave[keep], predicted_total[keep], color='purple',
-                              ls='--', lw=2, label='JBT predicted total')
+                              ls='--', lw=.5, label='JBT predicted total', zorder=2)
                 provenance.update(configuration=list(configuration), input=str(source))
                 jbt_records.append(provenance)
             except Exception as error:
@@ -581,7 +578,25 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
                 axis.text(.02, .02, 'JBT unavailable (see jbt_predictions.json)', fontsize=7,
                           transform=axis.transAxes)
                 jbt_records.append(dict(configuration=list(configuration), status='unavailable', reason=str(error)))
-        suffix = f'\nSmooth continuum: {grating_smoothing_um:.2f} μm scale' if is_grating else ''
+        # Draw the fitted background last, above both slit and JBT spectra.
+        if len(wave) and np.any(np.isfinite(median)):
+            axis.plot(wave, displayed, color='black', lw=1.2, label=label, zorder=5)
+            # Include the adjoining valid endpoints in each dashed segment.
+            gap_indices = np.flatnonzero(interpolated)
+            for index, run in enumerate(np.split(gap_indices, np.flatnonzero(np.diff(gap_indices) > 1) + 1)):
+                if not run.size:
+                    continue
+                segment = slice(max(0, run[0] - 1), min(len(wave), run[-1] + 2))
+                axis.plot(wave[segment], filled[segment], color='black', lw=1.2, ls='--',
+                          label='Interpolated gap' if index == 0 else None, zorder=5)
+            # Scale to the black curve, including gap estimates, rather than
+            # outliers in individual slits or the predicted JBT background.
+            finite_background = filled[np.isfinite(filled)]
+            if finite_background.size:
+                lower, upper = float(finite_background.min()), float(finite_background.max())
+                padding = .05 * (upper - lower) if upper > lower else max(abs(lower) * .05, 1e-6)
+                axis.set_ylim(lower - padding, upper + padding)
+        suffix = f'\nSmooth continuum: {smoothing_um:g} μm scale' if smoothing_um is not None else ''
         axis.set(title='/'.join(configuration) + ': median bkg spectrum' + suffix,
                  xlabel='Wavelength [μm]', ylabel='Median surface brightness [MJy/sr]')
         if spectra:
@@ -631,7 +646,10 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
     (OUT / 'diagnostic_settings.json').write_text(json.dumps(dict(
         crowding_table=None if crowding_notes is None else str(Path(crowding_notes).expanduser().resolve()),
         override_table=str(override_path.resolve()), grating_smoothing='robust cubic smoothing spline',
-        grating_smoothing_um=grating_smoothing_um, smoothed_curve_used_when_FS_selected=True), indent=2) + '\n')
+        grating_smoothing_um=grating_smoothing_um,
+        prism_smoothing='robust cubic smoothing spline' if prism_smoothing_um is not None else 'none',
+        prism_smoothing_um=prism_smoothing_um,
+        smoothed_curve_used_when_FS_selected=True), indent=2) + '\n')
     figure.clear()
     print(f'Fixed-slit gradient diagnostics: {OUT / "L2_L3_spatial_gradients.png"}')
     return str(OUT / 'L2_L3_spatial_gradients.png')

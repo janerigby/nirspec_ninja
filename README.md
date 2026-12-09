@@ -2,59 +2,48 @@
 
 ## Overview
 
-**`nirspec_ninja` is a set of tools for JWST NIRSpec data reduction and spectral analysis**. Its key features include [querying large datasets](src/nirspec_ninja/archive/README.md), [aggressively reducing large amounts of NIRSpec spectra](src/nirspec_ninja/pipeline/README.md) including IFU and [serendipitous FS observations](src/nirspec_ninja/fixed_slit/README.md) (since the fixed slits are always open), [artifact detection](src/nirspec_ninja/artifacts/README.md), and improved 1/f correction through [custom masks](src/nirspec_ninja/masks/README.md), extracting [median backgrounds](src/nirspec_ninja/subtract_background/README.md) and [discrete sources](src/nirspec_ninja/fixed_slit/README.md).
+**`nirspec_ninja` is a set of tools for JWST NIRSpec data reduction and spectral analysis**. Its key features include [querying large datasets](src/nirspec_ninja/archive/README.md), [aggressively reducing large amounts of NIRSpec spectra](src/nirspec_ninja/pipeline/README.md) including IFU and [serendipitous FS observations](src/nirspec_ninja/fixed_slit/README.md) (since the fixed slits are always open), [artifact detection](src/nirspec_ninja/artifacts/README.md), improved 1/f correction through [custom masks](src/nirspec_ninja/masks/README.md), and extraction of  [median backgrounds](src/nirspec_ninja/subtract_background/README.md) and [discrete sources](src/nirspec_ninja/fixed_slit/README.md).
 
 ## Organization and capabilities
 
 <pre>
 nirspec_ninja/
 │
-├── <a href="src/nirspec_ninja/archive/README.md">archive/</a>                 Find and download observations
-│                            Query large data sets; retry interrupted downloads
-├── <a href="src/nirspec_ninja/finder/README.md">finder/</a>                  Make aperture finder charts
-│                            Use WISE or local images
-│
-├── <a href="src/nirspec_ninja/pipeline/README.md">pipeline/</a>                Run JWST reductions in parallel
-│   └── <a href="src/nirspec_ninja/pipeline/patches/README.md">patches/</a>             Optional fixes for pipeline bugs
-├── <a href="src/nirspec_ninja/masks/README.md">masks/</a>                   Define illuminated detector regions
-│                            Build background-pixel masks for 1/f correction
-├── <a href="src/nirspec_ninja/artifacts/README.md">artifacts/</a>               Detect instrumental artifacts
-│                            Identify MSA-short glow and column artifacts
-├── <a href="src/nirspec_ninja/subtract_background/README.md">subtract_background/</a>     Estimate and subtract sky backgrounds
-│                            Use fixed-slit measurements of the sky
-├── <a href="src/nirspec_ninja/diagnostics/README.md">diagnostics/</a>             Assess reduction quality
-│                            Measure gradients and the impact of 1/f correction
+├── <a href="src/nirspec_ninja/archive/README.md">archive/</a>                 Query and download large datasets
+├── <a href="src/nirspec_ninja/finder/README.md">finder/</a>                  Make NIRSpec aperture finder charts│
+├── <a href="src/nirspec_ninja/pipeline/README.md">pipeline/</a>                Aggressively parallelize JWST reductions
+│   └── <a href="src/nirspec_ninja/pipeline/patches/README.md">patches/</a>                fixes for pipeline bugs
+├── <a href="src/nirspec_ninja/masks/README.md">masks/</a>                   Mask illuminated detector pixels for 1/f correction
+├── <a href="src/nirspec_ninja/artifacts/README.md">artifacts/</a>               Detect MSA short glow and column artifacts
+├── <a href="src/nirspec_ninja/subtract_background/README.md">subtract_background/</a>     Use FS to estimate & subtract sky background│                            Use fixed-slit measurements of the sky
+├── <a href="src/nirspec_ninja/diagnostics/README.md">diagnostics/</a>             Measure gradients and impact of 1/f correction
 │
 ├── <a href="src/nirspec_ninja/fixed_slit/README.md">fixed_slit/</a>              Reduce serendipitous fixed-slit spectra
 │                            Extract spectra and assess detected sources
 │
 ├── <a href="src/nirspec_ninja/nirspec_instrument/README.md">nirspec_instrument/</a>      PSF and LSF measurements
-│   ├── psf.py               Spatial PSF versus wavelength
-│   ├── lsf.py               Point and extended-source PRISM LSF
-│   ├── dispersion.py        Wavelength dispersion
-│   └── data/                Calibration tables and provenance
+│   ├── psf.py               PSF versus wavelength
+│   ├── lsf.py               LSFs for point-source and uniform source
+│   ├── dispersion.py        spectral resolution
+│   └── data/                calibrations
 │
-└── <a href="src/nirspec_ninja/line_fitting/README.md">line_fitting/</a>            Fit extracted spectra from any instrument
+└── <a href="src/nirspec_ninja/line_fitting/README.md">line_fitting/</a>            Fit extracted spectra
     ├── model.py             Joint continuum, blends, and wavelength shifts
     ├── profiles.py          Bin-integrated emission profiles
     ├── catalog.py           Line definitions and fitting presets
-    ├── fit.py               Nonnegative fluxes and their uncertainties
+    ├── fit.py               fluxes and uncertainties
     ├── io.py                Read spectra and preserve native bins
     ├── report.py            Labeled plots and line-flux tables
-    ├── cli.py               Command-line interface
+    ├── cli.py               
     └── data/                Line catalog and PRISM fitting preset
 
 docs/
-└── <a href="docs/nirspec_instrument/README.md">nirspec_instrument/</a>      Calibration methods and original notebooks
+└── <a href="docs/nirspec_instrument/README.md">nirspec_instrument/</a>      Calibration methods and PSF, LSF notebooks
 </pre>
 
 `fixed_slit` and `line_fitting` use the shared `nirspec_instrument` calibrations.
 The fitter also accepts other instruments’ response models.
 
-## Contributors
-
-Individuals: Jane Rigby, Brian Welch, Rosalia O'Brien, and Taylor Hutchison  
-Teams: TEMPLATES, LEGGOS
 
 ## Getting started
 
@@ -66,7 +55,7 @@ The links above provide usage instructions for each tool.
 `nirspec_ninja` includes tools to run the JWST pipeline:
 
 - A [notebook that aggressively reduces large fixed-slit datasets](Reduce-and-extract_fixedslit-multicores_v2.ipynb).
-- A [script that reduces IFU spectra, built for LEGGOS](../JWST_pipeline/run_pipeline_LEGGOS_v3.0.0patched.py).
+- A [pipeline that reduces IFU spectra, built for LEGGOS](src/nirspec_ninja/pipeline/leggos.py), with a [cube-only background-subtraction command](src/nirspec_ninja/pipeline/README.md#build-leggos-background-subtracted-cubes).
 
 See the [pipeline README](src/nirspec_ninja/pipeline/README.md) for workflow settings
 and the [installation guide](INSTALL.md) for environment setup.
@@ -92,6 +81,13 @@ and the [installation guide](INSTALL.md) for environment setup.
   still needs validation for individual fixed slits. See the
   [fixed-slit extraction documentation](src/nirspec_ninja/fixed_slit/README.md#extract-detected-sources)
   for details.
+
+## Contributors
+
+Individuals: Jane Rigby, Brian Welch, Rosalia O'Brien, and Taylor Hutchison  
+Teams: TEMPLATES, LEGGOS
+
+
 
 ## GAI acknowledgement: 
 Much of this code was written or adapted using the Codex code assistant version 6.1

@@ -95,18 +95,73 @@ then an equal-weight median across slits. Equal weights prevent longer slits
 from dominating. Grating spectra use a robust cubic smoothing spline with a
 default scale of 0.5 μm: the background is expected to vary smoothly, and a
 joint fit across both chips avoids independently fitted chip-edge jumps.
-PRISM keeps its existing display. Inferred gap portions of the black curve
+PRISM uses the same robust spline method with a default scale of 0.1 μm;
+`--prism-smoothing MICRONS` changes that scale. Inferred gap portions of the black curve
 are dashed; JBT's predicted total background is overlaid when available.
 
 `GRATING_FILTER_smoothed_bkg.csv` saves that exact black curve in MJy/sr,
 including gap estimates and interpolation flags. The raw median is retained
 separately. Review the choices and rerun before using the curve for subtraction.
-In LEGGOS, use `rerun_LEGGOS_gradients.py --use-bkg-overrides` to apply edited
+In LEGGOS, use `python -m nirspec_ninja.diagnostics.rerun_leggos_gradients --use-bkg-overrides` to apply edited
 local files, or omit that flag to retain the central crowding table. Direct
 calls use `use_bkg_override=True`. `grating_smoothing_um` changes the smoothing
-scale; the selected file and scale are recorded in `diagnostic_settings.json`.
+scale for gratings; `prism_smoothing_um` sets the PRISM scale in Python (default
+0.1; pass `None` to disable PRISM smoothing).
+The selected file and scales are recorded in `diagnostic_settings.json`.
 
 See [FS subtraction](../subtract_background/README.md) for using the reviewed curve.
+
+### Rerun LEGGOS diagnostics from the command line
+
+The rerun tool is part of this package; the separate `JWST_pipeline` checkout
+is no longer required. With `nirspec_ninja` installed in your reduction environment:
+
+```bash
+python -m nirspec_ninja.diagnostics.rerun_leggos_gradients \
+  --root /path/to/reductions --targets SGAS1110 --use-bkg-overrides
+```
+
+After installing or updating the package (`python -m pip install -e .` from
+the repository root), the equivalent command is `nirspec-rerun-leggos-gradients`.
+Use `--help` for all options. The tool discovers existing `FS/L3` products,
+preserves separate position directories, and writes plots and fitted-background
+CSVs to each object's `FS/diagnostics/`. It does not repeat pipeline reduction.
+
+`--root` defaults to `~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p`. Include
+`--use-bkg-overrides` to use the local slit tables; otherwise the default
+selection is `~/SCIENCE/JWST_Data/LEGGOS/Aperture_placement/FS_crowding_notes.txt`.
+Use `--crowding-notes PATH` for a different central table, or
+`--no-crowding-notes` to plot without human slit selection. `--dry-run` lists
+matching objects without writing products; `--no-jbt` disables the predicted
+background overlay. `--grating-smoothing MICRONS` defaults to 0.5.
+
+To explicitly select the default PRISM smoothing scale of 0.1 μm:
+
+```bash
+python -m nirspec_ninja.diagnostics.rerun_leggos_gradients \
+  --root /path/to/reductions --targets SGAS1110 --use-bkg-overrides \
+  --prism-smoothing 0.1
+```
+
+The scale must be positive and finite; omitting it uses 0.1 μm.
+Individual slit spectra in the rightmost plot remain unsmoothed for both PRISM
+and gratings. Only the combined raw median is fitted to produce the black curve. Median anchor bins
+have width scale/5 (0.02 μm in this example), followed by a curvature-penalized
+cubic spline with robust outlier reweighting. The scale is approximately a
+half-response period, not a Gaussian width. Inspect the result before adoption;
+0.1 μm is a trial setting, not a validated optimum.
+
+The raw `PRISM_FILTER_median_bkg.csv` is preserved, while
+`PRISM_FILTER_smoothed_bkg.csv` contains the fitted spectrum used for FS
+subtraction. The scale is recorded in its JSON sidecar and the plot title.
+Keep `runfs_gradients=False` in LEGGOS when subtracting this reviewed curve.
+
+In the rightmost spectral panels of `L2_L3_spatial_gradients.png`, thin slit
+and JBT spectra sit beneath the black median background, which is drawn last.
+Dashed black segments mark interpolated gaps.
+The rightmost panel's y-limits follow the finite black median curve (including
+gap estimates), with 5% padding on each end. Individual slit and JBT spectra
+do not expand that range.
 
 ## Exposure-specific investigations
 
