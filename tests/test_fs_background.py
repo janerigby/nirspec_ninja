@@ -405,6 +405,27 @@ class CubeWorkflowTests(unittest.TestCase):
                 self.assertEqual(status, 'COMPLETE')
             manifest = json.loads((tmp / 'reports' / 'background_report.json').read_text())
             self.assertTrue(all(r['background_source'] == 'diagnostic_smoothed_FS' for r in manifest))
+            # The generalized measurement interface must apply a different
+            # supplied spectrum to each epoch before combining the exposures.
+            epochs = {str(files[0]): '2023-02-25', str(files[1]): '2023-06-05'}
+            def provider(grating, filt, wavelength, epoch):
+                level = {'2023-02-25': 10., '2023-06-05': 200.}[epoch]
+                return dict(wavelength=wavelength, brightness=np.full(len(wavelength), level),
+                            uncertainty=np.full(len(wavelength), np.nan),
+                            n_slits=np.ones(len(wavelength), int), n_rows=np.zeros(len(wavelength), int),
+                            used=[dict(source='supplied_test', slit='external')])
+            observed.clear()
+            with patch.object(bg, 'cube_wavelengths', return_value=wave), \
+                 patch.object(nirspec, 'nrs_ifu_wcs', return_value=[SliceWcs()]), \
+                 patch('jwst.pipeline.Spec3Pipeline', CubeBuilder):
+                bg.build_subtracted_cube(reference, association,
+                    {'steps': {'master_background': {'skip': False}}}, [], None, tmp / 'reports', 'TARGET',
+                    epoch_by_file=epochs, background_provider=provider)
+            for _, values, status in observed:
+                np.testing.assert_allclose(values, 5., atol=1e-5)
+                self.assertEqual(status, 'COMPLETE')
+            manifest = json.loads((tmp / 'reports' / 'background_report.json').read_text())
+            self.assertEqual({r['epoch'] for r in manifest}, set(epochs.values()))
             self.assertFalse(list(tmp.glob('fsbg_*')))
             with datamodels.open(files[0]) as original:
                 np.testing.assert_allclose(original.data, 15.)

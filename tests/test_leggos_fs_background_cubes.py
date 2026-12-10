@@ -20,7 +20,9 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
         reduced = self.output / self.name
         caldir = reduced / 'L2b' / 'sci'
         caldir.mkdir(parents=True)
-        fits.PrimaryHDU(header=fits.Header({'GRATING': 'PRISM', 'FILTER': 'CLEAR', 'PROGRAM': '03843'})).writeto(
+        fits.PrimaryHDU(header=fits.Header({'GRATING': 'PRISM', 'FILTER': 'CLEAR', 'PROGRAM': '03843',
+            'OBSERVTN': '004', 'VISIT': '001', 'DATE-OBS': '2023-02-25',
+            'EXPSTART': 60000., 'EXPEND': 60000.001})).writeto(
             caldir / 'test_cal.fits')
         self.curve = reduced / 'FS' / 'diagnostics' / 'PRISM_CLEAR_smoothed_bkg.csv'
         self.curve.parent.mkdir(parents=True)
@@ -39,6 +41,16 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
             with self.assertRaisesRegex(FileNotFoundError, 'Missing saved FS background'):
                 cli.main(self.args)
         run.assert_not_called()
+
+    def test_prepare_mode_never_runs_ifu_pipeline_or_requires_combined_background(self):
+        self.curve.unlink()
+        with patch.object(cli.pipeline, 'run_pipeline') as run, \
+                patch('nirspec_ninja.pipeline.epochs.prepare_epoch_fs') as prepare, \
+                contextlib.redirect_stdout(io.StringIO()):
+            cli.main(self.args + ['--prepare-epoch-backgrounds'])
+        run.assert_not_called()
+        prepare.assert_called_once()
+        self.assertTrue((self.output / 'background_epochs.csv').exists())
 
     def test_only_cube_stages_are_enabled(self):
         with patch.object(cli.pipeline, 'run_pipeline') as run, \

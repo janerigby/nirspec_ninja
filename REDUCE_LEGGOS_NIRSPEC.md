@@ -3,7 +3,7 @@
 This is a step-by-step guide to reducing the LEGGOS NIRSpec integral field spectroscopy (IFS)
 observations, starting from the raw data, and finishing by producing calibrated, background-subtracted data cubes.  It uses the jwst pipeline and the [nirspec_ninja](https://github.com/janerigby/nirspec_ninja) helper package.
 
-The basic sequence is **download data → reduce and calibrate it → inspect fixed slits for suitable backgrounds → select sky slits → fit backgrounds → build background-subtracted cubes**.
+The basic sequence is **download data → reduce and calibrate it → inspect fixed slits for suitable backgrounds → flag bad sky slits → fit backgrounds → build background-subtracted cubes**.
 
 
 ## 1. Install the STScI JWST pipeline (currently v3.0.0)
@@ -28,10 +28,6 @@ conda env create --name leggos-jwst3 --file \
 conda activate leggos-jwst3
 ```
 
-For another platform, use its corresponding STScI delivery instructions rather
-than substituting an unverified URL. The delivery URL above comes from the local
-installation record; this guide does not establish that the remote file is still
-available. Follow STScI's current instructions if it has moved.
 
 Check the interpreter and pipeline version:
 
@@ -44,7 +40,7 @@ same environment in every new terminal before running the commands below.
 
 ## 2. Get and install nirspec_ninja
 
-Clone the repository into a directory where you keep software:
+nirspec_ninja is a python repo of useful tools for reducing LEGGOS and other datasets.  You'll need it.   Clone the repository into a directory where you keep software:
 
 ```bash
 mkdir -p "$HOME/software"
@@ -65,8 +61,7 @@ package requirements are listed in [pyproject.toml](pyproject.toml).
 python -c "import nirspec_ninja; print(nirspec_ninja.__file__)"
 ```
 
-This should point into your checkout. All commands in this guide use package
-modules: you do not need the old `JWST_pipeline` directory.
+This should point into your checkout.
 
 For optional JBT predicted-background overlays, install the optional package if
 it is not already present:

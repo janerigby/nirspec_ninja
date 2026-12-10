@@ -8,7 +8,8 @@ from pathlib import Path
 def discover_jobs(root):
     """Infer product target names, preserving separate target/position folders."""
     jobs = []
-    for l3 in sorted(root.glob('**/FS/L3')):
+    candidates = set(root.glob('**/FS/L3')) | set(root.glob('**/FS/????-??-??/L3'))
+    for l3 in sorted(candidates):
         names = {p.name.removeprefix('Level3_').split('_FS_', 1)[0]
                  for p in l3.glob('Level3_*_FS_*_s2d.fits')}
         if not names:
@@ -17,6 +18,10 @@ def discover_jobs(root):
             raise ValueError(f'Ambiguous product targets in {l3}: {sorted(names)}')
         jobs.append((l3.parent, names.pop()))
     return jobs
+
+
+def reduced_name(fs):
+    return fs.parent.name if fs.name == 'FS' else fs.parent.parent.name
 
 
 def main(argv=None):
@@ -32,6 +37,8 @@ def main(argv=None):
     parser.add_argument('--dry-run', action='store_true', help='List plots without writing them')
     parser.add_argument('--no-jbt', action='store_true', help='Disable predicted JBT total-background overlay')
     parser.add_argument('--include-l2', action='store_true', help='Opt in to L2 overlays in row coordinates')
+    parser.add_argument('--full-yrange', action='store_true',
+                        help='Include DO NOT USE L3 profiles in the shared slit-panel y-range; background selection is unchanged')
     parser.add_argument('--no-traces', action='store_true', help='Disable diagnostic L3 continuum trace detection')
     parser.add_argument('--use-bkg-overrides', action='store_true',
                         help='Use each object\'s FS/diagnostics/FS_bkg_override.txt instead of the crowding table')
@@ -59,10 +66,10 @@ def main(argv=None):
     jobs = discover_jobs(root)
     if args.targets:
         wanted = {name.casefold() for name in args.targets}
-        found = {fs.parent.name.casefold() for fs, _ in jobs}
+        found = {reduced_name(fs).casefold() for fs, _ in jobs}
         if wanted - found:
             parser.error(f'Target directories with FS products not found: {sorted(wanted - found)}')
-        jobs = [(fs, target) for fs, target in jobs if fs.parent.name.casefold() in wanted]
+        jobs = [(fs, target) for fs, target in jobs if reduced_name(fs).casefold() in wanted]
     if not jobs:
         parser.error(f'No Level3_*_FS_*_s2d.fits products under {root}')
     if not args.dry_run:
@@ -70,13 +77,14 @@ def main(argv=None):
     failures = []
     for fs, target in jobs:
         destination = fs / 'diagnostics'
-        print(f'{fs.parent.name} (product target {target}) -> {destination}', flush=True)
+        print(f'{reduced_name(fs)} (product target {target}) -> {destination}', flush=True)
         if args.dry_run:
             continue
         try:
             result = make_fs_gradient_report(fs, destination, target, crowding_notes=notes,
                                              jbt_background=not args.no_jbt,
                                              include_l2=args.include_l2, detect_traces=not args.no_traces,
+                                             full_yrange=args.full_yrange,
                                              use_bkg_override=True if args.use_bkg_overrides else
                                                  (False if args.no_crowding_notes else None),
                                              grating_smoothing_um=args.grating_smoothing,

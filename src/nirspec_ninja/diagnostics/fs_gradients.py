@@ -282,7 +282,7 @@ def predicted_jbt_background(header, cache_dir, models):
 def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jbt_background=True,
                             include_l2=False, detect_traces=True, use_bkg_override=None,
                             grating_smoothing_um=None, prism_smoothing_um=.1,
-                            grating_smoothing_fraction=.2):
+                            grating_smoothing_fraction=.2, full_yrange=False):
     """Plot calibrated slits and save the smoothed candidate sky.
 
     Gratings default to 20% of the usable wavelength span, controlled by
@@ -290,6 +290,8 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
     fixed micron scale. PRISM defaults to 0.1 microns. Pass
     prism_smoothing_um=None to disable PRISM smoothing. The fitted median
     is also saved for subtraction; individual spectra remain unsmoothed.
+    full_yrange includes rejected L3 profiles in the shared slit-panel y-range
+    without changing which slits contribute to the background.
     """
     if not np.isfinite(grating_smoothing_fraction) or not 0 < grating_smoothing_fraction <= 1:
         raise ValueError('Grating smoothing fraction must be finite and in (0, 1]')
@@ -473,9 +475,9 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
         axis.xaxis.label.set_fontweight('normal')
         axis.set_xlim(0, 1)
         axis.legend(fontsize=7)
-        # All slit panels share the stretch selected from good/unmarked data.
+        # By default, rejected profiles do not determine the shared stretch.
         axes_by_configuration.setdefault(key[:2], []).append(axis)
-        if not bad:
+        if full_yrange or not bad:
             orange_by_configuration.setdefault(key[:2], []).append(matched[np.isfinite(matched)])
         records.append(dict(file=str(filename), range_um=interval,
                             grating=key[0], filter=key[1], slit=key[2],

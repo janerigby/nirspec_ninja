@@ -16,6 +16,20 @@ from nirspec_ninja.subtract_background.fs_background import SlitPixels
 
 
 class PrismSmoothingTests(unittest.TestCase):
+    def test_dated_epoch_products_are_discovered_and_target_filter_keeps_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for epoch in ('2024-02-27', '2024-05-07'):
+                l3 = Path(tmp) / 'SGAS1110-IFU-POS1' / 'FS' / epoch / 'L3'
+                l3.mkdir(parents=True)
+                (l3 / 'Level3_SGAS1110_FS_G235H-F170LP_s200a1_s2d.fits').touch()
+            with patch('nirspec_ninja.diagnostics.fs_gradients.make_fs_gradient_report',
+                       return_value='plot.png') as report, contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(main(['--root', tmp, '--use-bkg-overrides',
+                                      '--targets', 'SGAS1110-IFU-POS1']), 0)
+            self.assertEqual(report.call_count, 2)
+            self.assertEqual({call.args[0].name for call in report.call_args_list},
+                             {'2024-02-27', '2024-05-07'})
+
     def test_cli_rejects_invalid_scales(self):
         for value in ('0', '-1', 'nan', 'inf'):
             with self.subTest(value=value), contextlib.redirect_stderr(io.StringIO()):

@@ -489,7 +489,7 @@ def save_background_spectrum(background, stem):
     stem.parent.mkdir(parents=True, exist_ok=True)
     with stem.with_suffix('.csv').open('w', newline='') as handle:
         handle.write('# wavelength: micron; brightness and uncertainty: MJy/sr\n')
-        if any(item.get('source') == 'diagnostic_smoothed_FS' for item in background['used']):
+        if any(item.get('source') == 'diagnostic_smoothed_FS' for item in background.get('used', [])):
             handle.write('# fitted-continuum uncertainty and spatial row counts are unknown; science ERR unchanged\n')
         else:
             handle.write('# uncertainty: max slit 1.253*1.4826*MAD/sqrt(N_rows); correlations/systematics excluded\n')
@@ -583,6 +583,53 @@ def clone_spec3_parameters(pipeline):
     return parameters
 
 
+def subtract_cube_background(reference_cube, background, output_file, gap_policy='flag',
+                             epoch=None):
+    """Apply a supplied MJy/sr spectrum to an existing cube without resampling.
+
+    ``background`` follows the estimate dictionary returned by
+    load_diagnostic_background; its measurement method is unrestricted.
+    Wavelengths must exactly match the saved cube WCS. ERR/variance and WCS
+    are preserved; continuum-fit uncertainty is not added to science ERR.
+    """
+    if gap_policy not in ('flag', 'withhold'):
+        raise ValueError(f'Unknown background gap policy: {gap_policy}')
+    reference_cube, output_file = Path(reference_cube), Path(output_file)
+    if reference_cube.resolve() == output_file.resolve():
+        raise ValueError('Background output must differ from the unsubtracted cube')
+    wavelength = cube_wavelengths(reference_cube)
+    if not np.array_equal(background['wavelength'], wavelength):
+        raise ValueError('Background wavelengths must match the cube WCS')
+    brightness = np.asarray(background['brightness'], dtype=float)
+    if brightness.shape != wavelength.shape:
+        raise ValueError('Background spectrum shape differs from cube wavelength axis')
+    missing = ~np.isfinite(brightness)
+    provenance = dict(method='cube', epoch=epoch, reference_cube=str(reference_cube.resolve()),
+                      background=background['used'], missing_bins=int(missing.sum()),
+                      uncertainty='not propagated; science ERR unchanged', gap_policy=gap_policy)
+    output_file.parent.mkdir(parents=True, exist_ok=True)
+    report = output_file.with_suffix('.background.json')
+    if missing.all() or (gap_policy == 'withhold' and missing.any()):
+        # A prior successful output must not masquerade as this withheld run.
+        output_file.unlink(missing_ok=True)
+        provenance['status'] = 'withheld: insufficient background coverage'
+        report.write_text(json.dumps(provenance, indent=2) + '\n')
+        return None
+    with datamodels.open(reference_cube) as cube:
+        scale = u.Unit(cube.meta.bunit_data).to(u.MJy / u.sr)
+        valid = np.isfinite(cube.data) & ((cube.dq & datamodels.dqflags.pixel['DO_NOT_USE']) == 0)
+        correction = np.broadcast_to((brightness / scale)[:, None, None], cube.data.shape)
+        apply = valid & ~missing[:, None, None]
+        cube.data[apply] -= correction[apply]
+        cube.data[missing, :, :] = np.nan
+        cube.dq[missing, :, :] |= datamodels.dqflags.pixel['DO_NOT_USE']
+        cube.meta.cal_step.master_background = 'COMPLETE'
+        cube.save(str(output_file))
+    provenance['status'] = 'subtracted; gaps flagged' if missing.any() else 'subtracted'
+    report.write_text(json.dumps(provenance, indent=2) + '\n')
+    return str(output_file.resolve())
+
+
 def subset_cube_offsets(offset_file, science_files, output_file):
     """Preserve offsets when a multi-grating association is split per cube."""
     import asdf
@@ -605,7 +652,8 @@ def subset_cube_offsets(offset_file, science_files, output_file):
 
 def build_subtracted_cube(reference_cube, association_file, pipeline_parameters,
                           s2d_files, trace_records, background_dir, target,
-                          gap_policy='flag', diagnostic_spectra_dir=None):
+                          gap_policy='flag', diagnostic_spectra_dir=None,
+                          epoch_by_file=None, background_provider=None, output_tag='FSBGSUB'):
     """Subtract saved diagnostic curves or exposure-matched sky before IFU combination.
 
     reference_cube is the saved unsubtracted cube. Its actual WCS wavelength
@@ -640,22 +688,31 @@ def build_subtracted_cube(reference_cube, association_file, pipeline_parameters,
             members.append(str(filename.resolve()))
     if not members:
         raise ValueError(f'No IFU association members match {reference_cube.name}')
-    product = original_product['name'].replace('NOBG', 'FSBGSUB')
+    if output_tag not in ('FSBGSUB', 'BGSUB'):
+        raise ValueError(f'Unknown background output tag: {output_tag}')
+    product = original_product['name'].replace('NOBG', output_tag)
     if product == original_product['name']:
-        product += '_FSBGSUB'
+        product += '_' + output_tag
     cube_dir = reference_cube.parent
     background_dir = Path(background_dir)
     spectra_dir = background_dir / reference_cube.stem.removesuffix('_s3d')
     records, estimates = [], {}
     diagnostic_estimate = None
-    if diagnostic_spectra_dir is not None:
+    if diagnostic_spectra_dir is not None and background_provider is None:
         diagnostic_estimate = load_diagnostic_background(diagnostic_spectra_dir,
                                                         header['GRATING'], header['FILTER'], wavelength)
+    supplied_estimates = {}
     for filename in members:
-        matches = contemporaneous_s2d(filename, s2d_files) if diagnostic_estimate is None else []
+        epoch = (epoch_by_file or {}).get(filename)
+        if epoch_by_file is not None and epoch is None:
+            raise ValueError(f'Missing epoch assignment for {filename}')
+        if background_provider and epoch not in supplied_estimates:
+            supplied_estimates[epoch] = background_provider(header['GRATING'], header['FILTER'], wavelength, epoch)
+        supplied = supplied_estimates[epoch] if background_provider else diagnostic_estimate
+        matches = contemporaneous_s2d(filename, s2d_files) if supplied is None else []
         key = exposure_key(filename)
         if key not in estimates:
-            estimates[key] = estimate_background(matches, trace_records, wavelength) if diagnostic_estimate is None else diagnostic_estimate
+            estimates[key] = estimate_background(matches, trace_records, wavelength) if supplied is None else supplied
         estimate = estimates[key]
         bg_file = save_background_spectrum(estimate, spectra_dir / (key + '_background'))
         start, end = exposure_interval(filename)
@@ -669,9 +726,16 @@ def build_subtracted_cube(reference_cube, association_file, pipeline_parameters,
             status='prepared', gap_policy=gap_policy,
             trace_screening_enabled=trace_records is not None,
             background_source='diagnostic_smoothed_FS' if diagnostic_estimate is not None else 'exposure_matched_FS',
+            epoch=epoch, method='detector',
         ))
+        if background_provider:
+            records[-1]['background_source'] = 'supplied_spectrum'
     if (gap_policy == 'withhold' and any(r['missing_bins'] for r in records)) or all(
             r['missing_bins'] == r['total_bins'] for r in records):
+        for candidate in cube_dir.glob(product + '*_s3d.fits'):
+            candidate_header = fits.getheader(candidate)
+            if all(candidate_header[k] == header[k] for k in ('GRATING', 'FILTER')):
+                candidate.unlink()
         for record in records:
             record['status'] = 'cube withheld: insufficient background coverage'
         write_background_report(records, background_dir)
@@ -699,7 +763,12 @@ def build_subtracted_cube(reference_cube, association_file, pipeline_parameters,
                 cube_parameters['offset_file'] = subset_cube_offsets(
                     offset_file, members, Path(tmp) / 'offsets.asdf')
             corrected_pipeline = Spec3Pipeline(**parameters)
-            corrected_pipeline.run(str(association_path))
+            result = corrected_pipeline.run(str(association_path))
+            from nirspec_ninja.pipeline.execution import check_pipeline_step_statuses, close_pipeline_result
+            try:
+                check_pipeline_step_statuses(result, str(association_path))
+            finally:
+                close_pipeline_result(result)
     except Exception as error:
         for record in records:
             record['status'] = f'FAILED: {type(error).__name__}: {error}'

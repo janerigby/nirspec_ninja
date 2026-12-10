@@ -171,10 +171,53 @@ python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
 ```
 
 This skips Detector1, Spec2, cleaning, fixed-slit reductions, extraction, and
-gradient diagnostics. It reruns Spec3 to regenerate `NOBG` cubes and create
-additional `FSBGSUB` cubes under each object's `L3/`, using the reviewed
-`FS/diagnostics/GRATING_FILTER_smoothed_bkg.csv` curves. Regenerate those CSVs
-first if you have changed slit selection or smoothing.
+gradient diagnostics. It reuses existing `NOBG` cubes and creates additional
+`FSBGSUB` cubes under each object's `L3/`. Use `--rebuild-nobg` after changing
+CAL inputs, offsets, or cube settings; legacy cubes do not carry a complete
+input/settings fingerprint. Matching product names identify reusable cubes.
+
+Before processing, FITS headers produce `background_epochs.csv` at the reduction
+root. Each target/position and grating/filter is considered independently.
+PROGRAM/OBSERVTN/VISIT identify observing sequences; the earliest exposure's
+UTC date names the epoch, so crossing midnight does not split a sequence.
+Sequences starting on the same date share an epoch. Distinct dates separated
+by weeks/months have separate backgrounds. Different-date sequences less than
+two days apart are flagged as ambiguous, rather than silently merged or split.
+Resolve these with `--epoch-map path.json`: a JSON object mapping sequence IDs
+such as `"03843/002/001"` to reviewed epoch dates such as `"2024-02-27"`.
+Assign both ambiguous sequences, either to the same date or to separate dates.
+Missing or inconsistent time headers stop processing.
+
+For one epoch, the reviewed `FS/diagnostics/GRATING_FILTER_smoothed_bkg.csv`
+is evaluated on the saved cube wavelength grid and subtracted spatially at
+each wavelength. No second Spec3 call is needed. If `NOBG` is missing, Spec3
+builds it first. WCS, errors and variances are retained; uncovered wavelengths
+are flagged or withheld according to `--gap-policy`.
+
+For multiple epochs, first prepare separate fixed-slit products:
+
+```bash
+python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
+  --prepare-epoch-backgrounds --targets SGAS1110-IFU-POS1 SGAS1110-IFU-POS2
+```
+
+This reads existing `FS/L2b/*_cal.fits` and creates `FS/<date-obs>/L2b/`
+links, combined 2D spectra in `FS/<date-obs>/L3/`, median extractions in
+`FS/<date-obs>/extracted_bkg/`, and `L2_L3_spatial_gradients.png` and fitted
+background curves in `FS/<date-obs>/diagnostics/`. It does not build IFU cubes
+or copy the old combined background into these directories. Review each epoch's
+slit selections and curves, then rerun the ordinary cube command. The diagnostic
+rerunner also discovers dated FS directories; `--use-bkg-overrides` uses each
+directory's own override table. Regenerate curves after editing selections.
+
+Every multi-epoch configuration requires its own dated curves. Each exposure
+receives its epoch's background before Spec3 combines the corrected CALs.
+Existing multi-epoch `FSBGSUB` cubes are overwritten; existing `NOBG` cubes
+can still provide the reference grid. The SGAS1110 G235H/F170LP POS1/POS2
+observations on 2024-02-27 and 2024-05-07 therefore use separate backgrounds.
+Other grating/filter configurations are decided from their own headers.
+Full reductions that prepare multi-epoch FS diagnostics stop before background
+application so the new curves can be reviewed; continue with the cube launcher.
 
 The command discovers target/position directories from existing `L2b/sci/*_cal.fits`
 under `--output-root`; no raw drive, UNCALs, or RATEs are required. Defaults are

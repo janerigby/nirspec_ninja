@@ -3,14 +3,16 @@
 
 Discovers existing reductions and defaults to 0.1 arcsec cubes. Existing flat target/position
 output directories are retained. Detector1, Spec2, fixed-slit reductions,
-and background diagnostics are not rerun. Spec3 regenerates NOBG cubes
-and writes additional FSBGSUB cubes using the saved smoothed CSV curves.
+and background diagnostics are not rerun unless explicitly preparing epochs.
+Existing NOBG cubes are reused. Single epochs use direct cube subtraction;
+multiple epochs use separate saved curves before combining corrected CALs.
 
 python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes
 python -m nirspec_ninja.pipeline.leggos_fs_background_cubes --dry-run
 """
 
 import argparse
+import json
 from pathlib import Path
 
 from nirspec_ninja.pipeline import leggos as pipeline
@@ -53,6 +55,12 @@ def main(argv=None):
     parser.add_argument('--cube-resolutions', nargs='+', type=float, default=[0.1])
     parser.add_argument('--gap-policy', choices=['flag', 'withhold'], default='flag')
     parser.add_argument('--dry-run', action='store_true', help='validate inputs and show jobs without reducing')
+    parser.add_argument('--epoch-map', type=Path,
+                        help='JSON mapping PROGRAM/OBSERVTN/VISIT to reviewed ISO epoch dates')
+    parser.add_argument('--rebuild-nobg', action='store_true',
+                        help='Rebuild unsubtracted cubes after changing CAL inputs or cube settings')
+    parser.add_argument('--prepare-epoch-backgrounds', action='store_true',
+                        help='Build dated FS S2Ds, extraction and diagnostics only; review curves before cube subtraction')
     args = parser.parse_args(argv)
     if any(not 0 < resolution < float('inf') for resolution in args.cube_resolutions):
         parser.error('cube resolutions must be positive finite values')
@@ -69,9 +77,37 @@ def main(argv=None):
     if not jobs:
         parser.error(f'No matching IFU CAL reductions in {args.output_root}')
 
+    from nirspec_ninja.pipeline.epochs import plan_epochs, write_epoch_table, prepare_epoch_fs
+    from nirspec_ninja.pipeline.epoch_background import background_directory, validate_backgrounds
+    assignments = json.loads(args.epoch_map.read_text()) if args.epoch_map else None
+    plans = {}
+    table = []
+    for name, target in jobs:
+        reduced = args.output_root / name
+        rows = plan_epochs(sorted((reduced / 'L2b' / 'sci').glob('*_cal.fits')), assignments)
+        plans[name] = rows
+        for row in rows:
+            directory = background_directory(reduced / 'FS', row)
+            row.update(target=name, background=str(directory / f'{row["grating"]}_{row["filter"]}_smoothed_bkg.csv'))
+            table.append(row)
+            print(f'{name}: {row["grating"]}/{row["filter"]} {row["sequence"]} '
+                  f'{row["start"]} to {row["end"]}: epoch {row["epoch"]}, '
+                  f'{row["method"]} subtraction', flush=True)
+    table_path = args.output_root / 'background_epochs.csv'
+    write_epoch_table(table, table_path)
+    print(f'Header epoch preflight: {table_path}', flush=True)
+    if args.prepare_epoch_backgrounds:
+        if not args.dry_run:
+            for name, target in jobs:
+                prepare_epoch_fs(target, args.output_root / name, plans[name])
+        print('Dry run: dated FS products would be prepared; no reductions started.' if args.dry_run else
+              'Epoch FS preparation complete; review dated diagnostics before cube subtraction.')
+        return
+
     # Validate every job before starting any expensive cube builds.
     for name, target in jobs:
         reduced = args.output_root / name
+        validate_backgrounds(plans[name], reduced / 'FS')
         calibrations = sorted((reduced / 'L2b' / 'sci').glob('*_cal.fits'))
         if not calibrations:
             raise FileNotFoundError(f'No IFU Spec2 CAL files in {reduced / "L2b" / "sci"}')
@@ -81,10 +117,9 @@ def main(argv=None):
                 configurations.add((str(hdus[0].header['GRATING']).upper(),
                                     str(hdus[0].header['FILTER']).upper()))
         for grating, filt in sorted(configurations):
-            curve = reduced / 'FS' / 'diagnostics' / f'{grating}_{filt}_smoothed_bkg.csv'
-            if not curve.is_file():
-                raise FileNotFoundError(f'Missing saved FS background: {curve}')
-            print(f'{name}: {grating}/{filt} uses {curve}', flush=True)
+            for row in plans[name]:
+                if (row['grating'], row['filter']) == (grating, filt):
+                    print(f'{name}: {grating}/{filt} uses {row["background"]}', flush=True)
         print(f'Cube output: {reduced / "L3"}', flush=True)
     if args.dry_run:
         print('Preflight complete; no reductions started.')
@@ -102,6 +137,7 @@ def main(argv=None):
             runfs_background=True, fs_background_gap_policy=args.gap_policy,
             runfs_tracefinding=False, runfs_gradients=False,
             runfs_sources=False,
+            epoch_assignments=assignments, rebuild_nobg=args.rebuild_nobg,
         )
     from nirspec_ninja.artifacts.leggos import combine_reports
     combine_reports([args.output_root / name / 'L2a' for name, _ in jobs],

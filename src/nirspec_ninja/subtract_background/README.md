@@ -19,9 +19,11 @@ in MJy/sr, including explicitly marked estimates through chip gaps.
 In the LEGGOS driver, `run_bgsub=True, background_source='FS'` selects this
 saved curve; `runfs_background=True` is equivalent. Set `runfs_gradients=False`
 to reuse a reviewed CSV without regenerating it. Subtraction is off by default.
-The matching object/grating/filter curve is evaluated on the IFU wavelength
-grid and applied to each exposure before cube combination. The unsubtracted
-cube is retained. Missing CSVs cause an error; wavelengths outside its coverage
+The LEGGOS wrapper checks exposure headers per target/grating/filter. For one
+epoch, the curve is subtracted directly from the saved cube. For multiple
+epochs, separate `FS/<date-obs>/diagnostics/` curves are applied to their
+respective exposures before cube combination. The unsubtracted cube is
+retained and reused. Missing CSVs cause an error; wavelengths outside coverage
 are flagged or the cube is withheld. Source paths and hashes are recorded so
 the subtraction can be reproduced. Fitted-background uncertainty is not yet
 estimated and is not added to science ERR.
@@ -29,6 +31,22 @@ estimated and is not added to science ERR.
 Python callers can supply `diagnostic_spectra_dir=...` to
 `build_subtracted_cube`. This selects the saved curve instead of recomputing
 sky from per-exposure slits.
+
+Background measurement is independent of its application. `subtract_cube_background`
+accepts an estimate dictionary on the exact saved cube wavelength grid;
+`build_subtracted_cube` also accepts `epoch_by_file` and a
+`background_provider(grating, filter, wavelength_um, epoch)` callable.
+The LEGGOS `run_pipeline` accepts the same provider when background application
+is enabled, bypassing FS CSV lookup. The provider returns `wavelength`,
+`brightness` (MJy/sr), `uncertainty`, `n_slits`, `n_rows` arrays and a `used`
+list of provenance dictionaries (with a `slit` label for detector reporting).
+These quantities describe the supplied spectrum; they do not require FS
+measurement. Supply NaN uncertainty when it is unknown. Cube subtraction
+requires only `wavelength`, `brightness`, and `used`. See the
+[epoch workflow](../pipeline/README.md#build-leggos-background-subtracted-cubes).
+Custom providers write `BGSUB` products; the saved-FS workflow writes
+`FSBGSUB`. The legacy single expected-background file cannot be used for a
+multi-epoch combination: supply an explicit epoch provider instead.
 
 ### Measure separate per-exposure backgrounds
 

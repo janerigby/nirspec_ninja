@@ -324,6 +324,9 @@ def run_jwst_spec2(input_file, parameters):
 
 def run_jwst_spec3(spec3, input_file, fs_background_context=None):
     """Build an unsubtracted cube, optionally followed by saved FS-background subtraction."""
+    if fs_background_context is not None and 'epoch_rows' in fs_background_context:
+        from nirspec_ninja.pipeline.epoch_background import run_epoch_background
+        return run_epoch_background(spec3, input_file, fs_background_context)
     if fs_background_context is not None:
         # Save pristine step settings before Spec3 changes step output options.
         spec3.output_file = None
@@ -482,7 +485,7 @@ def run_fixed_slit_pipeline(target, output_path, rate_files, cores2use=4,
                             runspec2=True, runspec3=True, runextract=True,
                             rungradients=True, fs_crowding_notes=None,
                             runsources=True, source_significance_threshold=4.,
-                            keep_source_intermediates=False):
+                            keep_source_intermediates=False, fs_root=None):
     """Independent fixed-slit stages alongside the existing IFU reduction.
 
     Shared rates stay in L2a/sci. FITS products are FS/L2b and FS/L3;
@@ -490,7 +493,7 @@ def run_fixed_slit_pipeline(target, output_path, rate_files, cores2use=4,
     No IFU cleaning thresholds, cube settings or background subtraction are
     applied to this branch. Extraction matches the notebook's clip_nan=5.
     """
-    fs_root = Path(output_path) / 'FS'
+    fs_root = Path(fs_root) if fs_root is not None else Path(output_path) / 'FS'
     l2b, l3 = (fs_root / name for name in ('L2b', 'L3'))
     for directory in (l2b, l3):
         directory.mkdir(parents=True, exist_ok=True)
@@ -619,7 +622,8 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
                  runfs_gradients=True, input_directories=None, output_root=None,
                  output_target=None, fs_crowding_notes=None, background_source='expected',
                  reuse_calibrated=False, runfs_sources=True,
-                 source_significance_threshold=4., keep_source_intermediates=False):
+                 source_significance_threshold=4., keep_source_intermediates=False,
+                 epoch_assignments=None, rebuild_nobg=False, background_provider=None):
     '''
     runspec3_PRISM == use non-linear wavelength solution for prism observations
         only runs the prism data through spec3 pipeline (things break trying to do all data here)
@@ -642,6 +646,11 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
         all calibrated slits are still plotted and extracted to FS/extracted_bkg.
     reuse_calibrated = use existing output_root CALs without reading raw data;
         requires Detector1, Spec2, cleaning and all FS stages disabled.
+    epoch_assignments = optional PROGRAM/OBSERVTN/VISIT -> ISO date mapping for reviewed groups.
+    rebuild_nobg = explicitly rebuild existing NOBG cubes after inputs/settings change.
+    background_provider = optional callable(grating, filter, wavelength_um, epoch),
+        returning an estimate dictionary independently of the measurement method.
+        With background application enabled, replaces FS/expected lookup and writes BGSUB.
     runfs_spec2/runfs_spec3/runfs_extract/runfs_sources = independent fixed-slit stages under FS/
         Set these, runfs_gradients and runfs_background False for an IFU-only run. To rerun only FS CSV extraction,
         set the IFU/Detector1 and other FS stages False (including runfs_sources), runfs_background=False, clean_data=False,
@@ -662,8 +671,14 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
     if fs_background_gap_policy not in ('flag', 'withhold'):
         raise ValueError(f'Unknown FS background gap policy: {fs_background_gap_policy}')
     expected_bgsub, fs_bgsub = resolve_background_selection(run_bgsub, runfs_background, background_source)
+    if background_provider is not None:
+        if not callable(background_provider):
+            raise ValueError('background_provider must be callable')
+        if run_bgsub or runfs_background:
+            expected_bgsub, fs_bgsub = False, True
     if fs_bgsub and run_bgsub:
-        print('Using saved smoothed FS background instead of expected-background subtraction.')
+        print('Using supplied epoch background spectra.' if background_provider is not None else
+              'Using saved smoothed FS background instead of expected-background subtraction.')
     run_bgsub, runfs_background = expected_bgsub, fs_bgsub
     if runfs_extract:
         load_fixed_slit_extractor()
@@ -872,17 +887,43 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
             runsources=runfs_sources, source_significance_threshold=source_significance_threshold,
             keep_source_intermediates=keep_source_intermediates,
         )
+        if runfs_spec3 or runfs_gradients:
+            from nirspec_ninja.pipeline.epochs import plan_epochs, prepare_epoch_fs, write_epoch_table
+            ifu_cals = sorted((Path(output_path) / 'L2b' / 'sci').glob('*_cal.fits'))
+            if ifu_cals:
+                rows = plan_epochs(ifu_cals, epoch_assignments)
+                write_epoch_table(rows, Path(output_path) / 'background_epochs.csv')
+                prepare_epoch_fs(target, output_path, rows)
+                if runfs_background and background_provider is None and any(r['method'] == 'detector' for r in rows):
+                    raise RuntimeError('Epoch FS diagnostics prepared. Review the dated background '
+                                       'curves, then run leggos_fs_background_cubes to apply them.')
 
     fs_background_context = None
+    if run_bgsub:
+        from nirspec_ninja.pipeline.epochs import plan_epochs
+        rows = plan_epochs(sorted((Path(output_path) / 'L2b' / 'sci').glob('*_cal.fits')),
+                           epoch_assignments)
+        if any(r['method'] == 'detector' for r in rows):
+            raise ValueError('Multi-epoch expected-background subtraction requires an explicit '
+                             'background_provider with a spectrum for each epoch')
     if runfs_background:
+        from nirspec_ninja.pipeline.epochs import plan_epochs, write_epoch_table
+        from nirspec_ninja.pipeline.epoch_background import validate_backgrounds
+        epoch_rows = plan_epochs(sorted((Path(output_path) / 'L2b' / 'sci').glob('*_cal.fits')),
+                                 epoch_assignments)
         diagnostic_dir = Path(output_path) / 'FS' / 'diagnostics'
-        if not any(diagnostic_dir.glob('*_smoothed_bkg.csv')):
-            raise FileNotFoundError(f'FS subtraction requires saved smoothed background CSVs in {diagnostic_dir}; rerun diagnostics')
-        background_dir = Path(output_path) / 'FS' / 'background'
+        if background_provider is None:
+            validate_backgrounds(epoch_rows, Path(output_path) / 'FS')
+        write_epoch_table(epoch_rows, Path(output_path) / 'background_epochs.csv')
+        background_dir = (Path(output_path) / 'background' if background_provider is not None
+                          else Path(output_path) / 'FS' / 'background')
         fs_background_context = dict(
             s2d_files=[], trace_records=None, diagnostic_spectra_dir=diagnostic_dir,
             background_dir=background_dir, target=target,
             gap_policy=fs_background_gap_policy,
+            epoch_rows=epoch_rows, fs_root=Path(output_path) / 'FS',
+            rebuild_nobg=rebuild_nobg, background_provider=background_provider,
+            output_tag='BGSUB' if background_provider is not None else 'FSBGSUB',
         )
 
 
