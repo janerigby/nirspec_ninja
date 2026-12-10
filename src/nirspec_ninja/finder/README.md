@@ -71,7 +71,16 @@ not reconstructed.
 Groups share `DATE-OBS` (UTC), program, observation, visit, grating, filter and
 exposure type. Separate visits remain separate even on the same date; a visit
 crossing UTC midnight is split by `DATE-OBS`. Required grouping metadata must
-be present. For IFU observations, fixed slits show the exterior of the geometric
+be present. Within each group, `auto` makes a separate chart for each cluster
+of nearby placements. No pair within a cluster may differ by more than 1 arcsec
+in the sky centers of the IFU or any fixed slit. This includes roll-induced
+shifts and prevents a chain of small dithers from combining distant placements.
+The 1-arcsec threshold is a configurable plotting choice, not an observing-mode
+definition. `--pointing-separation ARCSEC` changes it; `--pointing-grouping visit`
+combines all placements, while `--pointing-grouping exposure` makes one chart
+per selected exposure. Different header target names remain separate.
+
+For IFU observations, fixed slits show the exterior of the geometric
 union of their constituent footprints, preserving concave edges and disconnected
 components. For MSA observations, each exposure's fixed-slit footprints are
 drawn separately, including overlapping boundaries. IFU footprints remain
@@ -86,23 +95,35 @@ recorded pointing, without independent astrometric registration.
 
 Outputs default to the current working directory. In directory mode, `--output`
 selects an output directory, rather than a PNG filename. Filenames identify the
-program, observation, visit, UTC date, grating/filter, mode and view, for example:
+target, program, observation, visit, UTC date, grating/filter, mode, pointing
+group and view, for example:
 
 ```text
-jw03843_obs002_visit001_2024-02-27_G235H-F170LP_NRS_IFU_coverage_FSzoom.png
+SGAS2111_jw04125_obs022_visit001_2024-06-20_PRISM-CLEAR_NRS_IFU_p01_03101_coverage_FSzoom.png
 ```
 
-Chart titles include `DATE-OBS`, observation and visit. JSON files record all
+The target prefix comes from `TARGNAME`, or `--target-name` when supplied;
+missing names use `unknown-target`. Unsafe filename characters become hyphens.
+Pointing groups are numbered deterministically in input filename order, with
+the JWST exposure-set identifiers appended when available (`03101` above).
+Group numbers may change if the input selection or grouping threshold changes.
+Chart titles include the target, pointing group, `DATE-OBS`, observation and visit.
+JSON files record grouping settings, exposure-set identifiers, and all
 selected exposures, their attitudes and displayed footprint vertices in ICRS degrees.
 `--regions` writes the same boundaries as ICRS DS9 polygons. Matching
 filenames are overwritten on rerun. Union calculation requires `shapely>=2`.
+Older combined charts or charts from different grouping settings are not
+removed automatically.
 
 ## Options and products
 
 | Option | Purpose |
 | --- | --- |
 | `--image PATH` | Use a local celestial-WCS FITS image instead of WISE. |
-| `--output PATH` | PNG path for a file input, output directory for directory input. Defaults to the current working directory; single-file charts use `<input_stem>_finder.png`. |
+| `--output PATH` | PNG path for a file input, output directory for directory input. Defaults to the current working directory; single-file charts use `<target>_<input_stem>_finder.png`. |
+| `--target-name NAME` | Override header `TARGNAME` for filename prefixes and chart titles. |
+| `--pointing-grouping auto\|visit\|exposure` | Nearby pointing groups (default), one combined chart per visit/date/mode group, or one per exposure. |
+| `--pointing-separation ARCSEC` | Maximum pairwise placement separation within an automatic group; default 1 arcsec. |
 | `--regions` | Also write DS9 aperture polygons to a `.reg` file. |
 | `--fixed-slit-outlines auto\|merged\|individual` | Directory fixed-slit outlines. Default `auto`: merged for IFU observations, individual for MSA. IFU footprints remain merged. |
 | `--FSzoom` | Show approximately 100 × 60 arcseconds around the IFU and S200A1, S200A2, S400A1 and S1600A1. |

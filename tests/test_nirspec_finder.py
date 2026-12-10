@@ -60,7 +60,7 @@ class DirectoryFinderTests(unittest.TestCase):
                           DEC_V1=20., PA_V3=30., EXP_TYPE='NRS_IFU',
                           PROGRAM='03843', OBSERVTN='002', VISIT='001',
                           GRATING=grating, FILTER='F170LP', **{'DATE-OBS': date},
-                          DETECTOR=detector, PATT_NUM=dither)
+                          DETECTOR=detector, PATT_NUM=dither, TARGNAME='SGAS-test')
         hdu.writeto(path)
 
     def test_grouping_and_detector_deduplication(self):
@@ -107,6 +107,48 @@ class DirectoryFinderTests(unittest.TestCase):
         expected = unary_union([Polygon(box) for box in boxes])
         self.assertLess(actual.symmetric_difference(expected).area, 1e-6)
         self.assertLess(actual.area, actual.convex_hull.area)
+
+    def test_pointing_groups_do_not_chain_small_offsets(self):
+        from astropy.coordinates import SkyCoord
+        exposures = []
+        for index, offset in enumerate([0., .8, 1.6]):
+            coordinates = SkyCoord(np.array([0., .01, .01, 0., 0.]) / 3600 + offset / 3600,
+                                   np.array([0., 0., .01, .01, 0.]) / 3600, unit='deg')
+            exposures.append((Path(f'{index}.fits'), {name: coordinates for name in finder.NAMES}))
+        groups = finder.pointing_groups(exposures)
+        self.assertEqual(sorted(map(len, groups)), [1, 2])
+        for group in groups:
+            indices = [int(e[0].stem) for e in group]
+            self.assertLessEqual((max(indices) - min(indices)) * .8, 1.)
+        self.assertEqual(len(finder.pointing_groups(exposures, 'visit')), 1)
+        self.assertEqual(len(finder.pointing_groups(exposures, 'exposure')), 3)
+
+    def test_directory_splits_large_offsets_and_names_targets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for block, offset in [('03101', 0.), ('05101', 3.2 / 3600)]:
+                for number in [1, 2]:
+                    path = root / f'jw04125022001_{block}_{number:05d}_nrs1_rate.fits'
+                    self._exposure(path, dither=number)
+                    with fits.open(path, mode='update') as hdus:
+                        hdus[0].header['RA_V1'] += offset
+            base = ['nirspec_finder', str(root)]
+            for extra, expected in [([], [2, 2]),
+                                    (['--pointing-grouping', 'visit'], [4]),
+                                    (['--pointing-grouping', 'exposure'], [1, 1, 1, 1]),
+                                    (['--pointing-separation', '5'], [4])]:
+                with patch('sys.argv', base + extra), patch.object(finder, 'render_chart') as render:
+                    finder.main()
+                self.assertEqual(sorted(len(c.kwargs['exposures']) for c in render.call_args_list), expected)
+                filenames = [c.args[0].output.name for c in render.call_args_list]
+                self.assertEqual(len(set(filenames)), len(filenames))
+                self.assertTrue(all(n.startswith('SGAS-test_jw') for n in filenames))
+                if not extra:
+                    self.assertIn('_p01_03101_', filenames[0])
+                    self.assertIn('_p02_05101_', filenames[1])
+            with patch('sys.argv', base + ['--target-name', 'My target']), patch.object(finder, 'render_chart') as render:
+                finder.main()
+            self.assertTrue(all(c.args[0].output.name.startswith('My-target_') for c in render.call_args_list))
 
     def test_directory_render_and_provenance(self):
         with tempfile.TemporaryDirectory() as tmp:

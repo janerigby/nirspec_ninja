@@ -287,11 +287,56 @@ def exposure_groups(directory):
     return {key: sorted(paths) for key, paths in sorted(groups.items())}
 
 
-def group_output_name(directory, key, fszoom):
+def target_name(header, override=None):
+    """Use the exposure target name, allowing an explicit human-readable override."""
+    return str(override or header.get('TARGNAME') or 'unknown-target').strip() or 'unknown-target'
+
+
+def exposure_set(path):
+    """JWST filename visit-group/sequence/activity identifier, when available."""
+    match = re.match(r'jw\d{11}_(\d{5})_\d{5}_', path.name, re.IGNORECASE)
+    return match[1] if match else None
+
+
+def pointing_groups(exposures, mode='auto', max_separation=1.):
+    """Complete-link groups: no pair of placements exceeds the limit (arcsec).
+
+    Compare sky centers of the IFU and all fixed slits so roll changes also
+    separate groups. Complete linkage prevents a chain of small steps from
+    joining widely separated placements. Input order sets stable output order.
+    """
+    if mode == 'visit':
+        return [exposures]
+    if mode == 'exposure':
+        return [[exposure] for exposure in exposures]
+    if len(exposures) < 2:
+        return [exposures]
+    from scipy.cluster.hierarchy import fcluster, linkage
+    from scipy.spatial.distance import squareform
+    distances = np.zeros((len(exposures), len(exposures)))
+    for name in ['NRS_FULL_IFU'] + [n for n in NAMES if n.endswith('_SLIT')]:
+        vectors = np.array([e[1][name][:-1].cartesian.xyz.value.mean(axis=1) for e in exposures])
+        centers = SkyCoord(ra=np.arctan2(vectors[:, 1], vectors[:, 0]) * u.rad,
+                           dec=np.arctan2(vectors[:, 2], np.hypot(vectors[:, 0], vectors[:, 1])) * u.rad)
+        distances = np.maximum(distances, centers[:, None].separation(centers[None, :]).arcsec)
+    np.fill_diagonal(distances, 0.)
+    labels = fcluster(linkage(squareform(distances, checks=False), method='complete'),
+                      t=max_separation, criterion='distance')
+    groups = {}
+    for label, exposure in zip(labels, exposures):
+        groups.setdefault(int(label), []).append(exposure)
+    return list(groups.values())
+
+
+def group_output_name(directory, key, fszoom, target=None, pointing=None):
     date, program, observation, visit, grating, filt, mode = key
     fields = [f'jw{program.zfill(5)}', f'obs{observation.zfill(3)}',
               f'visit{visit.zfill(3)}', date, f'{grating}-{filt}', mode,
               'coverage_FSzoom' if fszoom else 'coverage_full']
+    if pointing:
+        fields.insert(-1, pointing)
+    if target:
+        fields.insert(0, target)
     return '_'.join(re.sub(r'[^A-Za-z0-9_.-]+', '-', field) for field in fields) + '.png'
 
 
@@ -306,9 +351,16 @@ def main():
     parser.add_argument('--regions', action='store_true', help='Also write DS9 aperture polygons')
     parser.add_argument('--fixed-slit-outlines', choices=['auto', 'merged', 'individual'], default='auto',
                         help='Directory fixed-slit outlines: auto merges for IFU and keeps individual footprints for MSA')
+    parser.add_argument('--pointing-grouping', choices=['auto', 'visit', 'exposure'], default='auto',
+                        help='Directory charts: cluster nearby placements (default), combine visit, or one per exposure')
+    parser.add_argument('--pointing-separation', type=float, default=1., metavar='ARCSEC',
+                        help='Maximum separation within an automatic pointing group (default: 1 arcsec)')
+    parser.add_argument('--target-name', help='Override the header TARGNAME in filenames and titles')
     args = parser.parse_args()
     if args.size is not None and (not np.isfinite(args.size) or args.size <= 0):
         parser.error('--size must be positive and finite')
+    if not np.isfinite(args.pointing_separation) or args.pointing_separation <= 0:
+        parser.error('--pointing-separation must be positive and finite')
     if args.input.is_dir():
         output_dir = args.output or Path.cwd()
         if output_dir.suffix.lower() == '.png' or (output_dir.exists() and not output_dir.is_dir()):
@@ -318,11 +370,23 @@ def main():
         except ValueError as error:
             parser.error(str(error))
         for key, paths in groups.items():
-            group_args = argparse.Namespace(**vars(args))
-            group_args.input = paths[0]
-            group_args.output = output_dir / group_output_name(args.input, key, args.FSzoom)
             exposures = [(path, *geometry(path)) for path in paths]
-            render_chart(group_args, exposures=exposures, group_key=key)
+            # Different named targets must never silently share a finder chart.
+            targets = defaultdict(list)
+            for exposure in exposures:
+                targets[target_name(exposure[6])].append(exposure)
+            index = 0
+            for members in targets.values():
+                for subset in pointing_groups(members, args.pointing_grouping, args.pointing_separation):
+                    index += 1
+                    sets = sorted({value for e in subset if (value := exposure_set(e[0]))})
+                    pointing = f'p{index:02d}' + ('_' + '-'.join(sets) if sets else '')
+                    group_args = argparse.Namespace(**vars(args))
+                    group_args.input = subset[0][0]
+                    group_args.pointing_label = pointing
+                    group_args.output = output_dir / group_output_name(
+                        args.input, key, args.FSzoom, target_name(subset[0][6], args.target_name), pointing)
+                    render_chart(group_args, exposures=subset, group_key=key)
     else:
         render_chart(args)
 
@@ -346,7 +410,9 @@ def render_chart(args, exposures=None, group_key=None):
     height = size * .6 if args.FSzoom else size
     if not np.isfinite(size) or size <= 0:
         raise ValueError('--size must be positive and finite')
-    output = args.output or Path.cwd() / (args.input.stem + '_finder.png')
+    chart_target = target_name(header, getattr(args, 'target_name', None))
+    safe_target = re.sub(r'[^A-Za-z0-9_.-]+', '-', chart_target)
+    output = args.output or Path.cwd() / (safe_target + '_' + args.input.stem + '_finder.png')
     output.parent.mkdir(parents=True, exist_ok=True)
     fixed_slit_outlines = getattr(args, 'fixed_slit_outlines', 'auto')
     if fixed_slit_outlines == 'auto':
@@ -460,8 +526,9 @@ def render_chart(args, exposures=None, group_key=None):
     if group_key:
         date, program, observation, visit, grating, filt, mode = group_key
         exposure_label = (f'{grating}/{filt} • DATE-OBS: {date} (UTC) • '
-                          f'Observation {observation}, visit {visit} • {len(exposures)} pointings')
-    ax.set_title(f'NIRSpec overview • {background_label}\n{exposure_label}\n'
+                          f'Observation {observation}, visit {visit} • {len(exposures)} exposures')
+        exposure_label += f"\nPointing {getattr(args, 'pointing_label', '')}"
+    ax.set_title(f'{chart_target} • NIRSpec overview • {background_label}\n{exposure_label}\n'
                  f'S200A1 center (ICRS): {fid_text}', fontsize=10, pad=12)
     fig.text(0.5, 0.025, 'MSA: cyan   IFU: magenta   Fixed slits: yellow',
              ha='center', fontsize=9)
@@ -481,6 +548,11 @@ def render_chart(args, exposures=None, group_key=None):
                  'header-derived positions without astrometric registration.' if exposures else
                  'Single header attitude; combined-product constituent pointings are not reconstructed.'),
         **({'inputs': [str(e[0].resolve()) for e in exposures],
+            'target_name': chart_target,
+            'pointing_group': getattr(args, 'pointing_label', None),
+            'pointing_grouping': getattr(args, 'pointing_grouping', 'auto'),
+            'pointing_separation_arcsec': getattr(args, 'pointing_separation', 1.),
+            'exposure_sets': sorted({value for e in exposures if (value := exposure_set(e[0]))}),
             'group': dict(zip(['date_obs', 'program', 'observation', 'visit', 'grating', 'filter', 'exposure_type'], group_key)),
             'pointings': [{'input': str(e[0].resolve()), 'attitude': e[5],
                            'dither': e[6].get('PATT_NUM')} for e in exposures],
