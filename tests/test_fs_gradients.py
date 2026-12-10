@@ -100,6 +100,19 @@ class BackgroundOverrideTests(unittest.TestCase):
         self.assertLess(np.nanmedian(np.abs(fitted - truth)), .01)
         self.assertLess(np.max(np.abs(np.diff(fitted[440:560]))), .002)
 
+    def test_spline_edge_pixels_do_not_become_independent_anchors(self):
+        wave = np.linspace(1., 3., 4001)
+        truth = .2 - .04 * (wave - 1)
+        # 50% smoothing previously created a singleton final bin; a slightly
+        # smaller scale left a short final bin vulnerable to a few bad pixels.
+        for scale in (1., .98):
+            for sign in (-1, 1):
+                values = truth.copy()
+                values[-5:] += sign * 2.
+                fitted, gaps = smooth_background_spline(wave, values, scale)
+                np.testing.assert_allclose(fitted, truth, atol=1e-4)
+                self.assertFalse(gaps.any())
+
     def read(self, text, target='COSMIC.EYE', grating=None):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'notes.txt'

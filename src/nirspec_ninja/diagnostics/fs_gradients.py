@@ -275,7 +275,10 @@ def background_smoothing_for_grating(grating, wave, values, *,
 def smooth_background_spline(wave, values, scale_um=.5):
     """Robust, wavelength-based continuum fit across measured chips and gaps.
 
-    Median bins of scale/5 suppress spikes. A curvature-penalized cubic spline
+    Median bins of approximately scale/5 suppress spikes. Equal-width bins
+    partition the measured span, including its final pixel, so a short leftover
+    edge bin cannot become an independent spline anchor.
+    A curvature-penalized cubic spline
     uses a ~scale half-response period; Huber reweighting reduces anchor outliers.
     Missing pixels supply no fit constraints. Never extrapolate beyond coverage.
     """
@@ -287,7 +290,13 @@ def smooth_background_spline(wave, values, scale_um=.5):
     if finite.sum() < 2:
         return fitted, gaps
     x, y = wave[finite], values[finite]
-    bins = np.floor((x - x.min()) / (scale_um / 5)).astype(int)
+    # Balance bin widths over the entire span rather than leaving a partial
+    # final bin. In particular, an exact multiple of scale/5 used to put the
+    # final pixel alone in a new bin with the weight of a full median bin.
+    span = np.ptp(x)
+    n_bins = max(1, int(np.ceil(np.nextafter(span / (scale_um / 5), -np.inf))))
+    edges = np.linspace(x.min(), x.max(), n_bins + 1)
+    bins = np.clip(np.searchsorted(edges, x, side='right') - 1, 0, n_bins - 1)
     ids = np.unique(bins)
     anchors_x = np.array([np.median(x[bins == index]) for index in ids])
     anchors_y = np.array([np.median(y[bins == index]) for index in ids])
