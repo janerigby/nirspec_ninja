@@ -136,3 +136,34 @@ class DirectoryFinderTests(unittest.TestCase):
             self.assertNotIn('S200B1', regions)
             self.assertIn('NRS_FULL_IFU', regions)
             self.assertEqual(meta['pointings'][1]['dither'], 2)
+            # The same overlapping pointings merge in IFU mode but must retain
+            # both fixed-slit outlines in MSA mode, in the chart and DS9 export.
+            self.assertEqual(len(meta['coverage_vertices_icrs_deg']['NRS_S200A1_SLIT']), 1)
+            for path in root.glob('*_rate.fits'):
+                with fits.open(path, mode='update') as hdus:
+                    hdus[0].header['EXP_TYPE'] = 'NRS_MSASPEC'
+            with patch('sys.argv', ['nirspec_finder', str(root), '--image', str(image), '--FSzoom', '--regions']), patch.object(finder, 'wise_image', side_effect=AssertionError('network forbidden')), patch.object(Path, 'cwd', return_value=destination):
+                finder.main()
+            msa_output, = destination.glob('*NRS_MSASPEC*.png')
+            msa_meta = json.loads(msa_output.with_suffix('.json').read_text())
+            for name in ['S200A1', 'S200A2', 'S400A1', 'S1600A1']:
+                self.assertEqual(len(msa_meta['coverage_vertices_icrs_deg'][f'NRS_{name}_SLIT']), 2)
+            self.assertEqual(len(msa_meta['coverage_vertices_icrs_deg']['NRS_FULL_IFU']), 1)
+            msa_regions = msa_output.with_suffix('.reg').read_text()
+            self.assertEqual(msa_regions.count('text={NRS_S200A1_SLIT}'), 2)
+            self.assertNotIn('S200B1', msa_regions)
+            self.assertIn('individual fixed-slit footprints', msa_meta['note'])
+            # Explicit selection overrides either mode's default, and applies
+            # to both rendered footprints and region output.
+            for mode, selection, expected in [('NRS_MSASPEC', 'merged', 1),
+                                               ('NRS_IFU', 'individual', 2)]:
+                for path in root.glob('*_rate.fits'):
+                    with fits.open(path, mode='update') as hdus:
+                        hdus[0].header['EXP_TYPE'] = mode
+                with patch('sys.argv', ['nirspec_finder', str(root), '--image', str(image), '--FSzoom', '--regions', '--fixed-slit-outlines', selection]), patch.object(finder, 'wise_image', side_effect=AssertionError('network forbidden')), patch.object(Path, 'cwd', return_value=destination):
+                    finder.main()
+                output, = destination.glob(f'*{mode}*.png')
+                metadata = json.loads(output.with_suffix('.json').read_text())
+                self.assertEqual(len(metadata['coverage_vertices_icrs_deg']['NRS_S200A1_SLIT']), expected)
+                self.assertEqual(len(metadata['coverage_vertices_icrs_deg']['NRS_FULL_IFU']), 1)
+                self.assertEqual(output.with_suffix('.reg').read_text().count('text={NRS_S200A1_SLIT}'), expected)

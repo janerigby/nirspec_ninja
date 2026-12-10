@@ -71,9 +71,17 @@ not reconstructed.
 Groups share `DATE-OBS` (UTC), program, observation, visit, grating, filter and
 exposure type. Separate visits remain separate even on the same date; a visit
 crossing UTC midnight is split by `DATE-OBS`. Required grouping metadata must
-be present. Fixed slits and the IFU show only the exterior of the geometric
+be present. For IFU observations, fixed slits show the exterior of the geometric
 union of their constituent footprints, preserving concave edges and disconnected
-components. MSA outlines use the first exposure. Positions use SIAF and the
+components. For MSA observations, each exposure's fixed-slit footprints are
+drawn separately, including overlapping boundaries. IFU footprints remain
+merged in either mode. This rule also applies to DS9 regions. Fixed-slit
+outlines can be overridden independently of observation mode using
+`--fixed-slit-outlines merged` or `--fixed-slit-outlines individual`; this option
+changes only fixed-slit outlines, leaving IFU footprints merged. MSA quadrant
+outlines use the first exposure; individual shutters are not plotted.
+Automatic chart center and size still use the first pointing; large offsets
+may require `--size` to include all footprints. Positions use SIAF and the
 recorded pointing, without independent astrometric registration.
 
 Outputs default to the current working directory. In directory mode, `--output`
@@ -85,8 +93,8 @@ jw03843_obs002_visit001_2024-02-27_G235H-F170LP_NRS_IFU_coverage_FSzoom.png
 ```
 
 Chart titles include `DATE-OBS`, observation and visit. JSON files record all
-selected exposures, their attitudes and union vertices in ICRS degrees.
-`--regions` writes the same union boundaries as ICRS DS9 polygons. Matching
+selected exposures, their attitudes and displayed footprint vertices in ICRS degrees.
+`--regions` writes the same boundaries as ICRS DS9 polygons. Matching
 filenames are overwritten on rerun. Union calculation requires `shapely>=2`.
 
 ## Options and products
@@ -96,6 +104,7 @@ filenames are overwritten on rerun. Union calculation requires `shapely>=2`.
 | `--image PATH` | Use a local celestial-WCS FITS image instead of WISE. |
 | `--output PATH` | PNG path for a file input, output directory for directory input. Defaults to the current working directory; single-file charts use `<input_stem>_finder.png`. |
 | `--regions` | Also write DS9 aperture polygons to a `.reg` file. |
+| `--fixed-slit-outlines auto\|merged\|individual` | Directory fixed-slit outlines. Default `auto`: merged for IFU observations, individual for MSA. IFU footprints remain merged. |
 | `--FSzoom` | Show approximately 100 × 60 arcseconds around the IFU and S200A1, S200A2, S400A1 and S1600A1. |
 | `--size VALUE` | Set field width in arcminutes. Full view is square; FS zoom retains a 5:3 width-to-height ratio. |
 | `--cache PATH` | Choose the WISE cache directory; default is `finder_cache` beside the package's finder module. |

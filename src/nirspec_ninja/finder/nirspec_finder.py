@@ -209,14 +209,19 @@ def write_regions(path, footprints, frame='fk5'):
     path.write_text('\n'.join(lines) + '\n')
 
 
-def coverage_union(exposures, center, fszoom=False):
+def coverage_union(exposures, center, fszoom=False, exposure_type='NRS_IFU',
+                   fixed_slit_outlines='auto'):
     """Union constituent polygons in a common tangent plane, retaining concave edges.
 
     Return exterior boundaries, including separate components for disjoint dithers.
-    IFU and fixed slits are merged; MSA outlines retain the reference exposure.
+    IFU footprints are merged. Fixed slits remain individual for MSA
+    observations and are merged otherwise. MSA quadrant outlines retain the
+    reference exposure. Explicit merged/individual selection overrides mode.
     """
     from shapely.geometry import Polygon
     from shapely.ops import unary_union
+    individual = (fixed_slit_outlines == 'individual' or
+                  (fixed_slit_outlines == 'auto' and exposure_type == 'NRS_MSASPEC'))
     plane = WCS(naxis=2)
     plane.wcs.ctype = ['RA---TAN', 'DEC--TAN']
     plane.wcs.crval = [center.ra.deg, center.dec.deg]
@@ -228,6 +233,9 @@ def coverage_union(exposures, center, fszoom=False):
             continue
         if 'IFU' not in name and not name.endswith('_SLIT'):
             result[name] = coordinates
+            continue
+        if individual and name.endswith('_SLIT'):
+            result[name] = [exposure[1][name] for exposure in exposures]
             continue
         polygons = []
         for exposure in exposures:
@@ -296,6 +304,8 @@ def main():
     parser.add_argument('--size', type=float, help='Square chart width in arcminutes')
     parser.add_argument('--FSzoom', action='store_true', help='Zoom to IFU and adjacent fixed slits, about 100 x 60 arcsec; --size overrides width')
     parser.add_argument('--regions', action='store_true', help='Also write DS9 aperture polygons')
+    parser.add_argument('--fixed-slit-outlines', choices=['auto', 'merged', 'individual'], default='auto',
+                        help='Directory fixed-slit outlines: auto merges for IFU and keeps individual footprints for MSA')
     args = parser.parse_args()
     if args.size is not None and (not np.isfinite(args.size) or args.size <= 0):
         parser.error('--size must be positive and finite')
@@ -338,7 +348,13 @@ def render_chart(args, exposures=None, group_key=None):
         raise ValueError('--size must be positive and finite')
     output = args.output or Path.cwd() / (args.input.stem + '_finder.png')
     output.parent.mkdir(parents=True, exist_ok=True)
-    display_footprints = coverage_union(exposures, center, args.FSzoom) if exposures else footprints
+    fixed_slit_outlines = getattr(args, 'fixed_slit_outlines', 'auto')
+    if fixed_slit_outlines == 'auto':
+        fixed_slit_outlines = 'individual' if header.get('EXP_TYPE') == 'NRS_MSASPEC' else 'merged'
+    display_footprints = (coverage_union(exposures, center, args.FSzoom,
+                                        exposure_type=header.get('EXP_TYPE'),
+                                        fixed_slit_outlines=fixed_slit_outlines)
+                          if exposures else footprints)
     # Regions can be useful even when image retrieval fails.
     if args.regions:
         write_regions(output.with_suffix('.reg'), display_footprints, frame='icrs' if exposures else 'fk5')
@@ -459,7 +475,9 @@ def render_chart(args, exposures=None, group_key=None):
         'orientation': 'Mean MSA edges aligned with plot axes; IFU left',
         'fiducial': {'aperture': 'S200A1', 'ra_deg': float(fid_ra), 'dec_deg': float(fid_dec)},
         'size_arcmin': size, 'height_arcmin': height, 'FSzoom': args.FSzoom, 'exposure_type': header.get('EXP_TYPE'),
-        'note': ('Outer boundaries of constituent IFU and fixed-slit coverage unions; '
+        'note': (('Merged IFU coverage and individual fixed-slit footprints per exposure; '
+                  if fixed_slit_outlines == 'individual' else
+                  'Outer boundaries of constituent IFU and fixed-slit coverage unions; ') +
                  'header-derived positions without astrometric registration.' if exposures else
                  'Single header attitude; combined-product constituent pointings are not reconstructed.'),
         **({'inputs': [str(e[0].resolve()) for e in exposures],
