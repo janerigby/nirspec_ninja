@@ -34,10 +34,6 @@ def main(argv=None):
     parser.add_argument('--root', type=Path,
                         default=Path('~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p'),
                         help='Reduction root containing target/FS/L3 directories')
-    parser.add_argument('--crowding-notes', type=Path,
-                        default=Path('~/SCIENCE/JWST_Data/LEGGOS/Aperture_placement/FS_crowding_notes.txt'))
-    parser.add_argument('--no-crowding-notes', action='store_true',
-                        help='Plot without human selection; no good-slit candidate median')
     parser.add_argument('--targets', nargs='+', help='Limit to target/position directory names')
     parser.add_argument('--dry-run', action='store_true', help='List plots without writing them')
     parser.add_argument('--no-jbt', action='store_true', help='Disable predicted JBT total-background overlay')
@@ -46,7 +42,7 @@ def main(argv=None):
                         help='Include DO NOT USE L3 profiles in the shared slit-panel y-range; background selection is unchanged')
     parser.add_argument('--no-traces', action='store_true', help='Disable diagnostic L3 continuum trace detection')
     parser.add_argument('--use-bkg-overrides', action='store_true',
-                        help='Use each object\'s FS/diagnostics/FS_bkg_override.txt instead of the crowding table')
+                        help='Compatibility flag: background override files are always used')
     parser.add_argument('--grating-smoothing', type=float, default=None, metavar='MICRONS',
                         help='Override fractional grating smoothing with a fixed scale in microns')
     parser.add_argument('--grating-smoothing-fraction', type=float, default=.2,
@@ -65,9 +61,6 @@ def main(argv=None):
     root = args.root.expanduser().resolve()
     if not root.is_dir():
         parser.error(f'Reduction root does not exist: {root}')
-    notes = None if args.no_crowding_notes or args.use_bkg_overrides else args.crowding_notes.expanduser().resolve()
-    if notes is not None and not notes.is_file():
-        parser.error(f'Crowding notes do not exist: {notes}')
     jobs = discover_jobs(root)
     if args.targets:
         wanted = {name.casefold() for name in args.targets}
@@ -86,12 +79,10 @@ def main(argv=None):
         if args.dry_run:
             continue
         try:
-            result = make_fs_gradient_report(fs, destination, target, crowding_notes=notes,
+            result = make_fs_gradient_report(fs, destination, target,
                                              jbt_background=not args.no_jbt,
                                              include_l2=args.include_l2, detect_traces=not args.no_traces,
                                              full_yrange=args.full_yrange,
-                                             use_bkg_override=True if args.use_bkg_overrides else
-                                                 (False if args.no_crowding_notes else None),
                                              grating_smoothing_um=args.grating_smoothing,
                                              grating_smoothing_fraction=args.grating_smoothing_fraction,
                                              prism_smoothing_um=args.prism_smoothing)
@@ -101,7 +92,7 @@ def main(argv=None):
             failures.append(fs.parent.name)
             print(f'FAILED {fs.parent.name}: {error}', flush=True)
     if args.dry_run:
-        print(f'Dry run: {len(jobs)} target directories; crowding notes: {notes}')
+        print(f'Dry run: {len(jobs)} diagnostic directories; using FS_bkg_override.txt files')
     else:
         print(f'Completed {len(jobs) - len(failures)}/{len(jobs)} target directories.')
     return 1 if failures else 0

@@ -2,7 +2,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from nirspec_ninja.diagnostics.fs_gradients import read_crowding_notes, GRADIENT_SLITS
+from nirspec_ninja.diagnostics.fs_gradients import read_bkg_override, GRADIENT_SLITS
 from nirspec_ninja.subtract_background.fs_background import USABLE_SLITS
 import numpy as np
 from nirspec_ninja.diagnostics.fs_gradients import median_good_profiles
@@ -15,9 +15,40 @@ from nirspec_ninja.diagnostics.fs_gradients import trace_row_mask
 from nirspec_ninja.diagnostics.fs_gradients import interpolate_background_gaps
 from nirspec_ninja.diagnostics.fs_gradients import smooth_background_spline, create_bkg_override
 from nirspec_ninja.diagnostics.fs_gradients import background_smoothing_scale
+from nirspec_ninja.diagnostics.fs_gradients import resolve_bkg_override
 
 
-class CrowdingNotesTests(unittest.TestCase):
+class BackgroundOverrideTests(unittest.TestCase):
+    def test_pointing_inherits_shared_override_and_preserves_local_choices(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fs = Path(tmp) / 'Target' / 'FS'
+            pointing = fs / 'pointings' / 'p01'
+            output = pointing / 'diagnostics'
+            shared = fs / 'diagnostics' / 'FS_bkg_override.txt'
+            shared.parent.mkdir(parents=True)
+            shared.write_text('target grating S200A1\nTarget PRISM 0\n')
+            selected = resolve_bkg_override(pointing, output, 'Target', ['PRISM'])
+            self.assertEqual(selected, shared)
+            self.assertFalse(output.exists())
+            self.assertFalse(read_bkg_override(selected, 'Target', 'PRISM')[0]['S200A1'])
+            output.mkdir(parents=True)
+            local = output / 'FS_bkg_override.txt'
+            local.write_text('target grating S200A1\nTarget PRISM -1\n')
+            selected = resolve_bkg_override(pointing, output, 'Target', ['PRISM'])
+            self.assertEqual(selected, local)
+            self.assertEqual(read_bkg_override(selected, 'Target', 'PRISM')[0]['S200A1'], -1)
+            self.assertIn('PRISM 0', shared.read_text())
+
+    def test_missing_overrides_create_local_starter_only_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fs = Path(tmp) / 'Target' / 'FS'
+            output = fs / 'pointings' / 'p01' / 'diagnostics'
+            local = resolve_bkg_override(output.parent, output, 'Target', ['PRISM'])
+            original = local.read_text().replace('1 1 1 1', '0 -1 1 0')
+            local.write_text(original)
+            resolve_bkg_override(output.parent, output, 'Target', ['PRISM'])
+            self.assertEqual(local.read_text(), original)
+
     def test_fractional_smoothing_tracks_usable_span_and_ignores_gaps(self):
         wave = np.array([1., 2., 3., 4., 5.])
         values = np.array([np.nan, 1., np.nan, 2., np.nan])
@@ -33,7 +64,7 @@ class CrowdingNotesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'FS_bkg_override.txt'
             self.assertTrue(create_bkg_override(path, 'SGAS1110-IFU-POS1', ['G235H', 'G140H', 'G235H']))
-            marks, _ = read_crowding_notes(path, 'SGAS1110-IFU-POS1', 'G235H')
+            marks, _ = read_bkg_override(path, 'SGAS1110-IFU-POS1', 'G235H')
             self.assertEqual(len(marks), 4)
             self.assertTrue(all(marks.values()))
             edited = path.read_text().replace('1 1 1 1', '0 -1 1 1')
@@ -59,7 +90,7 @@ class CrowdingNotesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'notes.txt'
             path.write_text(text)
-            return read_crowding_notes(path, target, grating=grating)
+            return read_bkg_override(path, target, grating=grating)
 
     def test_template_order_case_and_notes(self):
         marks, notes = self.read(
@@ -95,11 +126,11 @@ class CrowdingNotesTests(unittest.TestCase):
             path = Path(tmp) / 'notes.txt'
             path.write_text('target grating S200A1\nSGAS1110-IFU-POS1 G140H 1\n'
                             'SGAS1110-IFU-POS2 G140H 0\nSGAS1110 G235M 1\n')
-            first = read_crowding_notes(path, 'SGAS1110-IFU-POS1', 'G140H', fallback_target='SGAS1110')
-            second = read_crowding_notes(path, 'SGAS1110-IFU-POS2', 'G140H', fallback_target='SGAS1110')
+            first = read_bkg_override(path, 'SGAS1110-IFU-POS1', 'G140H', fallback_target='SGAS1110')
+            second = read_bkg_override(path, 'SGAS1110-IFU-POS2', 'G140H', fallback_target='SGAS1110')
             self.assertTrue(first[0]['S200A1'])
             self.assertFalse(second[0]['S200A1'])
-            self.assertTrue(read_crowding_notes(path, 'SGAS1110-IFU-POS1', 'G235M',
+            self.assertTrue(read_bkg_override(path, 'SGAS1110-IFU-POS1', 'G235M',
                                                fallback_target='SGAS1110')[0]['S200A1'])
 
     def test_whole_slit_override_is_a_good_mark(self):
@@ -110,7 +141,7 @@ class CrowdingNotesTests(unittest.TestCase):
         self.assertEqual(names, ['S200A1'])
 
     def test_optional_and_unlisted_targets(self):
-        self.assertEqual(read_crowding_notes(None, 'anything'), ({}, ''))
+        self.assertEqual(read_bkg_override(None, 'anything'), ({}, ''))
         self.assertEqual(self.read('target S200A1 Notes\nOther 0 crowded\n'), ({}, ''))
 
     def test_invalid_mark_and_duplicate_target(self):
@@ -136,12 +167,19 @@ class CrowdingNotesTests(unittest.TestCase):
     def test_finder_chart_order(self):
         self.assertEqual(GRADIENT_SLITS, ('S200A2', 'S400A1', 'S1600A1', 'S200A1'))
 
-    def test_combined_spectrum_common_coverage_and_gaps(self):
+    def test_combined_spectrum_retains_union_and_uses_available_slits(self):
         spectra = [('A', np.arange(6.), np.array([1., 2., np.nan, 4., 5., 6.])),
                    ('B', np.arange(1., 7.), np.arange(4., 10.))]
         wave, values = combined_median_spectrum(spectra)
-        np.testing.assert_array_equal(wave, np.arange(1., 6.))
-        np.testing.assert_allclose(values, [3., np.nan, 5., 6., 7.], equal_nan=True)
+        np.testing.assert_array_equal(wave, np.arange(7.))
+        np.testing.assert_allclose(values, [1., 3., 5., 5., 6., 7., 9.])
+
+    def test_combined_spectrum_preserves_gaps_without_any_measurements(self):
+        spectra = [('A', np.arange(6.), np.array([1., 2., np.nan, np.nan, 5., 6.])),
+                   ('B', np.arange(1., 7.), np.array([4., np.nan, np.nan, 7., 8., 9.]))]
+        wave, values = combined_median_spectrum(spectra)
+        np.testing.assert_array_equal(wave, np.arange(7.))
+        self.assertTrue(np.isnan(values[2:4]).all())
 
     def test_spatial_median_recovers_spectrum(self):
         from unittest.mock import patch
@@ -216,7 +254,8 @@ class CrowdingNotesTests(unittest.TestCase):
         half_width = (result['bounds_flux_rows'][1] - result['center'])
         sigma = result['fwhm'] / np.sqrt(8 * np.log(2))
         from scipy.special import erf
-        self.assertAlmostEqual(erf(half_width / (sigma * np.sqrt(2))), .99)
+        self.assertAlmostEqual(half_width / sigma, 3.)
+        self.assertAlmostEqual(erf(half_width / (sigma * np.sqrt(2))), erf(3 / np.sqrt(2)))
         mask = trace_row_mask(result, 32)
         self.assertTrue(mask[12])
         self.assertFalse(mask[0])

@@ -88,7 +88,7 @@ Rerun diagnostics using these local files, without repeating reduction:
 python -m nirspec_ninja.diagnostics.rerun_leggos_gradients --use-bkg-overrides
 ```
 
-The normal rerun command retains the central crowding table. Add
+The normal rerun command always uses the background override files. Add
 `--targets OBJECT-DIRECTORY` for one object, or `--grating-smoothing 0.2` to
 compare lighter grating-continuum smoothing (default 0.5 microns). PRISM uses
 the same robust spline at a default scale of 0.1 microns; change it with
@@ -102,6 +102,15 @@ inferred gap values and interpolation flags. In the LEGGOS driver, enable
 cause an error. Subtraction defaults to off and retains the unsubtracted cube.
 
 ### Worked example: choose the slits used for LEGGOS background subtraction
+
+Paths are relative to each target/position reduction directory:
+
+- `FS/pointings/<id>/diagnostics/FS_bkg_override.txt` controls one pointing and takes precedence when present.
+- `FS/diagnostics/FS_bkg_override.txt` supplies shared choices when a pointing has no local override file.
+
+Edit the applicable file, then rerun the diagnostics as shown below to apply
+the choices and regenerate the fitted background. Both the FS launcher and
+diagnostic rerun command select these files automatically and print the path.
 
 1. After generating the fixed-slit diagnostics, edit
    `<reduction-root>/<object-directory>/FS/diagnostics/FS_bkg_override.txt`.
@@ -129,8 +138,8 @@ cause an error. Subtraction defaults to off and retains the unsubtracted cube.
      --root /path/to/reduction-root --targets SGAS1110 --use-bkg-overrides
    ```
 
-   **Include `--use-bkg-overrides`:** this rerun script otherwise defaults to
-   the central `FS_crowding_notes.txt` table. Review the updated plots and
+   Background override files are always used; `--use-bkg-overrides` is now
+   an optional compatibility flag. Review the updated plots and
    `GRATING_FILTER_smoothed_bkg.csv` in that object's `FS/diagnostics/`.
    The fit takes a spatial median within each selected slit, then an
    equal-weight median across slits, and smooths the grating spectrum.
@@ -147,8 +156,8 @@ cause an error. Subtraction defaults to off and retains the unsubtracted cube.
    Subtraction reads the saved fitted CSV, so editing the slit table alone
    does **not** update the background being subtracted: complete step 2 first.
    Keeping `runfs_gradients=False` preserves the reviewed fit during this run;
-   a diagnostics run with `fs_crowding_notes` supplied uses that central table
-   instead of automatically selecting the local override.
+   diagnostics always use the background override files. Pointing-specific
+   files take precedence over the shared object-level override.
 
 See [diagnostic selection and fitting details](../diagnostics/README.md) and
 [fixed-slit background subtraction](../subtract_background/README.md).

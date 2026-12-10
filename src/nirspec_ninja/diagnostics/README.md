@@ -45,7 +45,7 @@ digits and percentages two decimal places; returned values retain full precision
 
 ```python
 from nirspec_ninja.diagnostics.fs_gradients import make_fs_gradient_report
-make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None)
+make_fs_gradient_report(fs_root, output_dir, target)
 ```
 
 `fs_root` contains `L3/`; normally write results to `FS/diagnostics/`. The
@@ -63,9 +63,30 @@ position-specific entries take precedence over the base target.
 | `0` | Plot as DO NOT USE; exclude from background estimates. | Keep contaminated or unsuitable slits out of the sky estimate. |
 | `-1` | Include every otherwise valid row, even if a source is fitted. | Override a false detection caused by spatial background curvature. |
 
-Trace shading encloses 99% of fitted Gaussian source flux. A fit can mistake
-an edge gradient for a source, so inspect the S2D data before accepting its
-mask. Ordinary pixel, edge, and gap masks always apply.
+Slit line colors are fixed across all six panels: S200A2 blue, S400A1 orange,
+S1600A1 green, and S200A1 red. Rejected slits retain their color with dashed
+lines and DO NOT USE labels. Source centers and excluded regions are green.
+
+The source mask extends from the fitted center by ±3 Gaussian sigma,
+equivalently ±1.274 fitted FWHM (total width 2.548 FWHM), enclosing 99.73% of
+the fitted Gaussian flux. For example, a 3-row FWHM gives a mask half-width
+of 3.82 rows. Rows are excluded when their centers lie within those bounds;
+partly overlapping rows are not additionally expanded. The fit identifies
+the strongest continuum trace, using a 2.5-sigma detection threshold; it does
+not independently mask every source or model non-Gaussian wings. No source
+mask is applied when detection fails or the override is `-1`.
+Real source wings and secondary sources can therefore remain outside the mask.
+A fit can also mistake an edge gradient for a source, so inspect the S2D data
+before accepting its mask. Ordinary pixel, edge, and gap masks always apply.
+The exact fitted width, bounds, and excluded row indices are saved in each
+slit's `trace` entry in `gradient_summary.json`.
+
+The combined background spectrum uses the union of the selected slits' usable
+wavelength coverage. At each wavelength it takes an equal-weight median of
+the slits with valid measurements there, rather than truncating every spectrum
+to their common overlap. Thus contributing slits can change with wavelength.
+Smoothing does not extend beyond measured coverage; a remaining mismatch with
+the IFU wavelength range requires a separate decision about extrapolation.
 
 The spatial non-flatness score is `100 × max(|R − M|)/|M|`, where `M` is the
 median spatial profile and `R` its 3-row running median. Source-masked rows
@@ -103,8 +124,7 @@ are dashed; JBT's predicted total background is overlaid when available.
 including gap estimates and interpolation flags. The raw median is retained
 separately. Review the choices and rerun before using the curve for subtraction.
 In LEGGOS, use `python -m nirspec_ninja.diagnostics.rerun_leggos_gradients --use-bkg-overrides` to apply edited
-local files, or omit that flag to retain the central crowding table. Direct
-calls use `use_bkg_override=True`. `grating_smoothing_fraction` sets the fraction
+local files. Override files are now always used; the flag is optional. `grating_smoothing_fraction` sets the fraction
 of the span between the first and last finite median samples (default 0.2;
 chip gaps remain part of the span). Larger fractions give stronger smoothing.
 `grating_smoothing_um` optionally overrides this with a fixed micron scale;
@@ -130,11 +150,27 @@ Use `--help` for all options. The tool discovers existing `FS/L3` products,
 preserves separate position directories, and writes plots and fitted-background
 CSVs to each object's `FS/diagnostics/`. It does not repeat pipeline reduction.
 
-`--root` defaults to `~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p`. Include
-`--use-bkg-overrides` to use the local slit tables; otherwise the default
-selection is `~/SCIENCE/JWST_Data/LEGGOS/Aperture_placement/FS_crowding_notes.txt`.
-Use `--crowding-notes PATH` for a different central table, or
-`--no-crowding-notes` to plot without human slit selection. `--dry-run` lists
+`--root` defaults to `~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p`.
+Background selection always reads `FS_bkg_override.txt`. A pointing's local
+file takes precedence; otherwise its shared `FS/diagnostics/FS_bkg_override.txt`
+is used directly so edits propagate. Only when neither exists is a local
+all-use starter created. Existing files are never overwritten. The selected
+path is printed and saved in diagnostic metadata as `background_override_table`.
+The former central crowding-table options have been removed.
+`--use-bkg-overrides` remains accepted as an optional compatibility flag.
+
+Paths below are relative to each target/position reduction directory:
+
+- `FS/pointings/<id>/diagnostics/FS_bkg_override.txt`: choices for one pointing; takes precedence when present.
+- `FS/diagnostics/FS_bkg_override.txt`: shared choices for pointings without a local override file.
+
+Edit `1` (use with source masking), `0` (exclude), or `-1` (use the whole valid
+slit without source masking), then run
+`python -u -m nirspec_ninja.diagnostics.rerun_leggos_gradients` to regenerate
+the fitted backgrounds. The command automatically selects the override file
+and prints its path; existing files are never overwritten.
+
+`--dry-run` lists
 matching objects without writing products; `--no-jbt` disables the predicted
 background overlay. Grating smoothing defaults to 20% of the usable wavelength span.
 `--grating-smoothing-fraction 0.6` increases smoothing to 60% of that span.

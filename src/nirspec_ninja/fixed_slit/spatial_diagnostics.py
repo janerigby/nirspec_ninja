@@ -1,7 +1,7 @@
 """Shared spatial profiles, trace masks, and non-flatness measurements; no plotting."""
 import numpy as np
 import warnings
-from scipy.special import ndtri
+from scipy.special import erf, ndtri
 from nirspec_ninja.subtract_background import fs_background as bg
 
 
@@ -53,9 +53,9 @@ def spatial_flatness(fraction, values):
                 fractional_departure=None if abs(baseline) <= 1e-12 else abs(delta) / abs(baseline))
 
 
-def diagnostic_trace(slit, threshold=2.5, enclosed_flux=.99, clip_nan=5, use_error=True,
+def diagnostic_trace(slit, threshold=2.5, enclosed_flux=float(erf(3 / np.sqrt(2))), clip_nan=5, use_error=True,
                      center_hint=None):
-    """Detect the strongest continuum trace and enclose 99% of Gaussian flux."""
+    """Detect the strongest continuum trace; default mask is ±3 Gaussian sigma."""
     from nirspec_ninja.fixed_slit import source_detection as detector
     good, excluded = bg.spatial_pixel_mask(slit, clip_nan=clip_nan)
     usable_rows = int(np.count_nonzero(~excluded))

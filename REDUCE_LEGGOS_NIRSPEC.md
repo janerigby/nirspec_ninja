@@ -306,10 +306,35 @@ python -u -m nirspec_ninja.pipeline.leggos_fs |& tee leggos_fs.log
 ```
 
 After installing/updating package entry points, `nirspec-leggos-fs` is the
-equivalent console command. `--crowding-notes PATH` selects a human slit table;
-by default the launcher uses `Aperture_placement/FS_crowding_notes.txt` beside
-the reduction root when present. Source significance defaults to 4 sigma and
+equivalent console command. Background slit selection always uses
+`FS_bkg_override.txt`: a pointing-specific file takes precedence over the shared
+`FS/diagnostics/FS_bkg_override.txt`. Existing files are never overwritten; a
+starter is created locally only when neither exists. The obsolete central
+crowding table is no longer read. Source significance defaults to 4 sigma and
 can be changed with `--source-significance-threshold`.
+
+Override locations, relative to each target/position reduction directory:
+
+- `FS/pointings/<id>/diagnostics/FS_bkg_override.txt` selects background slits for that pointing and takes precedence when present.
+- `FS/diagnostics/FS_bkg_override.txt` supplies shared choices for pointings without a local override file.
+
+Edit the selected file using `1` to use a slit with source masking, `0` to
+exclude it, or `-1` to use the whole valid slit without source masking. Rerun
+the diagnostics to apply edits and regenerate the fitted background curves:
+
+```tcsh
+python -u -m nirspec_ninja.diagnostics.rerun_leggos_gradients
+```
+
+To rebuild S2Ds, background diagnostics and spectra, and discrete-source
+detections/extractions from existing FS CALs instead:
+
+```tcsh
+python -u -m nirspec_ninja.pipeline.leggos_fs --reuse-calibrated |& tee leggos_fs_retry.log
+```
+
+Both commands automatically use the override files and print the selected path.
+Editing a table alone does not update an existing background curve or IFU cube.
 
 ### Run only discrete-source extraction on existing reductions
 
@@ -440,9 +465,8 @@ python -m nirspec_ninja.diagnostics.rerun_leggos_gradients \
   --root "$REDUCED_ROOT" --use-bkg-overrides
 ```
 
-For one object, add `--targets SGAS2111` (use its actual directory name). Include
-`--use-bkg-overrides`: otherwise this command defaults to the central crowding
-notes table rather than the local files you just edited.
+For one object, add `--targets SGAS2111` (use its actual directory name).
+Override files are always used; `--use-bkg-overrides` is an optional compatibility flag.
 
 Current default smoothing scales are **0.5 μm for gratings** and **0.1 μm for
 PRISM**. To set them explicitly:
@@ -551,8 +575,9 @@ background changes.
   supply `--output-root` to cube rebuilding. These option names differ.
 - **The cube-only command requests `/Volumes/Rawdata`:** update your checkout;
   the current packaged `leggos_fs_background_cubes` discovers existing CALs.
-- **A crowding-notes file is missing:** use `--use-bkg-overrides` when you intend
-  to use the local reviewed tables.
+- **Slit selections seem wrong:** the diagnostic log prints the exact
+  `FS_bkg_override.txt` being used. A pointing-specific file takes precedence
+  over the shared `FS/diagnostics/FS_bkg_override.txt`.
 - **No fitted background is found:** check the matching `FS/pointings/<id>/diagnostics/`, not just
   `FS/background/`, and confirm that step 9 produced a curve for every IFU
   grating/filter configuration. No usable selected sky can make a curve unavailable.

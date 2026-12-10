@@ -18,6 +18,7 @@ from nirspec_ninja.fixed_slit.spatial_diagnostics import (
 # Diagnostic selection is independent of the slits allowed for sky subtraction.
 # Left to right in the FOV, matching the finder charts.
 GRADIENT_SLITS = ('S200A2', 'S400A1', 'S1600A1', 'S200A1')
+SLIT_COLORS = dict(zip(GRADIENT_SLITS, ('tab:blue', 'tab:orange', 'tab:green', 'tab:red')))
 
 
 def good_slit_mark(mark):
@@ -40,7 +41,23 @@ def create_bkg_override(path, object_name, gratings):
     return True
 
 
-def read_crowding_notes(path, target, grating=None, fallback_target=None):
+def resolve_bkg_override(fs_root, output_dir, object_name, gratings):
+    """Prefer local choices, then the object's shared override; never overwrite."""
+    root = Path(fs_root)
+    local = Path(output_dir) / 'FS_bkg_override.txt'
+    if local.is_file():
+        return local
+    # Pointing folders share the existing reviewed object table unless a local
+    # table explicitly overrides it. Read it directly so later edits propagate.
+    if root.parent.name == 'pointings':
+        shared = root.parent.parent / 'diagnostics' / 'FS_bkg_override.txt'
+        if shared.is_file():
+            return shared
+    create_bkg_override(local, object_name, gratings)
+    return local
+
+
+def read_bkg_override(path, target, grating=None, fallback_target=None):
     """Read target/grating/slit 0/1 evaluations (also accepts legacy target-only tables).
 
     Target matching ignores case and periods (Cosmic.eye == COSMIC.EYE).
@@ -89,13 +106,13 @@ def read_crowding_notes(path, target, grating=None, fallback_target=None):
                 elif key[0] == base_target:
                     fallback = evaluation
     if header is None:
-        raise ValueError(f'{path}: empty crowding table')
+        raise ValueError(f'{path}: empty background override table')
     if selected is not None:
         return selected
     if fallback is not None:
         return fallback
     if fallback_target is not None and normalize(fallback_target) != exact_target:
-        return read_crowding_notes(path, fallback_target, grating=grating)
+        return read_bkg_override(path, fallback_target, grating=grating)
     return {}, ''
 
 
@@ -163,18 +180,26 @@ def spatial_median_spectrum(slit, extra_excluded_rows=None):
 
 
 def combined_median_spectrum(spectra):
-    """Equal slit weights on the coarsest input grid; require all slits' coverage."""
+    """Equal weights among available slits over their union of coverage.
+
+    Keep the coarsest input grid internally and retain other inputs' samples
+    beyond its endpoints. Missing data never supply interpolation constraints.
+    """
     if not spectra:
         return np.array([]), np.array([])
     reference = max(spectra, key=lambda item: np.median(np.diff(item[1])))
-    lo = max(wave[np.isfinite(values)].min() for _, wave, values in spectra)
-    hi = min(wave[np.isfinite(values)].max() for _, wave, values in spectra)
-    grid = reference[1][(reference[1] >= lo) & (reference[1] <= hi)]
+    lo = min(wave[np.isfinite(values)].min() for _, wave, values in spectra)
+    hi = max(wave[np.isfinite(values)].max() for _, wave, values in spectra)
+    reference_grid = reference[1][np.isfinite(reference[1])]
+    extensions = [wave[np.isfinite(wave) & ((wave < reference_grid.min()) |
+                                          (wave > reference_grid.max()))]
+                  for _, wave, _ in spectra]
+    grid = np.unique(np.concatenate([reference_grid, *extensions]))
+    grid = grid[(grid >= lo) & (grid <= hi)]
     aligned = np.array([interpolate_valid_runs(wave, values, grid) for _, wave, values in spectra])
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', RuntimeWarning)
         median = np.nanmedian(aligned, axis=0)
-    median[~np.all(np.isfinite(aligned), axis=0)] = np.nan
     return grid, median
 
 
@@ -279,8 +304,8 @@ def predicted_jbt_background(header, cache_dir, models):
 
 
 
-def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jbt_background=True,
-                            include_l2=False, detect_traces=True, use_bkg_override=None,
+def make_fs_gradient_report(fs_root, output_dir, target, jbt_background=True,
+                            include_l2=False, detect_traces=True,
                             grating_smoothing_um=None, prism_smoothing_um=.1,
                             grating_smoothing_fraction=.2, full_yrange=False):
     """Plot calibrated slits and save the smoothed candidate sky.
@@ -305,13 +330,13 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
     def selection(grating):
         key = str(grating).upper()
         if key not in selections:
-            selections[key] = read_crowding_notes(crowding_notes, reduction_name(), grating=key,
+            selections[key] = read_bkg_override(override_path, reduction_name(), grating=key,
                                                   fallback_target=target)
             marks, _ = selections[key]
-            if crowding_notes is not None:
+            if override_path is not None:
                 good_names = [name for name in GRADIENT_SLITS if good_slit_mark(marks.get(name))]
                 bad_names = [name for name in GRADIENT_SLITS if marks.get(name) is False]
-                print(f'Crowding selection {reduction_name()}/{key}: good={good_names}, DO NOT USE={bad_names}', flush=True)
+                print(f'Background override selection {reduction_name()}/{key}: good={good_names}, DO NOT USE={bad_names}', flush=True)
         return selections[key]
     ROOT, OUT = Path(fs_root), Path(output_dir)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -337,15 +362,11 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
         (OUT / 'gradient_summary.json').write_text(json.dumps(records, indent=2) + '\n')
         print(f'No eligible L3 S2Ds for {target}: no gradient plot produced')
         return None
-    override_path = OUT / 'FS_bkg_override.txt'
-    created = create_bkg_override(override_path, reduction_name(),
-                                  [fits.getheader(p)['GRATING'] for p in all_candidates])
-    print(f'{"Created" if created else "Preserved"} background override table: {override_path.resolve()}', flush=True)
-    if use_bkg_override is True or (use_bkg_override is None and crowding_notes is None):
-        crowding_notes = override_path
+    override_path = resolve_bkg_override(ROOT, OUT, reduction_name(),
+                                         [fits.getheader(p)['GRATING'] for p in all_candidates])
+    print(f'Using background override table: {override_path.resolve()}', flush=True)
     print('Review FS_bkg_override.txt; edit 1/0/-1 choices and rerun with '
-          'python -m nirspec_ninja.diagnostics.rerun_leggos_gradients --use-bkg-overrides '
-          '(or use_bkg_override=True).', flush=True)
+          'python -m nirspec_ninja.diagnostics.rerun_leggos_gradients.', flush=True)
     # Read bad L3 profiles too, solely for the de-emphasized comparison overlay.
     comparisons = {}
     background_comparisons = {}
@@ -436,7 +457,8 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
             upstream.append(dict(file=str(source), range_um=wave_range,
                                  end_difference=float(np.nanmedian(values[x >= .75]) - np.nanmedian(values[x <= .25]))))
         bad = marks.get(slit.name) is False
-        axis.plot(fraction, matched, color='crimson' if bad else 'tab:orange',
+        axis.plot(fraction, matched, color=SLIT_COLORS[slit.name],
+                  ls='--' if bad else '-',
                   label='L3: common wavelength range')
         override = marks.get(slit.name) == -1
         human_mark = 'bad' if bad else ('whole_slit' if override else ('good' if good_slit_mark(marks.get(slit.name)) else 'unmarked'))
@@ -463,11 +485,11 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
             origin, span = rows[0], rows[-1] - rows[0]
             center = (trace['center'] - origin) / span
             lower, upper = [(bound - origin) / span for bound in trace['bounds_flux_rows']]
-            axis.axvline(center, color='teal', ls=':', lw=1.8,
+            axis.axvline(center, color='tab:green', ls=':', lw=1.8,
                          label=f"Trace center ({trace['significance']:.1f}σ)")
             if not override:
-                axis.axvspan(lower, upper, color='teal', alpha=.12,
-                             label='Trace: 99% of source flux')
+                axis.axvspan(lower, upper, color='tab:green', alpha=.18,
+                             label='Mask: ±3 Gaussian σ (99.73% flux)')
             else:
                 title += ' — whole slit override'
         elif detect_traces and trace['status'] != 'ok':
@@ -497,9 +519,9 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
         grid, median, good_names = median_good_profiles(background_comparisons[configuration], marks)
         for name, x, values in profiles:
             if good_slit_mark(marks.get(name)):
-                axis.plot(x, values, lw=1.2, label=name)
+                axis.plot(x, values, color=SLIT_COLORS[name], lw=1.2, label=name)
             elif marks.get(name) is False:
-                axis.plot(x, values, color='crimson', alpha=.25, lw=.8, ls='--',
+                axis.plot(x, values, color=SLIT_COLORS[name], alpha=.25, lw=.8, ls='--',
                           label=f'{name}: DO NOT USE', zorder=1)
         if median is not None:
             label = 'Median bkg (traces masked)' if detect_traces else 'Median bkg'
@@ -512,7 +534,7 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
             axis.set_ylim(lower - padding, upper + padding)
         else:
             marked_good = [name for name in GRADIENT_SLITS if good_slit_mark(marks.get(name))]
-            message = ('No matching good slit evaluations\nCheck target/grating in crowding table'
+            message = ('No matching good slit evaluations\nCheck target/grating in FS_bkg_override.txt'
                        if not marked_good else 'Good slits have insufficient usable rows\nafter pixel/trace masking')
             axis.text(.5, .5, message, ha='center', transform=axis.transAxes)
         axis.set(title='/'.join(configuration) + ': median bkg',
@@ -530,7 +552,7 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
                                        median_good=None if median is None else
                                        [float(v) if np.isfinite(v) else None for v in median],
                                        note='Median across good slits, then across normalized spatial rows. '
-                                            'Regions enclosing 99% of fitted Gaussian source flux are excluded. '
+                                            'Regions within ±3 fitted Gaussian sigma (99.73% flux) are excluded. '
                                             'Equal slit weights; interpolated normalized rows, not sky registration. '
                                             'Each slit uses its own common wavelength interval.'))
     jbt_models = {}
@@ -542,7 +564,7 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
                          key=lambda item: GRADIENT_SLITS.index(item[0]))
         is_grating = configuration[0].upper() != 'PRISM'
         for name, wave, values in spectra:
-            axis.plot(wave, values, lw=.5, alpha=.4, label=name, zorder=2)
+            axis.plot(wave, values, color=SLIT_COLORS[name], lw=.5, alpha=.4, label=name, zorder=2)
         wave, median = combined_median_spectrum(spectra)
         smoothing_um = (grating_smoothing_um if grating_smoothing_um is not None else
                         background_smoothing_scale(wave, median, grating_smoothing_fraction)) if is_grating else prism_smoothing_um
@@ -568,7 +590,7 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
                 grating_smoothing_um=smoothing_um if is_grating else None,
                 grating_smoothing_fraction=grating_smoothing_fraction if is_grating and grating_smoothing_um is None else None,
                 prism_smoothing_um=prism_smoothing_um if not is_grating else None,
-                crowding_table=None if crowding_notes is None else str(Path(crowding_notes).expanduser().resolve()),
+                background_override_table=None if override_path is None else str(Path(override_path).expanduser().resolve()),
                 interpolated_bins=int(interpolated.sum()), uncertainty='not estimated for fitted continuum'),
                 indent=2) + '\n')
         else:
@@ -579,7 +601,7 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
                 stale.replace(stale.with_suffix('.csv.unavailable'))
             stale.with_suffix('.json').write_text(json.dumps(dict(status='unavailable',
                 grating=configuration[0], filter=configuration[1], reason='No common good-slit spectrum'), indent=2) + '\n')
-            axis.text(.5, .5, 'No common good-slit spectrum', ha='center', transform=axis.transAxes)
+            axis.text(.5, .5, 'No usable good-slit spectrum', ha='center', transform=axis.transAxes)
         if jbt_background:
             try:
                 # All slit products in a configuration share the L3 observation metadata.
@@ -680,7 +702,7 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
     (OUT / 'background_candidate_profiles.json').write_text(json.dumps(comparison_records, indent=2) + '\n')
     (OUT / 'jbt_predictions.json').write_text(json.dumps(jbt_records, indent=2) + '\n')
     (OUT / 'diagnostic_settings.json').write_text(json.dumps(dict(
-        crowding_table=None if crowding_notes is None else str(Path(crowding_notes).expanduser().resolve()),
+        background_override_table=None if override_path is None else str(Path(override_path).expanduser().resolve()),
         override_table=str(override_path.resolve()), grating_smoothing='robust cubic smoothing spline',
         grating_smoothing_um=grating_smoothing_um,
         grating_smoothing_fraction=grating_smoothing_fraction if grating_smoothing_um is None else None,

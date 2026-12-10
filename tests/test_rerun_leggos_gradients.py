@@ -45,7 +45,7 @@ class PrismSmoothingTests(unittest.TestCase):
             for extra, expected in (([], .1), (['--prism-smoothing', '0.2'], .2)):
                 with patch('nirspec_ninja.diagnostics.fs_gradients.make_fs_gradient_report',
                            return_value='plot.png') as report, contextlib.redirect_stdout(io.StringIO()):
-                    self.assertEqual(main(['--root', tmp, '--use-bkg-overrides'] + extra), 0)
+                    self.assertEqual(main(['--root', tmp] + extra), 0)
                     self.assertEqual(report.call_args.kwargs['prism_smoothing_um'], expected)
 
     def test_prism_saved_fit_suppresses_noise_and_retains_raw_median(self):

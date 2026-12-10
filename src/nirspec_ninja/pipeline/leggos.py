@@ -483,7 +483,7 @@ def extract_fixed_slit_s2d(s2d_files, output_dir, clip_nan=5):
 
 def run_fixed_slit_pipeline(target, output_path, rate_files, cores2use=4,
                             runspec2=True, runspec3=True, runextract=True,
-                            rungradients=True, fs_crowding_notes=None,
+                            rungradients=True,
                             runsources=True, source_significance_threshold=4.,
                             keep_source_intermediates=False, fs_root=None,
                             pointing_grouping='auto', pointing_separation=1.,
@@ -529,7 +529,7 @@ def run_fixed_slit_pipeline(target, output_path, rate_files, cores2use=4,
             outputs.extend(run_fixed_slit_pipeline(
                 target, output_path, [], cores2use=cores2use, runspec2=False,
                 runspec3=runspec3, runextract=runextract, rungradients=rungradients,
-                fs_crowding_notes=fs_crowding_notes, runsources=runsources,
+                runsources=runsources,
                 source_significance_threshold=source_significance_threshold,
                 keep_source_intermediates=keep_source_intermediates,
                 fs_root=root, _pointing_subset=True))
@@ -573,8 +573,7 @@ def run_fixed_slit_pipeline(target, output_path, rate_files, cores2use=4,
         s2d_files = sorted(str(p) for p in l3.glob('*_s2d.fits'))
     if rungradients:
         from nirspec_ninja.diagnostics.fs_gradients import make_fs_gradient_report
-        make_fs_gradient_report(fs_root, fs_root / 'diagnostics', target,
-                                crowding_notes=fs_crowding_notes)
+        make_fs_gradient_report(fs_root, fs_root / 'diagnostics', target)
     if runsources:
         from nirspec_ninja.pipeline.leggos_extract_fs_sources import extract_leggos_sources
         extract_leggos_sources(cal_files, fs_root / 'sources', source_significance_threshold,
@@ -650,7 +649,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
                  runfs_extract=True, runfs_background=False,
                  fs_background_gap_policy="flag", runfs_tracefinding=False,
                  runfs_gradients=True, input_directories=None, output_root=None,
-                 output_target=None, fs_crowding_notes=None, background_source='expected',
+                 output_target=None, background_source='expected',
                  reuse_calibrated=False, runfs_sources=True,
                  source_significance_threshold=4., keep_source_intermediates=False,
                  epoch_assignments=None, rebuild_nobg=False, background_provider=None,
@@ -674,9 +673,8 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
     pointing_grouping/pointing_separation = finder-compatible auto/visit/exposure grouping,
         with a default maximum pairwise separation of 1 arcsec.
     keep_source_intermediates = retain source-only FITS and artifact reports (default False).
-    fs_crowding_notes = optional path to a target/slit 0/1 table (FS_crowding_notes.txt);
-        marked-bad slits are labeled DO NOT USE and excluded from candidate background medians;
-        all calibrated slits are still plotted and extracted to FS/extracted_bkg.
+    Background slit choices come exclusively from FS_bkg_override.txt in diagnostics;
+        pointing-specific files take precedence over the object's shared override.
     reuse_calibrated = use existing output_root CALs without reading raw data;
         requires Detector1, Spec2, cleaning and all FS stages disabled.
     epoch_assignments = optional PROGRAM/OBSERVTN/VISIT -> ISO date mapping for reviewed groups.
@@ -916,7 +914,6 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
             target, output_path, ratefiles, cores2use=cores2use,
             runspec2=runfs_spec2, runspec3=runfs_spec3, runextract=runfs_extract,
             rungradients=runfs_gradients,
-            fs_crowding_notes=fs_crowding_notes,
             runsources=runfs_sources, source_significance_threshold=source_significance_threshold,
             keep_source_intermediates=keep_source_intermediates,
             pointing_grouping=pointing_grouping, pointing_separation=pointing_separation,
