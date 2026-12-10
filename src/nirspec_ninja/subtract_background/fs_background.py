@@ -440,9 +440,16 @@ def cube_wavelengths(filename):
 def load_diagnostic_background(directory, grating, filt, output_wavelength):
     """Load the reviewed black diagnostic curve; never substitute raw FS estimates."""
     import hashlib
+    directory = Path(directory)
+    fs_root = next((p for p in [directory, *directory.parents] if p.name == 'FS'), None)
+    if fs_root and (fs_root / 'background_groups.json').exists() and directory.parent != fs_root / 'backgrounds':
+        raise ValueError('This reduction uses shared background groups; legacy pointing/epoch curves are inactive')
     path = Path(directory) / f'{str(grating).upper()}_{str(filt).upper()}_smoothed_bkg.csv'
     if not path.is_file():
         raise FileNotFoundError(f'FS background requires {path}; rerun the fixed-slit diagnostics')
+    if (Path(directory) / 'members.json').exists():
+        from nirspec_ninja.pipeline.fs_background_groups import validate_group_fit
+        validate_group_fit(directory, str(grating).upper(), str(filt).upper())
     table = np.genfromtxt(path, delimiter=',', names=True)
     required = {'wavelength_um', 'median_bkg_MJy_sr', 'interpolated'}
     if table.dtype.names is None or not required.issubset(table.dtype.names):
@@ -472,13 +479,19 @@ def load_diagnostic_background(directory, grating, filt, output_wavelength):
         brightness[covered] = np.interp(output_wavelength[covered], wave[run], values[run])
     finite = np.isfinite(brightness)
     count = len(metadata.get('contributing_slits', []))
+    counts = np.full(len(brightness), count, dtype=int)
+    if 'n_measurements' in table.dtype.names:
+        right = np.searchsorted(wave, output_wavelength, side='left').clip(0, len(wave) - 1)
+        left = (right - 1).clip(0, len(wave) - 1)
+        left = np.where(output_wavelength == wave[right], right, left)
+        counts = np.minimum(table['n_measurements'][left], table['n_measurements'][right]).astype(int)
     used = dict(file=str(path.resolve()), source='diagnostic_smoothed_FS',
                 sha256=hashlib.sha256(path.read_bytes()).hexdigest(), metadata=metadata,
                 interpolated_input_bins=int(np.count_nonzero(table['interpolated'])),
                 uncertainty='not estimated; science ERR unchanged', row_counts='unknown')
     return dict(wavelength=np.asarray(output_wavelength), brightness=brightness,
                 uncertainty=np.full(len(brightness), np.nan),
-                n_slits=np.where(finite, count, 0), n_rows=np.zeros(len(brightness), int),
+                n_slits=np.where(finite, counts, 0), n_rows=np.zeros(len(brightness), int),
                 used=[dict(used, slit=name) for name in metadata.get('contributing_slits', []) or ['reviewed_csv']])
 
 

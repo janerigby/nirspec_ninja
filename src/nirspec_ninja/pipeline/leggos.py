@@ -487,6 +487,8 @@ def run_fixed_slit_pipeline(target, output_path, rate_files, cores2use=4,
                             runsources=True, source_significance_threshold=4.,
                             keep_source_intermediates=False, fs_root=None,
                             pointing_grouping='auto', pointing_separation=1.,
+                            prism_smoothing_fraction=.02, high_smoothing_fraction=.4,
+                            medium_smoothing_fraction=.2,
                             _pointing_subset=False, _pointing_base_root=None):
     """Independent fixed-slit stages alongside the existing IFU reduction.
 
@@ -528,11 +530,17 @@ def run_fixed_slit_pipeline(target, output_path, rate_files, cores2use=4,
             print(f"FS pointing {record['id']}: {root}", flush=True)
             outputs.extend(run_fixed_slit_pipeline(
                 target, output_path, [], cores2use=cores2use, runspec2=False,
-                runspec3=runspec3, runextract=runextract, rungradients=rungradients,
+                runspec3=runspec3, runextract=runextract, rungradients=False,
                 runsources=runsources,
                 source_significance_threshold=source_significance_threshold,
                 keep_source_intermediates=keep_source_intermediates,
                 fs_root=root, _pointing_subset=True))
+        if rungradients:
+            from nirspec_ninja.pipeline.fs_background_groups import build_background_groups
+            build_background_groups(_pointing_base_root or fs_root, records, target,
+                prism_smoothing_fraction=prism_smoothing_fraction,
+                high_smoothing_fraction=high_smoothing_fraction,
+                medium_smoothing_fraction=medium_smoothing_fraction)
         return outputs
     if runspec3:
         if not cal_files:
@@ -573,7 +581,9 @@ def run_fixed_slit_pipeline(target, output_path, rate_files, cores2use=4,
         s2d_files = sorted(str(p) for p in l3.glob('*_s2d.fits'))
     if rungradients:
         from nirspec_ninja.diagnostics.fs_gradients import make_fs_gradient_report
-        make_fs_gradient_report(fs_root, fs_root / 'diagnostics', target)
+        make_fs_gradient_report(fs_root, fs_root / 'diagnostics', target,
+            prism_smoothing_fraction=prism_smoothing_fraction,
+            high_smoothing_fraction=high_smoothing_fraction, medium_smoothing_fraction=medium_smoothing_fraction)
     if runsources:
         from nirspec_ninja.pipeline.leggos_extract_fs_sources import extract_leggos_sources
         extract_leggos_sources(cal_files, fs_root / 'sources', source_significance_threshold,
@@ -653,7 +663,8 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
                  reuse_calibrated=False, runfs_sources=True,
                  source_significance_threshold=4., keep_source_intermediates=False,
                  epoch_assignments=None, rebuild_nobg=False, background_provider=None,
-                 pointing_grouping='auto', pointing_separation=1.):
+                 pointing_grouping='auto', pointing_separation=1.,
+                 prism_smoothing_fraction=.02, high_smoothing_fraction=.4, medium_smoothing_fraction=.2):
     '''
     runspec3_PRISM == use non-linear wavelength solution for prism observations
         only runs the prism data through spec3 pipeline (things break trying to do all data here)
@@ -663,7 +674,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
     cores2use = number of worker processes for Detector1 and Spec2; use 1 for sequential execution
     runfs_background = opt in to the saved smoothed FS diagnostic background (default False);
         equivalent to run_bgsub=True, background_source='FS'. Uses matching
-        FS/diagnostics/GRATING_FILTER_smoothed_bkg.csv rather than recomputing sky.
+        FS/backgrounds/<group>/GRATING_FILTER_smoothed_bkg.csv rather than recomputing sky.
         keeps both NOBG and FSBGSUB cubes, and disables legacy run_bgsub.
     fs_background_gap_policy = flag uncovered pixels ("flag") or withhold cubes ("withhold")
     runfs_tracefinding = legacy screening flag; saved-CSV subtraction uses the diagnostics' stored decisions
@@ -673,8 +684,8 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
     pointing_grouping/pointing_separation = finder-compatible auto/visit/exposure grouping,
         with a default maximum pairwise separation of 1 arcsec.
     keep_source_intermediates = retain source-only FITS and artifact reports (default False).
-    Background slit choices come exclusively from FS_bkg_override.txt in diagnostics;
-        pointing-specific files take precedence over the object's shared override.
+    Background choices live in FS/backgrounds/<group>/FS_bkg_override.txt,
+        selecting independent pointing/slit measurements for one shared fit.
     reuse_calibrated = use existing output_root CALs without reading raw data;
         requires Detector1, Spec2, cleaning and all FS stages disabled.
     epoch_assignments = optional PROGRAM/OBSERVTN/VISIT -> ISO date mapping for reviewed groups.
@@ -917,17 +928,19 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
             runsources=runfs_sources, source_significance_threshold=source_significance_threshold,
             keep_source_intermediates=keep_source_intermediates,
             pointing_grouping=pointing_grouping, pointing_separation=pointing_separation,
+            prism_smoothing_fraction=prism_smoothing_fraction,
+            high_smoothing_fraction=high_smoothing_fraction, medium_smoothing_fraction=medium_smoothing_fraction,
         )
         if runfs_spec3 or runfs_gradients:
             from nirspec_ninja.pipeline.epochs import plan_epochs, prepare_epoch_fs, write_epoch_table
             ifu_cals = sorted((Path(output_path) / 'L2b' / 'sci').glob('*_cal.fits'))
             if ifu_cals:
-                rows = plan_epochs(ifu_cals, epoch_assignments)
+                from nirspec_ninja.pipeline.fs_background_groups import plan_background_epochs
+                rows = plan_background_epochs(ifu_cals, Path(output_path) / 'FS', epoch_assignments)
                 write_epoch_table(rows, Path(output_path) / 'background_epochs.csv')
-                prepare_epoch_fs(target, output_path, rows, pointing_grouping, pointing_separation)
                 if runfs_background and background_provider is None and any(r['method'] == 'detector' for r in rows):
-                    raise RuntimeError('Epoch FS diagnostics prepared. Review the dated background '
-                                       'curves, then run leggos_fs_background_cubes to apply them.')
+                    raise RuntimeError('FS background groups prepared. Review FS/backgrounds/ selections '
+                                       'and curves, then run leggos_fs_background_cubes to apply them.')
 
     fs_background_context = None
     if run_bgsub:
@@ -940,10 +953,13 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
     if runfs_background:
         from nirspec_ninja.pipeline.epochs import plan_epochs, write_epoch_table
         from nirspec_ninja.pipeline.epoch_background import validate_backgrounds
-        epoch_rows = plan_epochs(sorted((Path(output_path) / 'L2b' / 'sci').glob('*_cal.fits')),
-                                 epoch_assignments)
+        from nirspec_ninja.pipeline.fs_background_groups import plan_background_epochs
+        epoch_rows = plan_background_epochs(sorted((Path(output_path) / 'L2b' / 'sci').glob('*_cal.fits')),
+                                            Path(output_path) / 'FS', epoch_assignments)
         diagnostic_dir = Path(output_path) / 'FS' / 'diagnostics'
         if background_provider is None:
+            from nirspec_ninja.pipeline.fs_background_groups import assign_background_groups
+            epoch_rows = assign_background_groups(epoch_rows, Path(output_path) / 'FS')
             validate_backgrounds(epoch_rows, Path(output_path) / 'FS')
         write_epoch_table(epoch_rows, Path(output_path) / 'background_epochs.csv')
         background_dir = (Path(output_path) / 'background' if background_provider is not None

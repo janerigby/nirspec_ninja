@@ -48,14 +48,21 @@ from nirspec_ninja.diagnostics.fs_gradients import make_fs_gradient_report
 make_fs_gradient_report(fs_root, output_dir, target)
 ```
 
-`fs_root` contains `L3/`; normally write results to `FS/diagnostics/`. The
-L3-only plots show where a slit is contaminated and whether its remaining
-rows can provide sky. Row coordinates are linear, with gaps left blank.
-Slit order follows the finder chart: S200A2, S400A1, S1600A1, S200A1.
+For grouped LEGGOS reductions, the rerun command fits the shared groups listed
+in `FS/background_groups.json`. Calling this helper on a pointing with a
+`background_group.json` reference redirects to its entire group, preventing
+competing per-pointing background fits. The standalone legacy helper still
+accepts an ungrouped root containing `L3/`.
 
-Review `FS_bkg_override.txt`, created with all entries set to `1`. Existing
-files are never overwritten. Evaluations are per object directory and grating;
-position-specific entries take precedence over the base target.
+Each `FS/backgrounds/<group-id>/FS_bkg_override.txt` has one row per canonical
+pointing ID and four slit columns. Two pointings therefore offer eight choices.
+The group plot, in `diagnostics/L2_L3_spatial_gradients.png`, has four slit panels
+per pointing and two shared comparison panels. Slit colors are fixed; line
+styles and P1/P2 labels distinguish pointings, with IDs listed above the plot.
+Equal-weight pointing/slit spectra are pooled at each wavelength before smoothing.
+The shared spectrum panel runs from zero to the maximum fitted background
+(including interpolated gaps) plus 25% headroom. Individual-spectrum outliers
+and the JBT comparison do not expand its limits; they may extend outside the panel.
 
 | Value | Use | Why |
 | --- | --- | --- |
@@ -113,23 +120,37 @@ Whole-slit overrides use unmasked source rows and should be assessed separately.
 
 At each wavelength, the sky estimate is the spatial median of each good slit,
 then an equal-weight median across slits. Equal weights prevent longer slits
-from dominating. Grating spectra use a robust cubic smoothing spline with a
-default scale of 20% of each spectrum's usable wavelength span: the background is expected to vary smoothly, and a
-joint fit across both chips avoids independently fitted chip-edge jumps.
-PRISM uses the same robust spline method with a default scale of 0.1 μm;
-`--prism-smoothing MICRONS` changes that scale. Inferred gap portions of the black curve
-are dashed; JBT's predicted total background is overlaid when available.
+from dominating. PRISM, H gratings and M gratings use the same robust cubic
+smoothing spline, with independent scales expressed as fractions of each fitted
+spectrum's measured wavelength span:
 
-`GRATING_FILTER_smoothed_bkg.csv` saves that exact black curve in MJy/sr,
-including gap estimates and interpolation flags. The raw median is retained
-separately. Review the choices and rerun before using the curve for subtraction.
-In LEGGOS, use `python -m nirspec_ninja.diagnostics.rerun_leggos_gradients --use-bkg-overrides` to apply edited
-local files. Override files are now always used; the flag is optional. `grating_smoothing_fraction` sets the fraction
-of the span between the first and last finite median samples (default 0.2;
-chip gaps remain part of the span). Larger fractions give stronger smoothing.
-`grating_smoothing_um` optionally overrides this with a fixed micron scale;
-`prism_smoothing_um` sets the PRISM scale in Python (default
-0.1; pass `None` to disable PRISM smoothing).
+| Option | Default fraction | Percent of measured span |
+| --- | --- | --- |
+| `--prism-smoothing` | `0.02` | 2% |
+| `--Hsmoothing` | `0.4` | 40% |
+| `--Msmoothing` | `0.2` | 20% |
+
+The span is the last minus first finite wavelength of the combined raw median;
+chip gaps inside it remain part of the span. Larger fractions give stronger
+smoothing. Fractions must be finite and in `(0, 1]`. These options are available
+on the diagnostics rerunner, `leggos_fs`, and `leggos_targets`.
+
+**The options take fractions, not microns.** In particular, `--prism-smoothing 0.1`
+now means 10% of the measured span. The new default `0.02` gives about 0.094 μm
+for a full 0.6–5.3 μm PRISM spectrum, close to the previous fixed 0.1 μm scale.
+H previously used 20%; its new default is 40%. M remains at 20%.
+The old `--grating-smoothing` and `--grating-smoothing-fraction` options have
+been replaced by the independent H/M controls.
+
+`GRATING_FILTER_smoothed_bkg.csv` saves the fitted black curve in MJy/sr,
+including inferred gap values and interpolation flags. The raw median is
+retained separately. In Python, use `prism_smoothing_fraction`,
+`high_smoothing_fraction`, and `medium_smoothing_fraction`; setting the PRISM
+fraction to `None` disables its smoothing for diagnostic comparisons.
+Legacy `grating_smoothing_um` and `grating_smoothing_fraction` Python overrides
+remain supported, but are not command-line options. Gap portions of the black
+curve are dashed; JBT's predicted total is overlaid when available.
+
 The selected file and scales are recorded in `diagnostic_settings.json`.
 
 See [FS subtraction](../subtract_background/README.md) for using the reviewed curve.
@@ -146,51 +167,41 @@ python -m nirspec_ninja.diagnostics.rerun_leggos_gradients \
 
 After installing or updating the package (`python -m pip install -e .` from
 the repository root), the equivalent command is `nirspec-rerun-leggos-gradients`.
-Use `--help` for all options. The tool discovers existing `FS/L3` products,
-preserves separate position directories, and writes plots and fitted-background
-CSVs to each object's `FS/diagnostics/`. It does not repeat pipeline reduction.
+Use `--help` for all options. For migrated reductions the tool discovers
+`FS/backgrounds/<group-id>/members.json` and refits the shared groups from existing
+pointing S2Ds. It does not repeat calibration or discrete-source extraction.
+Legacy pointings are excluded once the group manifest exists.
 
 `--root` defaults to `~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p`.
-Background selection always reads `FS_bkg_override.txt`. A pointing's local
-file takes precedence; otherwise its shared `FS/diagnostics/FS_bkg_override.txt`
-is used directly so edits propagate. Only when neither exists is a local
-all-use starter created. Existing files are never overwritten. The selected
-path is printed and saved in diagnostic metadata as `background_override_table`.
-The former central crowding-table options have been removed.
-`--use-bkg-overrides` remains accepted as an optional compatibility flag.
+The only active selection for a migrated reduction is
+`FS/backgrounds/<group-id>/FS_bkg_override.txt`; the final curves are
+`FS/backgrounds/<group-id>/GRATING_FILTER_smoothed_bkg.csv`, and plots are in
+that group's `diagnostics/` subdirectory. Edit `1` (mask sources), `0` (exclude),
+or `-1` (whole valid slit), then rerun diagnostics. Saved fits are rejected after
+selection, membership or input S2D changes until refitted.
 
-Paths below are relative to each target/position reduction directory:
-
-- `FS/pointings/<id>/diagnostics/FS_bkg_override.txt`: choices for one pointing; takes precedence when present.
-- `FS/diagnostics/FS_bkg_override.txt`: shared choices for pointings without a local override file.
-
-Edit `1` (use with source masking), `0` (exclude), or `-1` (use the whole valid
-slit without source masking), then run
-`python -u -m nirspec_ninja.diagnostics.rerun_leggos_gradients` to regenerate
-the fitted backgrounds. The command automatically selects the override file
-and prints its path; existing files are never overwritten.
+To migrate old selections and build the groups the first time, run
+`python -u -m nirspec_ninja.pipeline.leggos_fs --backgrounds-only`.
+Do not delete `FS/`. Pointing-local selections take precedence over the old
+shared `FS/diagnostics/FS_bkg_override.txt` during this one-time migration;
+originals are preserved as `.migrated` backups. Existing group choices are
+never overwritten. `selection_migration.json` records the import provenance.
+`--use-bkg-overrides` remains an optional compatibility flag; group overrides
+are always used.
 
 `--dry-run` lists
 matching objects without writing products; `--no-jbt` disables the predicted
-background overlay. Grating smoothing defaults to 20% of the usable wavelength span.
-`--grating-smoothing-fraction 0.6` increases smoothing to 60% of that span.
-`--grating-smoothing MICRONS` overrides fractional smoothing with a fixed scale.
+background overlay. To explicitly select all three defaults:
 
-To explicitly select the default PRISM smoothing scale of 0.1 μm:
-
-```bash
-python -m nirspec_ninja.diagnostics.rerun_leggos_gradients \
-  --root /path/to/reductions --targets SGAS1110 --use-bkg-overrides \
-  --prism-smoothing 0.1
+```tcsh
+python -u -m nirspec_ninja.diagnostics.rerun_leggos_gradients --prism-smoothing 0.02 --Hsmoothing 0.4 --Msmoothing 0.2
 ```
 
-The scale must be positive and finite; omitting it uses 0.1 μm.
-Individual slit spectra in the rightmost plot remain unsmoothed for both PRISM
-and gratings. Only the combined raw median is fitted to produce the black curve. Median anchor bins
-have width scale/5 (0.02 μm in this example), followed by a curvature-penalized
-cubic spline with robust outlier reweighting. The scale is approximately a
-half-response period, not a Gaussian width. Inspect the result before adoption;
-0.1 μm is a trial setting, not a validated optimum.
+Individual slit spectra remain unsmoothed. Only the combined raw median is
+fitted for the black curve. Median anchor bins have width one-fifth of the
+resolved micron scale, followed by a curvature-penalized cubic spline with
+robust outlier reweighting. The scale is approximately a half-response period,
+not a Gaussian width. Inspect the result before adoption.
 
 The raw `PRISM_FILTER_median_bkg.csv` is preserved, while
 `PRISM_FILTER_smoothed_bkg.csv` contains the fitted spectrum used for FS

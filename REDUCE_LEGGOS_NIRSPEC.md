@@ -225,8 +225,18 @@ Key products for each target/position are:
       L2b/                # links to original CALs and exposure S2Ds
       L3/                 # S2Ds combining only this placement's dithers
       extracted_bkg/      # spatial-median spectra from those S2Ds
-      diagnostics/        # independent plots and candidate background curves
+      background_group.json # reference to the shared background group
+      diagnostics/        # legacy diagnostics retained with a relocation notice
       sources/            # discrete sources, grouped further by slit/configuration
+    background_groups.json # explicit pointing/exposure -> background membership
+    backgrounds/<group-id>/
+      members.json          # configuration, episode, pointings and input exposures
+      FS_bkg_override.txt   # one row per pointing, four slit choices per row
+      selection_migration.json # provenance of imported selections
+      *_median_bkg.csv      # median across selected pointing/slit measurements
+      *_smoothed_bkg.csv    # authoritative background for IFU subtraction
+      *_smoothed_bkg.json   # input/selection signatures and fit provenance
+      diagnostics/          # pointing rows and shared background comparison plots
 ```
 
 FS placement grouping uses the same geometry and complete-link clustering as the
@@ -260,13 +270,29 @@ and diagnostic discovery after a pointing plan exists. Rerunning extraction
 without Spec3 requires existing S2Ds in each pointing's `L3`, rather than using
 older combined S2Ds.
 
-Epoch preparation also writes products to these canonical pointing directories;
-dated directories retain their epoch membership manifests and linked inputs.
-Background curves are measured separately for each pointing. An epoch with one
-pointing per configuration can use that pointing's saved background curve.
-For multiple pointings in one epoch/configuration, IFU background application
-requires an explicit reviewed `background_provider`; it does not automatically
-average the curves or reuse the old combined background.
+Pointing products and background groups have different boundaries. Each target
+reduction and grating/filter gets one background per observing episode, across
+visits and sky placements. A gap strictly greater than two days starts a new
+episode; midnight alone does not. Two pointings offer eight independently
+selectable measurements (four slits each). Their selected spectra are pooled
+with equal weight per pointing/slit at each wavelength before smoothing.
+Dithers inside one pointing are combined first, so extra dithers do not create
+extra background votes. Coverage is the union of selected measurements; no
+edge extrapolation is added.
+
+The background fit and its selection live only in `FS/backgrounds/<group-id>/`.
+`FS/background_groups.json` explicitly maps exposures to groups, and each
+pointing has a `background_group.json` reference. IFU subtraction follows this
+mapping: one shared group permits direct cube subtraction; multiple groups
+are applied to the matching detector exposures before combination. Saved fit
+signatures reject changed selections, membership or S2Ds until refitted.
+
+To separate widely displaced fields within an episode, optionally create
+`FS/background_group_map.json` with pointing-ID -> label assignments, e.g.
+`{"<pointing-a>": "field-a", "<pointing-b>": "field-b"}`. Unlisted pointings use
+`shared`. Labels cannot merge different configurations or bridge a >2-day gap.
+Changing membership requires archiving `FS/backgrounds/` and
+`FS/background_groups.json` first, preserving `FS/L2b/` and `FS/pointings/`.
 
 A RATE is a count-rate image; a CAL is a calibrated exposure; an S2D is a
 rectified two-dimensional slit spectrum; an S3D is a cube with two spatial
@@ -307,16 +333,29 @@ python -u -m nirspec_ninja.pipeline.leggos_fs |& tee leggos_fs.log
 
 After installing/updating package entry points, `nirspec-leggos-fs` is the
 equivalent console command. Background slit selection always uses
-`FS_bkg_override.txt`: a pointing-specific file takes precedence over the shared
-`FS/diagnostics/FS_bkg_override.txt`. Existing files are never overwritten; a
-starter is created locally only when neither exists. The obsolete central
-crowding table is no longer read. Source significance defaults to 4 sigma and
-can be changed with `--source-significance-threshold`.
+`FS/backgrounds/<group-id>/FS_bkg_override.txt`. The obsolete central crowding
+table is not read. Source significance defaults to 4 sigma and can be changed
+with `--source-significance-threshold`.
 
-Override locations, relative to each target/position reduction directory:
+**Do not delete the FS directories before migrating or rerunning.** The first
+shared-background run imports each pointing's existing local choices, falling
+back to the shared `FS/diagnostics/FS_bkg_override.txt` when needed. It preserves
+the original tables as `.migrated` backups and records their provenance. It does
+not delete CALs, S2Ds or source products. Existing group selections are never
+overwritten. Older per-pointing plots/curves are retained with a relocation
+notice and are excluded from grouped IFU subtraction.
 
-- `FS/pointings/<id>/diagnostics/FS_bkg_override.txt` selects background slits for that pointing and takes precedence when present.
-- `FS/diagnostics/FS_bkg_override.txt` supplies shared choices for pointings without a local override file.
+The authoritative locations, relative to the target/position directory, are:
+
+- `FS/backgrounds/<group-id>/FS_bkg_override.txt`: edit all pointing/slit choices for the common background here.
+- `FS/backgrounds/<group-id>/diagnostics/L2_L3_spatial_gradients.png`: inspect four slit panels per pointing and the final shared background panels.
+
+To migrate and refit from the existing pointing S2Ds without rerunning calibration,
+S2D creation, or source extraction:
+
+```tcsh
+python -u -m nirspec_ninja.pipeline.leggos_fs --backgrounds-only |& tee leggos_fs_backgrounds.log
+```
 
 Edit the selected file using `1` to use a slit with source masking, `0` to
 exclude it, or `-1` to use the whole valid slit without source masking. Rerun
@@ -425,7 +464,7 @@ inspection example, not a universal slit exclusion.
 For every target or position, open:
 
 ```text
-<REDUCED_ROOT>/<target-or-position>/FS/pointings/<id>/diagnostics/L2_L3_spatial_gradients.png
+<REDUCED_ROOT>/<target-or-position>/FS/backgrounds/<group-id>/diagnostics/L2_L3_spatial_gradients.png
 ```
 
 Compare the spatial profiles and individual spectra with the finder and S2Ds.
@@ -433,9 +472,10 @@ The rightmost plot shows unsmoothed individual slit spectra and the fitted black
 median background. Its y-range follows the black curve, so extreme individual
 spectra may extend outside the panel. The purple JBT prediction is a comparison.
 
-Edit the accompanying `FS_bkg_override.txt`. It is generated with all values set
-to `1`; **that is a starter for review, not confirmation that every slit is sky**.
-Existing tables are preserved. Choices are per object directory and grating:
+Edit `FS/backgrounds/<group-id>/FS_bkg_override.txt`, one directory above the
+plot. Existing choices are migrated; measurements without previous choices
+start at `1`, which requires review. Choices are per pointing/slit within the
+group, which has one grating/filter configuration:
 
 | Value | Effect on the background fit |
 | --- | --- |
@@ -446,11 +486,12 @@ Existing tables are preserved. Choices are per object directory and grating:
 For example, this illustrative row uses S200A2 and S200A1 only:
 
 ```text
-target grating S200A2 S400A1 S1600A1 S200A1
-SGAS1110-IFU-POS1 G235H 1 0 0 1
+pointing_id S200A2 S400A1 S1600A1 S200A1
+<pointing-a-id> 1 0 0 1
+<pointing-b-id> 0 1 -1 0
 ```
 
-Keep the generated header, target names, and grating rows for your actual data.
+Keep the generated header and exact pointing IDs for your actual data.
 Ordinary pixel, edge, and gap masks still apply to `-1`. Review separate position
 directories separately. No slit is automatically proven suitable by its starter
 value or by a small spatial non-flatness score.
@@ -468,14 +509,26 @@ python -m nirspec_ninja.diagnostics.rerun_leggos_gradients \
 For one object, add `--targets SGAS2111` (use its actual directory name).
 Override files are always used; `--use-bkg-overrides` is an optional compatibility flag.
 
-Current default smoothing scales are **0.5 μm for gratings** and **0.1 μm for
-PRISM**. To set them explicitly:
+Smoothing is independently controlled for each disperser family. All three
+options take **fractions of the measured wavelength span**, not microns:
 
-```bash
-python -m nirspec_ninja.diagnostics.rerun_leggos_gradients \
-  --root "$REDUCED_ROOT" --use-bkg-overrides \
-  --grating-smoothing 0.5 --prism-smoothing 0.1
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--prism-smoothing` | `0.02` | 2% of the PRISM span |
+| `--Hsmoothing` | `0.4` | 40% of an H-grating span |
+| `--Msmoothing` | `0.2` | 20% of an M-grating span |
+
+```tcsh
+python -u -m nirspec_ninja.diagnostics.rerun_leggos_gradients --prism-smoothing 0.02 --Hsmoothing 0.4 --Msmoothing 0.2
 ```
+
+These options also work on `leggos_fs` and `leggos_targets`. Omit them to use
+the defaults. H has increased from 20% to 40%; M remains 20%. PRISM changed
+from a fixed 0.1 μm scale to 2% (about 0.094 μm for full PRISM coverage).
+The old `--grating-smoothing`/`--grating-smoothing-fraction` options are removed.
+Fractions must be in `(0, 1]`. Each span uses the first and last finite samples
+of that combined median, including intervening chip gaps. Fit metadata stores
+both the requested fractions and resolved micron scale.
 
 At each wavelength, the estimate takes a spatial median within each selected
 slit, then an equal-weight median across slits. A robust cubic smoothing spline
@@ -487,7 +540,9 @@ the result: these defaults do not establish an optimal scale for every object.
 Dashed black segments indicate inferred gaps; there is no extrapolation beyond
 measured wavelength coverage.
 
-The files in each `FS/pointings/<id>/diagnostics/` include:
+Group plots and trace metadata live in `FS/backgrounds/<group-id>/diagnostics/`;
+the authoritative background CSVs and fit metadata live one directory above.
+Diagnostic products include:
 
 - `GRATING_FILTER_smoothed_bkg.csv`: fitted black curve in MJy/sr, used for
   subtraction; columns are `wavelength_um,median_bkg_MJy_sr,interpolated`.
@@ -551,7 +606,7 @@ analysis.
 | --- | --- |
 | `L3/*NOBG*_s3d.fits` | Regenerated unsubtracted IFU cubes. |
 | `L3/*FSBGSUB*_s3d.fits` | Fixed-slit-background-subtracted IFU cubes. |
-| `FS/pointings/<id>/diagnostics/*_smoothed_bkg.csv` | Original fitted backgrounds used as inputs. |
+| `FS/backgrounds/<group-id>/*_smoothed_bkg.csv` | Original fitted backgrounds used as inputs. |
 | `FS/pointings/<id>/sources/<SLIT>_<GRATING>_<FILTER>/` | Discrete-source CSVs and diagnostic plots; intermediate products only when requested. |
 | `FS/pointings/<id>/sources/source_extraction_summary.json` | Detection, warnings and extraction status for each source group. |
 | `FS/background/<reference-cube-name>/*_background.csv` and `.fits` | Per-exposure background products evaluated on the cube's wavelength grid. |
@@ -575,12 +630,12 @@ background changes.
   supply `--output-root` to cube rebuilding. These option names differ.
 - **The cube-only command requests `/Volumes/Rawdata`:** update your checkout;
   the current packaged `leggos_fs_background_cubes` discovers existing CALs.
-- **Slit selections seem wrong:** the diagnostic log prints the exact
-  `FS_bkg_override.txt` being used. A pointing-specific file takes precedence
-  over the shared `FS/diagnostics/FS_bkg_override.txt`.
-- **No fitted background is found:** check the matching `FS/pointings/<id>/diagnostics/`, not just
-  `FS/background/`, and confirm that step 9 produced a curve for every IFU
-  grating/filter configuration. No usable selected sky can make a curve unavailable.
+- **Slit selections seem wrong:** the log prints the authoritative
+  `FS/backgrounds/<group-id>/FS_bkg_override.txt`. Edit that group table, not
+  the `.migrated` legacy backups.
+- **No fitted background is found:** check `FS/backgrounds/<group-id>/`, not
+  the retained legacy pointing curves. No usable selected measurements can
+  make a curve unavailable. Refit after any selection or S2D change.
 - **Changes seem ignored:** start a new Python process after editing code, and
   regenerate fitted CSVs after editing slit selections. Rebuilding cubes reads
   saved CSVs; it does not refit them.

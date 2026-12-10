@@ -49,6 +49,20 @@ class BackgroundOverrideTests(unittest.TestCase):
             resolve_bkg_override(output.parent, output, 'Target', ['PRISM'])
             self.assertEqual(local.read_text(), original)
 
+    def test_independent_h_m_smoothing_uses_measured_span(self):
+        from nirspec_ninja.diagnostics.fs_gradients import background_smoothing_for_grating
+        wave = np.arange(1., 7.)
+        values = np.array([np.nan, 1., 1., 1., 1., np.nan])
+        for grating in ('G140H', 'G235H', 'G395H'):
+            self.assertAlmostEqual(background_smoothing_for_grating(grating, wave, values), 1.2)
+        for grating in ('G140M', 'G235M', 'G395M'):
+            self.assertAlmostEqual(background_smoothing_for_grating(grating, wave, values), .6)
+        self.assertAlmostEqual(background_smoothing_for_grating('G235H', wave, values, high_smoothing_fraction=.6), 1.8)
+        self.assertAlmostEqual(background_smoothing_for_grating('G235M', wave, values, high_smoothing_fraction=.6), .6)
+        self.assertAlmostEqual(background_smoothing_for_grating('G235H', wave, values, grating_smoothing_um=.5), .5)
+        self.assertAlmostEqual(background_smoothing_for_grating('PRISM', wave, values), .06)
+        self.assertAlmostEqual(background_smoothing_for_grating('PRISM', wave, values, prism_smoothing_fraction=.04), .12)
+
     def test_fractional_smoothing_tracks_usable_span_and_ignores_gaps(self):
         wave = np.array([1., 2., 3., 4., 5.])
         values = np.array([np.nan, 1., np.nan, 2., np.nan])

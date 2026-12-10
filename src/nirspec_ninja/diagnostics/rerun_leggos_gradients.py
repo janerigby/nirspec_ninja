@@ -2,15 +2,23 @@
 """Regenerate fixed-slit gradient diagnostics from existing LEGGOS L2/L3 files."""
 import argparse
 import math
+import json
 from pathlib import Path
+from nirspec_ninja.diagnostics import fs_gradients as diag
 
 
 def discover_jobs(root):
     """Infer product target names, preserving separate target/position folders."""
     jobs = []
+    for member_file in sorted(root.glob('**/FS/backgrounds/*/members.json')):
+        group = json.loads(member_file.read_text())
+        jobs.append((member_file.parent, group['target']))
     candidates = (set(root.glob('**/FS/L3')) | set(root.glob('**/FS/????-??-??/L3')) |
                   set(root.glob('**/FS/pointings/*/L3')))
     for l3 in sorted(candidates):
+        fs_root = next((p for p in l3.parents if p.name == 'FS'), None)
+        if fs_root and (fs_root / 'background_groups.json').exists():
+            continue
         if (l3.parent / 'pointing_groups.json').exists() or (l3.parent / 'pointings').is_dir():
             continue  # Legacy combined products must not re-enter diagnostics.
         names = {p.name.removeprefix('Level3_').split('_FS_', 1)[0]
@@ -24,7 +32,7 @@ def discover_jobs(root):
 
 
 def reduced_name(fs):
-    if fs.parent.name == 'pointings':
+    if fs.parent.name in ('pointings', 'backgrounds'):
         return fs.parent.parent.parent.name
     return fs.parent.name if fs.name == 'FS' else fs.parent.parent.name
 
@@ -43,21 +51,8 @@ def main(argv=None):
     parser.add_argument('--no-traces', action='store_true', help='Disable diagnostic L3 continuum trace detection')
     parser.add_argument('--use-bkg-overrides', action='store_true',
                         help='Compatibility flag: background override files are always used')
-    parser.add_argument('--grating-smoothing', type=float, default=None, metavar='MICRONS',
-                        help='Override fractional grating smoothing with a fixed scale in microns')
-    parser.add_argument('--grating-smoothing-fraction', type=float, default=.2,
-                        help='Grating smoothing scale as a fraction of usable wavelength span (default 0.2)')
-    parser.add_argument('--prism-smoothing', type=float, default=.1, metavar='MICRONS',
-                        help='PRISM median background robust cubic spline scale in microns (default 0.1)')
+    diag.add_smoothing_arguments(parser)
     args = parser.parse_args(argv)
-    if not math.isfinite(args.grating_smoothing_fraction) or not 0 < args.grating_smoothing_fraction <= 1:
-        parser.error('--grating-smoothing-fraction must be finite and in (0, 1]')
-    if args.grating_smoothing is not None and (
-            not math.isfinite(args.grating_smoothing) or args.grating_smoothing <= 0):
-        parser.error('--grating-smoothing must be positive and finite')
-    if args.prism_smoothing is not None and (
-            not math.isfinite(args.prism_smoothing) or args.prism_smoothing <= 0):
-        parser.error('--prism-smoothing must be positive and finite')
     root = args.root.expanduser().resolve()
     if not root.is_dir():
         parser.error(f'Reduction root does not exist: {root}')
@@ -79,13 +74,21 @@ def main(argv=None):
         if args.dry_run:
             continue
         try:
-            result = make_fs_gradient_report(fs, destination, target,
-                                             jbt_background=not args.no_jbt,
-                                             include_l2=args.include_l2, detect_traces=not args.no_traces,
-                                             full_yrange=args.full_yrange,
-                                             grating_smoothing_um=args.grating_smoothing,
-                                             grating_smoothing_fraction=args.grating_smoothing_fraction,
-                                             prism_smoothing_um=args.prism_smoothing)
+            if fs.parent.name == 'backgrounds':
+                from nirspec_ninja.pipeline.fs_background_groups import fit_background_group
+                group = json.loads((fs / 'members.json').read_text())
+                result = fit_background_group(fs.parent.parent, group,
+                    jbt_background=not args.no_jbt, detect_traces=not args.no_traces,
+                    full_yrange=args.full_yrange, include_l2=args.include_l2,
+                    high_smoothing_fraction=args.Hsmoothing, medium_smoothing_fraction=args.Msmoothing,
+                    prism_smoothing_fraction=args.prism_smoothing)
+            else:
+                result = make_fs_gradient_report(fs, destination, target,
+                                                 jbt_background=not args.no_jbt,
+                                                 include_l2=args.include_l2, detect_traces=not args.no_traces,
+                                                 full_yrange=args.full_yrange,
+                                                 high_smoothing_fraction=args.Hsmoothing, medium_smoothing_fraction=args.Msmoothing,
+                                                 prism_smoothing_fraction=args.prism_smoothing)
             if result is None:
                 raise RuntimeError('No gradient plot produced')
         except Exception as error:

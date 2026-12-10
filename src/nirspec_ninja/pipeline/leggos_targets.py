@@ -43,6 +43,8 @@ def main(argv=None):
                         help='Retain source-only FITS and per-position artifact reports')
     parser.add_argument('--pointing-grouping', choices=['auto', 'visit', 'exposure'], default='auto')
     parser.add_argument('--pointing-separation', type=float, default=1., metavar='ARCSEC')
+    from nirspec_ninja.diagnostics.fs_gradients import add_smoothing_arguments
+    add_smoothing_arguments(parser)
     args = parser.parse_args(argv)
     if args.cores < 1:
         parser.error('--cores must be positive')
@@ -75,6 +77,8 @@ def main(argv=None):
             runfs_gradients=True,
             runfs_sources=not args.no_fs_sources,
             keep_source_intermediates=args.keep_source_intermediates,
+            prism_smoothing_fraction=args.prism_smoothing,
+            high_smoothing_fraction=args.Hsmoothing, medium_smoothing_fraction=args.Msmoothing,
             pointing_grouping=args.pointing_grouping, pointing_separation=args.pointing_separation,
         )
 

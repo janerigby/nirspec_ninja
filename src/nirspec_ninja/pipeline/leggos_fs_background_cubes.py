@@ -60,7 +60,7 @@ def main(argv=None):
     parser.add_argument('--rebuild-nobg', action='store_true',
                         help='Rebuild unsubtracted cubes after changing CAL inputs or cube settings')
     parser.add_argument('--prepare-epoch-backgrounds', action='store_true',
-                        help='Build dated FS S2Ds, extraction and diagnostics only; review curves before cube subtraction')
+                        help='Build pointing S2Ds and shared background groups; review choices before cube subtraction')
     parser.add_argument('--pointing-grouping', choices=['auto', 'visit', 'exposure'], default='auto')
     parser.add_argument('--pointing-separation', type=float, default=1., metavar='ARCSEC')
     args = parser.parse_args(argv)
@@ -83,15 +83,18 @@ def main(argv=None):
 
     from nirspec_ninja.pipeline.epochs import plan_epochs, write_epoch_table, prepare_epoch_fs
     from nirspec_ninja.pipeline.epoch_background import background_directory, validate_backgrounds
+    from nirspec_ninja.pipeline.fs_background_groups import assign_background_groups, plan_background_epochs
     assignments = json.loads(args.epoch_map.read_text()) if args.epoch_map else None
     plans = {}
     table = []
     for name, target in jobs:
         reduced = args.output_root / name
-        rows = plan_epochs(sorted((reduced / 'L2b' / 'sci').glob('*_cal.fits')), assignments)
+        rows = plan_background_epochs(sorted((reduced / 'L2b' / 'sci').glob('*_cal.fits')), reduced / 'FS', assignments)
+        if not args.prepare_epoch_backgrounds:
+            rows = assign_background_groups(rows, reduced / 'FS')
         plans[name] = rows
         for row in rows:
-            directory = (reduced / 'FS' / 'pointings' if args.prepare_epoch_backgrounds else
+            directory = (reduced / 'FS' / 'backgrounds' if args.prepare_epoch_backgrounds else
                          background_directory(reduced / 'FS', row))
             row.update(target=name, background=str(directory / f'{row["grating"]}_{row["filter"]}_smoothed_bkg.csv'))
             table.append(row)
@@ -106,8 +109,8 @@ def main(argv=None):
             for name, target in jobs:
                 prepare_epoch_fs(target, args.output_root / name, plans[name],
                                  args.pointing_grouping, args.pointing_separation)
-        print('Dry run: dated FS products would be prepared; no reductions started.' if args.dry_run else
-              'Epoch FS preparation complete; review dated diagnostics before cube subtraction.')
+        print('Dry run: pointing products and shared background groups would be prepared.' if args.dry_run else
+              'FS preparation complete; review shared background groups before cube subtraction.')
         return
 
     # Validate every job before starting any expensive cube builds.

@@ -21,6 +21,26 @@ GRADIENT_SLITS = ('S200A2', 'S400A1', 'S1600A1', 'S200A1')
 SLIT_COLORS = dict(zip(GRADIENT_SLITS, ('tab:blue', 'tab:orange', 'tab:green', 'tab:red')))
 
 
+DEFAULT_PRISM_SMOOTHING_FRACTION = .02
+DEFAULT_H_SMOOTHING_FRACTION = .4
+DEFAULT_M_SMOOTHING_FRACTION = .2
+
+
+def add_smoothing_arguments(parser):
+    """Shared LEGGOS options: all scales are fractions of measured span."""
+    import argparse
+    def fraction(value):
+        number = float(value)
+        if not np.isfinite(number) or not 0 < number <= 1:
+            raise argparse.ArgumentTypeError('smoothing must be a fraction in (0, 1]')
+        return number
+    for option, default, label in [('--prism-smoothing', DEFAULT_PRISM_SMOOTHING_FRACTION, 'PRISM'),
+                                    ('--Hsmoothing', DEFAULT_H_SMOOTHING_FRACTION, 'H-grating'),
+                                    ('--Msmoothing', DEFAULT_M_SMOOTHING_FRACTION, 'M-grating')]:
+        parser.add_argument(option, type=fraction, default=default, metavar='FRACTION',
+                            help=label + ' smoothing fraction of measured wavelength span (default: %(default)s)')
+
+
 def good_slit_mark(mark):
     return mark is True or mark == -1
 
@@ -227,6 +247,31 @@ def background_smoothing_scale(wave, values, fraction=.2):
     return fraction * span if span > 0 else None
 
 
+def background_smoothing_for_grating(grating, wave, values, *,
+        prism_smoothing_fraction=DEFAULT_PRISM_SMOOTHING_FRACTION,
+        high_smoothing_fraction=DEFAULT_H_SMOOTHING_FRACTION,
+        medium_smoothing_fraction=DEFAULT_M_SMOOTHING_FRACTION,
+        grating_smoothing_um=None, grating_smoothing_fraction=None):
+    """Resolve PRISM/H/M fractions of measured span; retain legacy grating overrides."""
+    for name, value in [('grating', grating_smoothing_um)]:
+        if value is not None and (not np.isfinite(value) or value <= 0):
+            raise ValueError(f'{name} smoothing must be positive and finite')
+    for name, value in [('H', high_smoothing_fraction), ('M', medium_smoothing_fraction)]:
+        if not np.isfinite(value) or not 0 < value <= 1:
+            raise ValueError(f'{name} smoothing fraction must be in (0, 1]')
+    grating = str(grating).upper()
+    if grating == 'PRISM':
+        return None if prism_smoothing_fraction is None else background_smoothing_scale(wave, values, prism_smoothing_fraction)
+    if grating.endswith('H'):
+        fraction = high_smoothing_fraction
+    elif grating.endswith('M'):
+        fraction = medium_smoothing_fraction
+    else:
+        raise ValueError(f'Unknown NIRSpec spectral configuration: {grating}')
+    fraction = grating_smoothing_fraction if grating_smoothing_fraction is not None else fraction
+    return grating_smoothing_um if grating_smoothing_um is not None else background_smoothing_scale(wave, values, fraction)
+
+
 def smooth_background_spline(wave, values, scale_um=.5):
     """Robust, wavelength-based continuum fit across measured chips and gaps.
 
@@ -306,23 +351,37 @@ def predicted_jbt_background(header, cache_dir, models):
 
 def make_fs_gradient_report(fs_root, output_dir, target, jbt_background=True,
                             include_l2=False, detect_traces=True,
-                            grating_smoothing_um=None, prism_smoothing_um=.1,
-                            grating_smoothing_fraction=.2, full_yrange=False):
+                            grating_smoothing_um=None, prism_smoothing_fraction=DEFAULT_PRISM_SMOOTHING_FRACTION,
+                            grating_smoothing_fraction=None, full_yrange=False,
+                            high_smoothing_fraction=DEFAULT_H_SMOOTHING_FRACTION,
+                            medium_smoothing_fraction=DEFAULT_M_SMOOTHING_FRACTION):
     """Plot calibrated slits and save the smoothed candidate sky.
 
-    Gratings default to 20% of the usable wavelength span, controlled by
-    grating_smoothing_fraction. grating_smoothing_um overrides this with a
-    fixed micron scale. PRISM defaults to 0.1 microns. Pass
-    prism_smoothing_um=None to disable PRISM smoothing. The fitted median
+    H gratings default to 40% and M gratings to 20% of the measured span.
+    The legacy grating_smoothing_fraction and grating_smoothing_um Python
+    arguments override these choices. PRISM defaults to 2% of its span. Pass
+    prism_smoothing_fraction=None to disable PRISM smoothing. The fitted median
     is also saved for subtraction; individual spectra remain unsmoothed.
     full_yrange includes rejected L3 profiles in the shared slit-panel y-range
     without changing which slits contribute to the background.
     """
-    if not np.isfinite(grating_smoothing_fraction) or not 0 < grating_smoothing_fraction <= 1:
+    group_reference = Path(fs_root) / 'background_group.json'
+    if group_reference.exists():
+        from nirspec_ninja.pipeline.fs_background_groups import fit_background_group
+        root = Path(fs_root).parent.parent
+        identifier = json.loads(group_reference.read_text())['background_group_id']
+        group = json.loads((root / 'backgrounds' / identifier / 'members.json').read_text())
+        return fit_background_group(root, group, jbt_background=jbt_background,
+            include_l2=include_l2, detect_traces=detect_traces, full_yrange=full_yrange,
+            grating_smoothing_um=grating_smoothing_um,
+            high_smoothing_fraction=high_smoothing_fraction, medium_smoothing_fraction=medium_smoothing_fraction,
+            grating_smoothing_fraction=grating_smoothing_fraction,
+            prism_smoothing_fraction=prism_smoothing_fraction)
+    if grating_smoothing_fraction is not None and (not np.isfinite(grating_smoothing_fraction) or not 0 < grating_smoothing_fraction <= 1):
         raise ValueError('Grating smoothing fraction must be finite and in (0, 1]')
-    if prism_smoothing_um is not None and (
-            not np.isfinite(prism_smoothing_um) or prism_smoothing_um <= 0):
-        raise ValueError('PRISM smoothing scale must be positive and finite')
+    if prism_smoothing_fraction is not None and (
+            not np.isfinite(prism_smoothing_fraction) or not 0 < prism_smoothing_fraction <= 1):
+        raise ValueError('PRISM smoothing fraction must be in (0, 1]')
     selections = {}
     def reduction_name():
         root = Path(fs_root)
@@ -566,8 +625,10 @@ def make_fs_gradient_report(fs_root, output_dir, target, jbt_background=True,
         for name, wave, values in spectra:
             axis.plot(wave, values, color=SLIT_COLORS[name], lw=.5, alpha=.4, label=name, zorder=2)
         wave, median = combined_median_spectrum(spectra)
-        smoothing_um = (grating_smoothing_um if grating_smoothing_um is not None else
-                        background_smoothing_scale(wave, median, grating_smoothing_fraction)) if is_grating else prism_smoothing_um
+        smoothing_um = background_smoothing_for_grating(configuration[0], wave, median,
+            prism_smoothing_fraction=prism_smoothing_fraction, high_smoothing_fraction=high_smoothing_fraction,
+            medium_smoothing_fraction=medium_smoothing_fraction, grating_smoothing_um=grating_smoothing_um,
+            grating_smoothing_fraction=grating_smoothing_fraction)
         if len(wave) and np.any(np.isfinite(median)):
             if smoothing_um is not None:
                 filled, interpolated = smooth_background_spline(wave, median, smoothing_um)
@@ -588,8 +649,12 @@ def make_fs_gradient_report(fs_root, output_dir, target, jbt_background=True,
                 wavelength_units='micron', contributing_slits=[name for name, _, _ in spectra],
                 smoothing='robust cubic spline' if smoothing_um is not None else 'PRISM unchanged; PCHIP gap interpolation',
                 grating_smoothing_um=smoothing_um if is_grating else None,
-                grating_smoothing_fraction=grating_smoothing_fraction if is_grating and grating_smoothing_um is None else None,
-                prism_smoothing_um=prism_smoothing_um if not is_grating else None,
+                high_smoothing_fraction=high_smoothing_fraction, medium_smoothing_fraction=medium_smoothing_fraction,
+                grating_smoothing_fraction=(grating_smoothing_fraction if grating_smoothing_fraction is not None else
+                    high_smoothing_fraction if configuration[0].upper().endswith('H') else medium_smoothing_fraction)
+                    if is_grating and grating_smoothing_um is None else None,
+                prism_smoothing_fraction=prism_smoothing_fraction if not is_grating else None,
+                smoothing_um=smoothing_um,
                 background_override_table=None if override_path is None else str(Path(override_path).expanduser().resolve()),
                 interpolated_bins=int(interpolated.sum()), uncertainty='not estimated for fitted continuum'),
                 indent=2) + '\n')
@@ -705,9 +770,10 @@ def make_fs_gradient_report(fs_root, output_dir, target, jbt_background=True,
         background_override_table=None if override_path is None else str(Path(override_path).expanduser().resolve()),
         override_table=str(override_path.resolve()), grating_smoothing='robust cubic smoothing spline',
         grating_smoothing_um=grating_smoothing_um,
+        high_smoothing_fraction=high_smoothing_fraction, medium_smoothing_fraction=medium_smoothing_fraction,
         grating_smoothing_fraction=grating_smoothing_fraction if grating_smoothing_um is None else None,
-        prism_smoothing='robust cubic smoothing spline' if prism_smoothing_um is not None else 'none',
-        prism_smoothing_um=prism_smoothing_um,
+        prism_smoothing='robust cubic smoothing spline' if prism_smoothing_fraction is not None else 'none',
+        prism_smoothing_fraction=prism_smoothing_fraction,
         smoothed_curve_used_when_FS_selected=True), indent=2) + '\n')
     figure.clear()
     print(f'Fixed-slit gradient diagnostics: {OUT / "L2_L3_spatial_gradients.png"}')

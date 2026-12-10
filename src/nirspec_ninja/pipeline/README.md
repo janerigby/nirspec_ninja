@@ -69,98 +69,67 @@ targets are still attempted by the source-only command.
 
 ## Review fixed-slit background diagnostics
 
-LEGGOS writes slit-median spectra for diffuse-background assessment to
-`<target>/FS/extracted_bkg/`, separate from discrete-source extractions in
-`FS/sources/`. These medians can retain source contamination; they are not the
-reviewed, smoothed background curves used for IFU subtraction.
-Combined S2D FITS remain in `FS/L3/`.
+LEGGOS retains pointing-specific S2Ds and source products under
+`FS/pointings/<id>/L3`, `extracted_bkg/`, and `sources/`. Background fitting has
+separate groups under `FS/backgrounds/<group-id>/`: pointings in the same target
+reduction/configuration and observing episode contribute independent slit
+measurements to one fit. A gap >2 days starts a new episode, not UTC midnight.
 
-The LEGGOS fixed-slit branch creates gradient/continuum plots and a spatial
-non-flatness CSV under each object's `FS/diagnostics/`. It also creates an
-all-1 `FS_bkg_override.txt` starter table there and prints its path. Existing
-override files are preserved, including user edits. Review the plots, then edit
-the table if needed: `1` uses a slit with source masking, `0` excludes it from
-the candidate background, and `-1` keeps the whole valid slit despite detections.
+### Shared background choices and migration
 
-Rerun diagnostics using these local files, without repeating reduction:
+Do not delete `FS/`. Migrate existing selections and refit from existing S2Ds:
 
-```bash
-python -m nirspec_ninja.diagnostics.rerun_leggos_gradients --use-bkg-overrides
+```tcsh
+python -u -m nirspec_ninja.pipeline.leggos_fs --backgrounds-only |& tee leggos_fs_backgrounds.log
 ```
 
-The normal rerun command always uses the background override files. Add
-`--targets OBJECT-DIRECTORY` for one object, or `--grating-smoothing 0.2` to
-compare lighter grating-continuum smoothing (default 0.5 microns). PRISM uses
-the same robust spline at a default scale of 0.1 microns; change it with
-`--prism-smoothing MICRONS`. Starter values are for
-review, not automatic confirmation of clean sky.
+On first migration a pointing-local `diagnostics/FS_bkg_override.txt` takes
+precedence over the shared `FS/diagnostics/FS_bkg_override.txt`. These old tables
+are preserved as `.migrated` backups. Thereafter the sole editable selection is
+`FS/backgrounds/<group-id>/FS_bkg_override.txt`. Existing group tables are never
+overwritten. A row per pointing and four slit columns select independent
+measurements; two pointings offer eight candidates:
 
-The exact black curve is saved as `GRATING_FILTER_smoothed_bkg.csv`, including
-inferred gap values and interpolation flags. In the LEGGOS driver, enable
-`run_bgsub=True, background_source='FS'` to subtract this saved curve; use
-`runfs_gradients=False` when reusing a reviewed CSV. Missing matching curves
-cause an error. Subtraction defaults to off and retains the unsubtracted cube.
+```text
+pointing_id S200A2 S400A1 S1600A1 S200A1
+<pointing-a-id> 1 0 0 1
+<pointing-b-id> 0 1 -1 0
+```
 
-### Worked example: choose the slits used for LEGGOS background subtraction
+`1` excludes the fitted source out to ±3 Gaussian sigma, `0` excludes the
+measurement, and `-1` uses the whole otherwise-valid slit. Slit medians are
+combined with equal weight per pointing/slit over their union of wavelength
+coverage, then smoothed. Extra dithers do not add votes. Edge extrapolation
+is not added. Plots show four panels per pointing, followed by shared spatial
+and spectral comparisons, in the group's `diagnostics/` directory.
 
-Paths are relative to each target/position reduction directory:
+After edits, regenerate the fit:
 
-- `FS/pointings/<id>/diagnostics/FS_bkg_override.txt` controls one pointing and takes precedence when present.
-- `FS/diagnostics/FS_bkg_override.txt` supplies shared choices when a pointing has no local override file.
+```tcsh
+python -u -m nirspec_ninja.diagnostics.rerun_leggos_gradients
+```
 
-Edit the applicable file, then rerun the diagnostics as shown below to apply
-the choices and regenerate the fitted background. Both the FS launcher and
-diagnostic rerun command select these files automatically and print the path.
+Background smoothing uses the same fractional format for every disperser:
+`--prism-smoothing 0.02` (2%), `--Hsmoothing 0.4` (40%), and
+`--Msmoothing 0.2` (20%). These are the defaults on the FS launcher, full-target
+launcher, and diagnostic rerunner. Each fraction multiplies the combined raw
+median's measured wavelength span; the resolved micron scale is saved with the
+fit. Larger fractions smooth more strongly. The old generic grating options
+are removed; values for the new options are fractions, not microns.
 
-1. After generating the fixed-slit diagnostics, edit
-   `<reduction-root>/<object-directory>/FS/diagnostics/FS_bkg_override.txt`.
-   Keep its generated target names, grating rows, and column header. For example:
+`members.json` records each group's pointings and input exposures;
+`FS/background_groups.json` maps exposures to the fit used for subtraction;
+each pointing's `background_group.json` links back to its group. The authoritative
+`GRATING_FILTER_smoothed_bkg.csv` lives directly in the group directory.
+Signatures reject stale fits after selection, membership or S2D changes.
 
-   ```text
-   target grating S200A2 S400A1 S1600A1 S200A1
-   SGAS1110 G235H 1 0 0 1
-   SGAS1110 G395H 0 1 -1 0
-   ```
-
-   The G235H fit uses S200A2 and S200A1 with detected source rows masked.
-   The G395H fit uses S400A1 with source masking and S1600A1 without source
-   masking. `0` excludes a slit from the background fit, while keeping its
-   diagnostic plots and extracted products. Ordinary pixel, edge, and gap
-   masks still apply to `-1`. Choices apply per object directory and grating,
-   rather than per exposure or filter. Edit each position's table separately
-   when positions have separate object directories.
-
-2. Apply the edited table and regenerate the fitted background from existing
-   L3 products (replace the root and object directory below):
-
-   ```bash
-   python -m nirspec_ninja.diagnostics.rerun_leggos_gradients \
-     --root /path/to/reduction-root --targets SGAS1110 --use-bkg-overrides
-   ```
-
-   Background override files are always used; `--use-bkg-overrides` is now
-   an optional compatibility flag. Review the updated plots and
-   `GRATING_FILTER_smoothed_bkg.csv` in that object's `FS/diagnostics/`.
-   The fit takes a spatial median within each selected slit, then an
-   equal-weight median across slits, and smooths the grating spectrum.
-
-3. In the LEGGOS `run_pipeline(...)` call for the same reduction output, set:
-
-   ```python
-   run_bgsub=True,
-   background_source='FS',
-   runfs_gradients=False,
-   ```
-
-   These are keyword arguments to the existing call, not a standalone call.
-   Subtraction reads the saved fitted CSV, so editing the slit table alone
-   does **not** update the background being subtracted: complete step 2 first.
-   Keeping `runfs_gradients=False` preserves the reviewed fit during this run;
-   diagnostics always use the background override files. Pointing-specific
-   files take precedence over the shared object-level override.
-
-See [diagnostic selection and fitting details](../diagnostics/README.md) and
-[fixed-slit background subtraction](../subtract_background/README.md).
+IFU subtraction uses this explicit mapping. One group uses direct cube
+subtraction; multiple groups are applied to their detector exposures before
+cube combination. Legacy per-pointing/epoch curves are not substituted.
+To split widely separated fields, use optional `FS/background_group_map.json`
+(pointing ID -> label); configurations and >2-day gaps remain hard boundaries.
+Archive only `FS/backgrounds/` and `background_groups.json` before changing
+background membership, preserving the original CALs and pointing/source products.
 
 ## Build LEGGOS background-subtracted cubes
 
@@ -190,43 +159,28 @@ root. Each target/position and grating/filter is considered independently.
 PROGRAM/OBSERVTN/VISIT identify observing sequences; the earliest exposure's
 UTC date names the epoch, so crossing midnight does not split a sequence.
 Sequences starting on the same date share an epoch. Distinct dates separated
-by weeks/months have separate backgrounds. Different-date sequences less than
-two days apart are flagged as ambiguous, rather than silently merged or split.
-Resolve these with `--epoch-map path.json`: a JSON object mapping sequence IDs
-such as `"03843/002/001"` to reviewed epoch dates such as `"2024-02-27"`.
-Assign both ambiguous sequences, either to the same date or to separate dates.
+by weeks/months have separate backgrounds. For migrated reductions,
+`FS/background_groups.json` explicitly resolves nearby visits and dates into
+background groups; midnight does not force a split. Legacy reductions without
+a group manifest retain the adjacent-date ambiguity checks and `--epoch-map`.
 Missing or inconsistent time headers stop processing.
 
-For one epoch, the reviewed `FS/diagnostics/GRATING_FILTER_smoothed_bkg.csv`
-is evaluated on the saved cube wavelength grid and subtracted spatially at
-each wavelength. No second Spec3 call is needed. If `NOBG` is missing, Spec3
-builds it first. WCS, errors and variances are retained; uncovered wavelengths
-are flagged or withheld according to `--gap-policy`.
+For a single background group, its reviewed
+`FS/backgrounds/<group-id>/GRATING_FILTER_smoothed_bkg.csv` is evaluated on the
+saved cube wavelength grid and subtracted spatially. No second Spec3 call is
+needed when NOBG exists. WCS, errors and variances are retained; uncovered
+wavelengths are flagged or withheld according to `--gap-policy`.
 
-For multiple epochs, first prepare separate fixed-slit products:
+For multiple groups, each exposure receives its explicitly assigned group's
+background before Spec3 combines the corrected CALs. This works even when the
+legacy epoch label is the same for two intentionally separate groups. Existing
+NOBG cubes provide the reference grid and are retained. The SGAS1110 observations
+on 2024-02-27 and 2024-05-07 remain separate because of the time gap.
 
-```bash
-python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
-  --prepare-epoch-backgrounds --targets SGAS1110-IFU-POS1 SGAS1110-IFU-POS2
-```
-
-This reads existing `FS/L2b/*_cal.fits` and creates `FS/<date-obs>/L2b/`
-links, combined 2D spectra in `FS/<date-obs>/L3/`, median extractions in
-`FS/<date-obs>/extracted_bkg/`, and `L2_L3_spatial_gradients.png` and fitted
-background curves in `FS/<date-obs>/diagnostics/`. It does not build IFU cubes
-or copy the old combined background into these directories. Review each epoch's
-slit selections and curves, then rerun the ordinary cube command. The diagnostic
-rerunner also discovers dated FS directories; `--use-bkg-overrides` uses each
-directory's own override table. Regenerate curves after editing selections.
-
-Every multi-epoch configuration requires its own dated curves. Each exposure
-receives its epoch's background before Spec3 combines the corrected CALs.
-Existing multi-epoch `FSBGSUB` cubes are overwritten; existing `NOBG` cubes
-can still provide the reference grid. The SGAS1110 G235H/F170LP POS1/POS2
-observations on 2024-02-27 and 2024-05-07 therefore use separate backgrounds.
-Other grating/filter configurations are decided from their own headers.
-Full reductions that prepare multi-epoch FS diagnostics stop before background
-application so the new curves can be reviewed; continue with the cube launcher.
+Prepare or migrate the shared fits with `leggos_fs --backgrounds-only`; review
+each group's selection and curve, then rerun the cube launcher. The legacy
+`--prepare-epoch-backgrounds` option rebuilds canonical pointing products and
+the shared groups; dated input links are retained only for compatibility.
 
 The command discovers target/position directories from existing `L2b/sci/*_cal.fits`
 under `--output-root`; no raw drive, UNCALs, or RATEs are required. Defaults are
