@@ -7,7 +7,7 @@ name = "nirspec-ninja"
 version = "0.1.0"
 description = "NIRSpec reduction, instrument-response and spectral-analysis tools"
 requires-python = ">=3.11"
-dependencies = ["jwst>=3.0.0", "numpy", "astropy", "gwcs", "stdatamodels", "scipy", "matplotlib", "pandas", "pysiaf", "astroquery", "requests"]
+dependencies = ["jwst>=3.0.0", "numpy", "astropy", "gwcs", "stdatamodels", "scipy", "matplotlib", "pandas", "pysiaf", "astroquery", "requests", "shapely>=2"]
 
 [project.scripts]
 nirspec-leggos-fs-background-cubes = "nirspec_ninja.pipeline.leggos_fs_background_cubes:main"

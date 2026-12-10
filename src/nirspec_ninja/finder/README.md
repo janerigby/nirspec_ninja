@@ -7,7 +7,7 @@ MSA edges with the plot axes and places the IFU to the left.
 
 ## Inputs
 
-The positional input must be a **NIRSpec exposure FITS file** with pointing
+A single-file positional input must be a **NIRSpec exposure FITS file** with pointing
 metadata, such as a RATE file. A NIRCam image belongs in `--image`, not in the
 positional input. Required header values are either
 `V2_REF/V3_REF/RA_REF/DEC_REF/ROLL_REF` or `RA_V1/DEC_V1/PA_V3`; SCI values take
@@ -48,12 +48,53 @@ python -m nirspec_ninja.finder.nirspec_finder exposure_rate.fits \
   --output wise_finder.png --regions
 ```
 
+## Grouped observations from a directory
+
+Give a directory instead of one exposure to draw the combined sky coverage of
+all pointings in each group. This uses the same chart layout as single-file
+mode; with `--FSzoom`, S200B1 is omitted.
+
+```sh
+python -m nirspec_ninja.finder.nirspec_finder \
+  /path/to/SGAS1110_pos1 \
+  --image /path/to/nircam_mosaic.fits \
+  --FSzoom --regions
+```
+
+The tool scans the directory itself (not subdirectories) for NIRSpec `*_rate.fits`
+and `*_rateints.fits` science exposures. It ignores image mosaics, acquisition
+exposures and combined products. When both detector files exist, NRS1 is used;
+RATE is preferred over RATEINTS for the same detector/exposure. Each file
+contributes its header attitude once; integration-level pointing changes are
+not reconstructed.
+
+Groups share `DATE-OBS` (UTC), program, observation, visit, grating, filter and
+exposure type. Separate visits remain separate even on the same date; a visit
+crossing UTC midnight is split by `DATE-OBS`. Required grouping metadata must
+be present. Fixed slits and the IFU show only the exterior of the geometric
+union of their constituent footprints, preserving concave edges and disconnected
+components. MSA outlines use the first exposure. Positions use SIAF and the
+recorded pointing, without independent astrometric registration.
+
+Outputs default to the current working directory. In directory mode, `--output`
+selects an output directory, rather than a PNG filename. Filenames identify the
+program, observation, visit, UTC date, grating/filter, mode and view, for example:
+
+```text
+jw03843_obs002_visit001_2024-02-27_G235H-F170LP_NRS_IFU_coverage_FSzoom.png
+```
+
+Chart titles include `DATE-OBS`, observation and visit. JSON files record all
+selected exposures, their attitudes and union vertices in ICRS degrees.
+`--regions` writes the same union boundaries as ICRS DS9 polygons. Matching
+filenames are overwritten on rerun. Union calculation requires `shapely>=2`.
+
 ## Options and products
 
 | Option | Purpose |
 | --- | --- |
 | `--image PATH` | Use a local celestial-WCS FITS image instead of WISE. |
-| `--output PATH` | Save the PNG here; default is `<input_stem>_finder.png` beside the exposure. |
+| `--output PATH` | PNG path for a file input, output directory for directory input. Defaults to the current working directory; single-file charts use `<input_stem>_finder.png`. |
 | `--regions` | Also write DS9 aperture polygons to a `.reg` file. |
 | `--FSzoom` | Show approximately 100 × 60 arcseconds around the IFU and S200A1, S200A2, S400A1 and S1600A1. |
 | `--size VALUE` | Set field width in arcminutes. Full view is square; FS zoom retains a 5:3 width-to-height ratio. |
@@ -69,13 +110,21 @@ S200B1 lies elsewhere in the field and is outside the default FS zoom.
 Use the full view to see it. Region files include all ten apertures even when
 some lie outside the displayed field.
 
+The yellow arrow labeled “Rows increase” points toward higher row numbers
+in standard fixed-slit S2D spectra. Its sky direction comes from S200A1's
+positive SIAF ideal Y, transformed through the exposure attitude and displayed
+WCS; this is not the sign of `slit_frame` Y. It is an orientation guide, not a
+row-to-sky coordinate calibration, and does not describe IFU cube axes or MSA
+slitlets. For grouped charts it uses the first exposure's attitude, as do the
+N/E compass and chart orientation.
+
 ## Warnings and limitations
 
 - A `pysiaf` PRD version warning means the installed aperture-reference tables
   differ from the latest release. It does not itself stop chart generation.
 - Astropy `datfix` and `obsfix` warnings describe conversions of date and
   observatory-position header values; these do not themselves cause a failure.
-- The tool uses one exposure's pointing. It does not reconstruct constituent
-  pointings or dithers from a combined product.
+- Single-file mode uses one exposure's pointing. Directory mode combines the
+  constituent exposure pointings; neither mode reconstructs them from a combined product.
 - Full-field charts from fine-scale NIRCam images can require substantial
   memory. `--FSzoom` reduces the displayed area and the corresponding image grid.

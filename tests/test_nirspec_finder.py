@@ -52,3 +52,87 @@ class FinderTests(unittest.TestCase):
             path = Path(tmp)/'bad.fits'; hdu = fits.PrimaryHDU(); hdu.header['INSTRUME']='NIRSPEC'; hdu.writeto(path)
             with self.assertRaisesRegex(ValueError, 'Missing attitude'):
                 finder.geometry(path)
+
+class DirectoryFinderTests(unittest.TestCase):
+    def _exposure(self, path, dither=1, detector='NRS1', date='2024-02-27', grating='G235H'):
+        hdu = fits.PrimaryHDU()
+        hdu.header.update(INSTRUME='NIRSPEC', RA_V1=150. + dither * .00001,
+                          DEC_V1=20., PA_V3=30., EXP_TYPE='NRS_IFU',
+                          PROGRAM='03843', OBSERVTN='002', VISIT='001',
+                          GRATING=grating, FILTER='F170LP', **{'DATE-OBS': date},
+                          DETECTOR=detector, PATT_NUM=dither)
+        hdu.writeto(path)
+
+    def test_grouping_and_detector_deduplication(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for detector in ['nrs1', 'nrs2']:
+                self._exposure(root/f'jw_test_00001_{detector}_rate.fits', detector=detector.upper())
+            self._exposure(root/'jw_test_00001_nrs1_rateints.fits')
+            self._exposure(root/'jw_test_00002_nrs1_rate.fits', dither=2)
+            self._exposure(root/'jw_other_nrs1_rate.fits', date='2024-05-07')
+            self._exposure(root/'jw_mode_nrs1_rate.fits', grating='G140H')
+            fits.PrimaryHDU().writeto(root/'mosaic.fits')
+            groups = finder.exposure_groups(root)
+            self.assertEqual(len(groups), 3)
+            group = next(paths for key, paths in groups.items() if key[0] == '2024-02-27' and key[4] == 'G235H')
+            self.assertEqual(len(group), 2)
+            self.assertTrue(all('_nrs1_rate.fits' in p.name for p in group))
+            names = [finder.group_output_name(root, key, True) for key in groups]
+            self.assertEqual(len(set(names)), 3)
+            self.assertTrue(all('coverage_FSzoom.png' in name for name in names))
+            self.assertTrue(any('2024-05-07' in name for name in names))
+            key = ('2024-06-20', '04125', '022', '001', 'PRISM', 'CLEAR', 'NRS_IFU')
+            self.assertEqual(
+                finder.group_output_name(Path('sci'), key, False),
+                'jw04125_obs022_visit001_2024-06-20_PRISM-CLEAR_NRS_IFU_coverage_full.png')
+
+    def test_union_retains_concavity_and_disjoint_components(self):
+        from shapely.geometry import Polygon
+        from shapely.ops import unary_union
+        from astropy.coordinates import SkyCoord
+        plane = WCS(naxis=2)
+        plane.wcs.ctype = ['RA---TAN', 'DEC--TAN']
+        plane.wcs.crval = [150., 20.]
+        plane.wcs.crpix = [1, 1]
+        plane.wcs.cdelt = [-1/3600, 1/3600]
+        boxes = [np.array([[0,0],[2,0],[2,1],[0,1],[0,0]]),
+                 np.array([[0,0],[1,0],[1,2],[0,2],[0,0]]),
+                 np.array([[5,0],[6,0],[6,1],[5,1],[5,0]])]
+        entries = [(None, {'NRS_FULL_IFU': plane.pixel_to_world(*box.T)}) for box in boxes]
+        merged = finder.coverage_union(entries, SkyCoord(150.,20.,unit='deg'))
+        self.assertEqual(len(merged['NRS_FULL_IFU']), 2)
+        actual = unary_union([Polygon(np.column_stack(plane.world_to_pixel(part)))
+                              for part in merged['NRS_FULL_IFU']])
+        expected = unary_union([Polygon(box) for box in boxes])
+        self.assertLess(actual.symmetric_difference(expected).area, 1e-6)
+        self.assertLess(actual.area, actual.convex_hull.area)
+
+    def test_directory_render_and_provenance(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._exposure(root/'jw_test_00001_nrs1_rate.fits')
+            self._exposure(root/'jw_test_00002_nrs1_rate.fits', dither=2)
+            _, center, _, _, _, _ = finder.geometry(root/'jw_test_00001_nrs1_rate.fits')
+            wcs = WCS(naxis=2)
+            wcs.wcs.ctype = ['RA---TAN', 'DEC--TAN']
+            wcs.wcs.crval = [center.ra.deg, center.dec.deg]
+            wcs.wcs.crpix = [200,200]
+            wcs.wcs.cdelt = [-.001,.001]
+            image = root/'image.fits'
+            fits.PrimaryHDU(np.random.default_rng(4).normal(size=(400,400)), wcs.to_header()).writeto(image)
+            destination = root / 'working_directory'
+            destination.mkdir()
+            with patch('sys.argv', ['nirspec_finder', str(root), '--image', str(image), '--FSzoom', '--regions']), patch.object(finder, 'wise_image', side_effect=AssertionError('network forbidden')), patch.object(Path, 'cwd', return_value=destination):
+                finder.main()
+            outputs = list(destination.glob('*.png'))
+            self.assertEqual(len(outputs), 1)
+            self.assertFalse((root / 'finders').exists())
+            meta = json.loads(outputs[0].with_suffix('.json').read_text())
+            self.assertEqual(len(meta['inputs']), 2)
+            self.assertEqual(meta['group']['date_obs'], '2024-02-27')
+            self.assertEqual(len(meta['coverage_vertices_icrs_deg']), 5)
+            regions = outputs[0].with_suffix('.reg').read_text()
+            self.assertNotIn('S200B1', regions)
+            self.assertIn('NRS_FULL_IFU', regions)
+            self.assertEqual(meta['pointings'][1]['dither'], 2)

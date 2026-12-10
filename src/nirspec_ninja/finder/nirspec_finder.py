@@ -8,6 +8,8 @@ must be verified on a machine with internet access. No JWST pipeline run needed.
 import argparse
 import json
 import os
+import re
+from collections import defaultdict
 from pathlib import Path
 
 os.environ.setdefault('MPLCONFIGDIR', str(Path(__file__).resolve().parent / '.mplconfig'))
@@ -77,6 +79,21 @@ def image_hdu(path):
                 if wcs.has_celestial:
                     return np.array(hdu.data, dtype=float), wcs.celestial
     raise ValueError(f'No 2D celestial-WCS image found in {path}')
+
+
+def fixed_slit_row_direction(aperture, matrix, wcs, shape):
+    """Chart-axes unit vector toward increasing standard fixed-slit S2D rows.
+
+    ResampleSpec preserves the input detector's spatial direction. For the
+    fixed slits this is positive SIAF ideal Y (not positive slit_frame Y).
+    Transform sky endpoints through the actual displayed WCS to preserve sign
+    under chart rotation. S200A1 supplies the common fixed-slit orientation.
+    """
+    v2, v3 = aperture.idl_to_tel(np.zeros(2), np.array([-1., 1.]))
+    ra, dec = rotations.pointing(matrix, v2, v3)
+    x, y = wcs.world_to_pixel(SkyCoord(ra, dec, unit='deg'))
+    direction = np.array([np.diff(x)[0] / shape[1], np.diff(y)[0] / shape[0]])
+    return direction / np.linalg.norm(direction)
 
 
 def wise_image(center, size, cache):
@@ -175,9 +192,16 @@ def orient_msa(data, wcs, center, size, footprints, height_arcmin=None):
     return output, output_wcs
 
 
-def write_regions(path, footprints):
-    lines = ['# Region file format: DS9 version 4.1', 'global width=2', 'fk5']
-    for name, coordinates in footprints.items():
+def footprint_parts(footprints):
+    """Iterate single-exposure polygons or multipart coverage unions."""
+    for name, parts in footprints.items():
+        for coordinates in parts if isinstance(parts, list) else [parts]:
+            yield name, coordinates
+
+
+def write_regions(path, footprints, frame='fk5'):
+    lines = ['# Region file format: DS9 version 4.1', 'global width=2', frame]
+    for name, coordinates in footprint_parts(footprints):
         color = 'cyan' if 'MSA' in name else ('magenta' if 'IFU' in name else 'yellow')
         vertices = ','.join(f'{ra:.9f},{dec:.9f}' for ra, dec in
                             zip(coordinates.ra.deg[:-1], coordinates.dec.deg[:-1]))
@@ -185,17 +209,119 @@ def write_regions(path, footprints):
     path.write_text('\n'.join(lines) + '\n')
 
 
+def coverage_union(exposures, center, fszoom=False):
+    """Union constituent polygons in a common tangent plane, retaining concave edges.
+
+    Return exterior boundaries, including separate components for disjoint dithers.
+    IFU and fixed slits are merged; MSA outlines retain the reference exposure.
+    """
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+    plane = WCS(naxis=2)
+    plane.wcs.ctype = ['RA---TAN', 'DEC--TAN']
+    plane.wcs.crval = [center.ra.deg, center.dec.deg]
+    plane.wcs.crpix = [1, 1]
+    plane.wcs.cdelt = [-1 / 3600, 1 / 3600]
+    result = {}
+    for name, coordinates in exposures[0][1].items():
+        if fszoom and name == 'NRS_S200B1_SLIT':
+            continue
+        if 'IFU' not in name and not name.endswith('_SLIT'):
+            result[name] = coordinates
+            continue
+        polygons = []
+        for exposure in exposures:
+            x, y = plane.world_to_pixel(exposure[1][name])
+            polygons.append(Polygon(np.column_stack([x, y])))
+        merged = unary_union(polygons)
+        parts = [merged] if merged.geom_type == 'Polygon' else list(merged.geoms)
+        result[name] = [plane.pixel_to_world(*np.asarray(part.exterior.coords).T)
+                        for part in parts]
+    return result
+
+
+def exposure_groups(directory):
+    """Group RATE exposures by UTC start date, program/observation/visit and mode.
+
+    Inspect only the directory itself. Ignore images and later-stage products;
+    prefer NRS1 when both detectors exist for the same exposure.
+    """
+    candidates = {}
+    for path in sorted(directory.iterdir()):
+        if not path.is_file() or not path.name.lower().endswith(('_rate.fits', '_rateints.fits')):
+            continue
+        with fits.open(path) as hdus:
+            header = hdus[0].header.copy()
+            if 'SCI' in hdus:
+                header.update(hdus['SCI'].header)
+        if header.get('INSTRUME', '').upper() != 'NIRSPEC':
+            continue
+        if header.get('EXP_TYPE', '').upper() not in ('NRS_IFU', 'NRS_FIXEDSLIT', 'NRS_MSASPEC'):
+            continue
+        required = ['PROGRAM', 'OBSERVTN', 'VISIT', 'GRATING', 'FILTER', 'DATE-OBS']
+        missing = [key for key in required if not header.get(key)]
+        if missing:
+            raise ValueError(f'{path}: missing grouping metadata {", ".join(missing)}')
+        # Filenames identify paired detector products; unknown naming is kept distinct.
+        identity = re.sub(r'_nrs[12]_', '_nrs_', path.name.lower())
+        identity = identity.replace('_rateints.fits', '_rate.fits')
+        rank = (0 if header.get('DETECTOR', '').upper() == 'NRS1' or '_nrs1_' in path.name.lower() else 1,
+                0 if path.name.lower().endswith('_rate.fits') else 1)
+        if identity not in candidates or rank < candidates[identity][0]:
+            candidates[identity] = (rank, path, header)
+    groups = defaultdict(list)
+    for _, path, header in candidates.values():
+        key = tuple(str(header[k]) for k in
+                    ['DATE-OBS', 'PROGRAM', 'OBSERVTN', 'VISIT', 'GRATING', 'FILTER', 'EXP_TYPE'])
+        groups[key].append(path)
+    if not groups:
+        raise ValueError(f'No NIRSpec RATE or RATEINTS science exposures found in {directory}')
+    return {key: sorted(paths) for key, paths in sorted(groups.items())}
+
+
+def group_output_name(directory, key, fszoom):
+    date, program, observation, visit, grating, filt, mode = key
+    fields = [f'jw{program.zfill(5)}', f'obs{observation.zfill(3)}',
+              f'visit{visit.zfill(3)}', date, f'{grating}-{filt}', mode,
+              'coverage_FSzoom' if fszoom else 'coverage_full']
+    return '_'.join(re.sub(r'[^A-Za-z0-9_.-]+', '-', field) for field in fields) + '.png'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('input', type=Path)
-    parser.add_argument('--output', type=Path, help='PNG path; default beside input')
+    parser.add_argument('input', type=Path, help='NIRSpec exposure or directory of RATE exposures')
+    parser.add_argument('--output', type=Path, help='PNG path for a file; output directory for directory input (default: current working directory)')
     parser.add_argument('--image', type=Path, help='Use any user-supplied 2D celestial-WCS FITS background instead of WISE')
     parser.add_argument('--cache', type=Path, default=Path(__file__).resolve().parent / 'finder_cache')
     parser.add_argument('--size', type=float, help='Square chart width in arcminutes')
     parser.add_argument('--FSzoom', action='store_true', help='Zoom to IFU and adjacent fixed slits, about 100 x 60 arcsec; --size overrides width')
     parser.add_argument('--regions', action='store_true', help='Also write DS9 aperture polygons')
     args = parser.parse_args()
-    footprints, center, automatic_size, target, attitude, header = geometry(args.input)
+    if args.size is not None and (not np.isfinite(args.size) or args.size <= 0):
+        parser.error('--size must be positive and finite')
+    if args.input.is_dir():
+        output_dir = args.output or Path.cwd()
+        if output_dir.suffix.lower() == '.png' or (output_dir.exists() and not output_dir.is_dir()):
+            parser.error('For directory input, --output must be a directory')
+        try:
+            groups = exposure_groups(args.input)
+        except ValueError as error:
+            parser.error(str(error))
+        for key, paths in groups.items():
+            group_args = argparse.Namespace(**vars(args))
+            group_args.input = paths[0]
+            group_args.output = output_dir / group_output_name(args.input, key, args.FSzoom)
+            exposures = [(path, *geometry(path)) for path in paths]
+            render_chart(group_args, exposures=exposures, group_key=key)
+    else:
+        render_chart(args)
+
+
+def render_chart(args, exposures=None, group_key=None):
+    if exposures:
+        _, footprints, center, automatic_size, target, attitude, header = exposures[0]
+    else:
+        footprints, center, automatic_size, target, attitude, header = geometry(args.input)
     if args.FSzoom:
         zoom_names = ['NRS_FULL_IFU', 'NRS_S200A1_SLIT', 'NRS_S200A2_SLIT',
                       'NRS_S400A1_SLIT', 'NRS_S1600A1_SLIT']
@@ -209,12 +335,13 @@ def main():
     size = args.size if args.size is not None else automatic_size
     height = size * .6 if args.FSzoom else size
     if not np.isfinite(size) or size <= 0:
-        parser.error('--size must be positive and finite')
-    output = args.output or args.input.with_name(args.input.stem + '_finder.png')
+        raise ValueError('--size must be positive and finite')
+    output = args.output or Path.cwd() / (args.input.stem + '_finder.png')
     output.parent.mkdir(parents=True, exist_ok=True)
+    display_footprints = coverage_union(exposures, center, args.FSzoom) if exposures else footprints
     # Regions can be useful even when image retrieval fails.
     if args.regions:
-        write_regions(output.with_suffix('.reg'), footprints)
+        write_regions(output.with_suffix('.reg'), display_footprints, frame='icrs' if exposures else 'fk5')
     if args.image:
         data, wcs = image_hdu(args.image)
         cut = Cutout2D(data, center, (height, size) * u.arcmin, wcs=wcs, mode='partial', fill_value=np.nan)
@@ -239,12 +366,16 @@ def main():
                          np.mean(wcs.world_to_pixel(footprints[name])[1][:-1]), reverse=True)
     label_positions = {name: (0.065, y) for name, y in
                        zip(label_order, np.linspace(0.61, 0.39, len(label_order)))}
-    for name, coordinates in footprints.items():
+    labeled = set()
+    for name, coordinates in footprint_parts(display_footprints):
         color = 'cyan' if 'MSA' in name else ('magenta' if 'IFU' in name else 'yellow')
         x, y = wcs.world_to_pixel(coordinates)
         # Narrow fixed slits are only a few display pixels wide in FSzoom;
         # thick outlines hide the background inside their true boundaries.
         ax.plot(x, y, color=color, linewidth=0.4 if args.FSzoom else 1.3)
+        if name in labeled:
+            continue
+        labeled.add(name)
         label = name.replace('NRS_FULL_', '').replace('NRS_', '').replace('_SLIT', '')
         if args.FSzoom:
             if name in central_names:
@@ -293,11 +424,28 @@ def main():
                                       ['V2_REF', 'V3_REF', 'RA_REF', 'DEC_REF', 'ROLL_REF']])
     else:
         matrix = rotations.attitude(0, 0, attitude['RA_V1'], attitude['DEC_V1'], attitude['PA_V3'])
+    row_direction = fixed_slit_row_direction(fid_aperture, matrix, wcs, data.shape)
+    row_origin = np.array([.80, .84])
+    bottom = row_origin - .055 * row_direction
+    top = row_origin + .055 * row_direction
+    ax.annotate('', xy=top, xytext=bottom, xycoords='axes fraction',
+                arrowprops=dict(arrowstyle='-|>', color='yellow', linewidth=2,
+                                mutation_scale=14,
+                                path_effects=[path_effects.Stroke(linewidth=4, foreground='black'),
+                                              path_effects.Normal()]), zorder=10)
+    ax.text(.80, .97, 'Rows increase', transform=ax.transAxes, ha='center', va='center',
+            color='yellow', fontsize=8, zorder=10,
+            bbox=dict(facecolor='black', edgecolor='none', alpha=.65, pad=2))
     fid_ra, fid_dec = rotations.pointing(matrix, fid_aperture.V2Ref, fid_aperture.V3Ref)
     fiducial = SkyCoord(fid_ra, fid_dec, unit='deg')
     fid_text = fiducial.to_string('hmsdms', sep=':', precision=2)
     background_label = args.image.name if args.image else 'WISE W1 (3.4 μm)'
-    ax.set_title(f'NIRSpec overview • {background_label}\n{args.input.name}\n'
+    exposure_label = args.input.name
+    if group_key:
+        date, program, observation, visit, grating, filt, mode = group_key
+        exposure_label = (f'{grating}/{filt} • DATE-OBS: {date} (UTC) • '
+                          f'Observation {observation}, visit {visit} • {len(exposures)} pointings')
+    ax.set_title(f'NIRSpec overview • {background_label}\n{exposure_label}\n'
                  f'S200A1 center (ICRS): {fid_text}', fontsize=10, pad=12)
     fig.text(0.5, 0.025, 'MSA: cyan   IFU: magenta   Fixed slits: yellow',
              ha='center', fontsize=9)
@@ -311,7 +459,17 @@ def main():
         'orientation': 'Mean MSA edges aligned with plot axes; IFU left',
         'fiducial': {'aperture': 'S200A1', 'ra_deg': float(fid_ra), 'dec_deg': float(fid_dec)},
         'size_arcmin': size, 'height_arcmin': height, 'FSzoom': args.FSzoom, 'exposure_type': header.get('EXP_TYPE'),
-        'note': 'Single header attitude; combined-product constituent pointings are not reconstructed.'
+        'note': ('Outer boundaries of constituent IFU and fixed-slit coverage unions; '
+                 'header-derived positions without astrometric registration.' if exposures else
+                 'Single header attitude; combined-product constituent pointings are not reconstructed.'),
+        **({'inputs': [str(e[0].resolve()) for e in exposures],
+            'group': dict(zip(['date_obs', 'program', 'observation', 'visit', 'grating', 'filter', 'exposure_type'], group_key)),
+            'pointings': [{'input': str(e[0].resolve()), 'attitude': e[5],
+                           'dither': e[6].get('PATT_NUM')} for e in exposures],
+            'coverage_vertices_icrs_deg': {
+                name: [[[float(ra), float(dec)] for ra, dec in zip(part.ra.deg, part.dec.deg)]
+                       for part in parts] for name, parts in display_footprints.items()
+                if isinstance(parts, list)}} if exposures else {})
     }, indent=2))
     print(f'Saved {output}')
 

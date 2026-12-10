@@ -62,6 +62,40 @@ def source_background_rows(rows, excluded, center, sigma_columns):
     return (np.abs(np.asarray(rows) - center) - .5 >= radius) & ~excluded, radius
 
 
+def _display_limits(values, error=None):
+    """Central 98% display range, with typical errors and 8% padding.
+
+    Only changes plot limits; rare excursions remain in the plotted data.
+    """
+    values = np.asarray(values, dtype=float)
+    finite = np.isfinite(values)
+    if not finite.any():
+        return None
+    lower, upper = np.percentile(values[finite], [1, 99])
+    typical_error = 0.
+    if error is not None:
+        errors = np.broadcast_to(np.asarray(error, dtype=float), values.shape)
+        valid = finite & np.isfinite(errors) & (errors >= 0)
+        if valid.any():
+            typical_error = float(np.median(errors[valid]))
+    lower, upper = min(0., lower - typical_error), max(0., upper + typical_error)
+    padding = .08 * max(upper - lower, abs(lower), abs(upper), 1.e-12)
+    return float(lower - padding), float(upper + padding)
+
+
+def _gentle_image_norm(values):
+    """Native-SCI gentle asinh, with a robust scale instead of outlier-sensitive STD."""
+    from matplotlib.colors import AsinhNorm
+    values = np.asarray(values, dtype=float)
+    values = values[np.isfinite(values)]
+    high = 1.e-12
+    if values.size:
+        median = np.median(values)
+        sigma = 1.4826 * np.median(np.abs(values - median))
+        high = 2 * max(float(np.percentile(values, 99.5)), float(sigma), high)
+    return AsinhNorm(linear_width=high / 3, vmin=-high / 10, vmax=high)
+
+
 def _save_extraction_plot(outfile, slit, trace, threshold, lo, hi, good,
                           excluded, background_rows, frame, output_unit, clipped):
     """Render the actual extraction masks and spectra without a GUI backend."""
@@ -69,7 +103,6 @@ def _save_extraction_plot(outfile, slit, trace, threshold, lo, hi, good,
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.patches import Patch
     from matplotlib.lines import Line2D
-    from matplotlib.colors import AsinhNorm
     from matplotlib.ticker import MaxNLocator
 
     figure = Figure(figsize=(14, 10), layout='constrained')
@@ -81,21 +114,21 @@ def _save_extraction_plot(outfile, slit, trace, threshold, lo, hi, good,
     data = slit.brightness
     rows = np.arange(data.shape[0])
     pixels, _ = spatial_pixel_mask(slit, clip_nan=0)
-    # Raw-SCI ZScale can be dominated by sky gradients and hide a faint trace.
-    # Use the actual extracted local background and whiten by native ERR for
-    # display only. Fixed symmetric limits keep contrast comparable across files.
-    with np.errstate(divide='ignore', invalid='ignore'):
-        residual = (data - frame.background.to_numpy()[None, :]) / slit.error
-    shown = np.ma.masked_invalid(np.where(pixels, residual, np.nan))
+    # Use the extracted background in native SCI units; ERR whitening changes
+    # the apparent morphology when noise varies strongly with wavelength.
+    signal = data - frame.background.to_numpy()[None, :]
+    valid_strip = good & np.isfinite(signal)
+    norm = _gentle_image_norm(signal[valid_strip])
+    shown = np.ma.masked_invalid(np.where(pixels, signal, np.nan))
     display = image_ax.imshow(shown, origin='lower', aspect='auto', cmap='gray_r',
-                             norm=AsinhNorm(linear_width=.5, vmin=-5., vmax=5.))
+                             norm=norm)
     # Inset colorbar keeps both left-column plot areas the same width.
     colorbar = figure.colorbar(display, cax=image_ax.inset_axes([.025, .07, .02, .28]),
-                              extend='both', ticks=[-5, 0, 5])
-    colorbar.set_label('Residual / ERR', fontsize=8)
+                              extend='both', ticks=[norm.vmin, 0, norm.vmax])
+    colorbar.set_label(f'Residual ({frame.attrs["native_unit"]})', fontsize=8)
     colorbar.ax.tick_params(labelsize=8)
     image_ax.set(xlabel='Spectral column (native S2D grid)', ylabel='Spatial row',
-                 title='2D background-subtracted trace (asinh; ±5 ERR)')
+                 title='2D background-subtracted trace (gentle asinh)')
     artifact_mask = frame.attrs.get('nod_artifact_mask')
     if artifact_mask is not None and artifact_mask.any():
         image_ax.contour(artifact_mask.astype(float), levels=[.5], colors=['hotpink'], linewidths=1.5)
@@ -156,13 +189,9 @@ def _save_extraction_plot(outfile, slit, trace, threshold, lo, hi, good,
     # The 1D extraction uses native S2D columns with wavelength-labelled ticks.
     # Sharing that actual axis aligns every 2D pixel with its extracted bin,
     # preserving PRISM's nonlinear dispersion without resampling the image.
-    signal = data - frame.background.to_numpy()[None, :]
-    valid_strip = good & np.isfinite(signal)
-    values = signal[valid_strip]
-    high = 2 * max(float(np.percentile(values, 99.8)), float(np.std(values)), 1.e-12)
     strip_ax.imshow(np.ma.masked_where(~valid_strip, signal), origin='lower',
                     aspect='auto', cmap='Greys',
-                    norm=AsinhNorm(linear_width=high / 3, vmin=-high / 10, vmax=high))
+                    norm=norm)
     valid_rows = np.flatnonzero(valid_strip.any(axis=1))
     if len(valid_rows):
         strip_ax.set_ylim(valid_rows[0] - .5, valid_rows[-1] + .5)
@@ -175,7 +204,7 @@ def _save_extraction_plot(outfile, slit, trace, threshold, lo, hi, good,
             strip_ax.axhline(edge, color='tab:orange', ls='--', lw=.8)
     if artifact_mask is not None and artifact_mask.any():
         strip_ax.contour(artifact_mask.astype(float), levels=[.5], colors=['hotpink'], linewidths=1.5)
-    strip_ax.set(ylabel='Row', title='Background-subtracted 2D')
+    strip_ax.set(ylabel='Row', title='Background-subtracted 2D (gentle asinh)')
     strip_ax.title.set_fontsize(10)
     strip_ax.tick_params(labelbottom=False, labelsize=8)
     strip_ax.yaxis.set_major_locator(MaxNLocator(nbins=3, integer=True))
@@ -207,6 +236,15 @@ def _save_extraction_plot(outfile, slit, trace, threshold, lo, hi, good,
     background_ax.legend(fontsize=8, loc='upper left')
     background_ax.set(xlabel='Wavelength (µm)', ylabel=f'Background ({frame.attrs["native_unit"]})',
                       title='Local background: measured and subtracted')
+    for ax, values, errors in (
+            (spectrum_ax, flux * factor, error * factor),
+            (background_ax, np.asarray([frame.attrs['raw_background'], frame.background]), None)):
+        limits = _display_limits(values, errors)
+        if limits is not None:
+            ax.set_ylim(*limits)
+            if np.any(np.isfinite(values) & ((values < limits[0]) | (values > limits[1]))):
+                ax.text(.98, .02, 'Outliers outside display range', transform=ax.transAxes,
+                        ha='right', va='bottom', fontsize=8, color='.4')
     blocks = trace.get('blocks_above_3sigma')
     block_text = f'; spectral blocks >3σ: {blocks}' if blocks is not None else ''
     nonflat = frame.attrs['non_flat_percent']

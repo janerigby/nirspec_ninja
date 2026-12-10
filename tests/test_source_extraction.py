@@ -8,9 +8,50 @@ import numpy as np
 import pandas as pd
 from astropy.io import fits
 
-from nirspec_ninja.fixed_slit.source_extraction import extract_source_s2d, smooth_source_background
+from nirspec_ninja.fixed_slit.source_extraction import (
+    extract_source_s2d, smooth_source_background, _display_limits, _gentle_image_norm,
+)
 from nirspec_ninja.pipeline.notebook_workers import run_extract
 from nirspec_ninja.fixed_slit.psf import psf_fwhm_arcsec, convolved_fwhm_arcsec
+
+
+class ExtractionDisplayTests(unittest.TestCase):
+    def test_rare_flux_and_error_outliers_do_not_set_limits(self):
+        flux = np.linspace(1., 2., 1000)
+        error = np.full(1000, .1)
+        flux[0], flux[-1], error[500] = -1.e9, 1.e9, 1.e9
+        original = flux.copy()
+        lower, upper = _display_limits(flux, error)
+        self.assertLess(lower, 0.)
+        self.assertGreater(upper, 2.1)
+        self.assertLess(upper, 3.)
+        self.assertGreater(lower, -1.)
+        np.testing.assert_array_equal(flux, original)
+
+    def test_background_limits_include_both_curves(self):
+        curves = np.array([np.linspace(2., 3., 1000), np.linspace(4., 5., 1000)])
+        curves[0, 0] = 1.e9
+        lower, upper = _display_limits(curves)
+        self.assertLess(lower, 0.)
+        self.assertGreater(upper, 5.)
+        self.assertLess(upper, 6.)
+
+    def test_gentle_stretch_survives_isolated_extreme_pixels(self):
+        values = np.linspace(-1., 3., 10000)
+        baseline = _gentle_image_norm(values)
+        values[0], values[-1] = -1.e12, 1.e12
+        norm = _gentle_image_norm(values)
+        self.assertAlmostEqual(norm.vmax, baseline.vmax, places=2)
+        self.assertAlmostEqual(norm.vmin, -norm.vmax / 10)
+        self.assertAlmostEqual(norm.linear_width, norm.vmax / 3)
+
+    def test_empty_constant_and_nonfinite_displays(self):
+        self.assertIsNone(_display_limits([np.nan, np.inf]))
+        for values in ([], [np.nan, np.inf], [0., 0.], [-2., -2.]):
+            norm = _gentle_image_norm(values)
+            self.assertTrue(np.isfinite([norm.vmin, norm.vmax]).all())
+            self.assertLess(norm.vmin, norm.vmax)
+        self.assertLess(*_display_limits([0., 0.]))
 
 
 class SourceExtractionTests(unittest.TestCase):

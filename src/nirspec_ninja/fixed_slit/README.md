@@ -235,13 +235,16 @@ the 2D image; its wavelength spacing is nonlinear. The background panel uses
 a linear wavelength axis in microns. Coverage is reported in the summary text.
 The spatial profile has spatial row on its vertical axis, shared with the 2D
 image, so the fitted center, aperture, and background rows align horizontally.
-For contrast, the 2D panel displays `(SCI − local background) / ERR` with a
-symmetric asinh stretch spanning −5 to +5 and a linear width of 0.5. The image
-is grayscale: positive signal is darker and negative signal lighter. This display uses the actual
-extracted background; it does not change the extraction or CSV. These pixel
-ratios exclude background uncertainty and resampling covariance and are not
-the detector's corrected significance. A high collapsed-profile significance
-can still correspond to a faint signal in individual spectral pixels.
+Both 2D panels display `SCI − local background` in native SCI units with the
+same gentle asinh stretch: limits −H/10 to H, linear width H/3. H is twice the
+larger of the valid pixels' 99.5th percentile and robust noise scale (1.4826
+times the median absolute deviation), with a small positive floor. Positive
+signal is darker. This keeps isolated extreme pixels from dominating contrast.
+The spectrum and local-background Y limits use the central 98% of finite
+values, include zero, and add 8% padding; the spectrum also includes a typical
+(median) 1-sigma error on each side. Panels flag values outside the display
+range, which can include real narrow lines as well as artifacts. These display
+choices do not change extraction values, uncertainties, or CSVs.
 Labels report corrected significance and threshold, fitted FWHM, aperture
 bounds/clipping, valid-bin coverage, background-row count, and the detector's
 number of spectral blocks above 3 sigma when available. Green background
