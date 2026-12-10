@@ -27,49 +27,8 @@ from astropy.wcs import WCS
 import pysiaf
 from pysiaf.utils import rotations
 
-NAMES = ([f'NRS_FULL_MSA{i}' for i in range(1, 5)] + ['NRS_FULL_IFU'] +
-         [f'NRS_{s}_SLIT' for s in ['S200A1', 'S200A2', 'S400A1', 'S1600A1', 'S200B1']])
-
-
-def geometry(path):
-    with fits.open(path) as hdus:
-        primary = hdus[0].header.copy()
-        if primary.get('INSTRUME', '').upper() != 'NIRSPEC':
-            raise ValueError('Input must identify INSTRUME=NIRSPEC.')
-        # Prefer SCI attitude metadata, falling back to the primary header.
-        header = primary.copy()
-        if 'SCI' in hdus:
-            header.update(hdus['SCI'].header)
-    ref_keys = ['V2_REF', 'V3_REF', 'RA_REF', 'DEC_REF', 'ROLL_REF']
-    if all(k in header for k in ref_keys):
-        attitude = rotations.attitude(*[float(header[k]) for k in ref_keys])
-        source = {k: float(header[k]) for k in ref_keys}
-    elif all(k in header for k in ['RA_V1', 'DEC_V1', 'PA_V3']):
-        attitude = rotations.attitude(0, 0, header['RA_V1'], header['DEC_V1'], header['PA_V3'])
-        source = {k: float(header[k]) for k in ['RA_V1', 'DEC_V1', 'PA_V3']}
-    else:
-        raise ValueError('Missing attitude metadata: need V2_REF/V3_REF/RA_REF/DEC_REF/ROLL_REF '
-                         'or RA_V1/DEC_V1/PA_V3. Supply a constituent exposure with these headers.')
-    siaf = pysiaf.Siaf('NIRSpec')
-    footprints = {}
-    for name in NAMES:
-        # Stored SIAF ideal vertices define the aperture boundaries.
-        v2, v3 = siaf[name].closed_polygon_points('tel', rederive=False)
-        ra, dec = rotations.pointing(attitude, v2, v3)
-        footprints[name] = SkyCoord(ra, dec, unit='deg')
-    all_corners = SkyCoord(np.concatenate([v.ra.deg for v in footprints.values()]),
-                          np.concatenate([v.dec.deg for v in footprints.values()]), unit='deg')
-    anchor = footprints['NRS_FULL_IFU'][0]
-    offsets = all_corners.transform_to(anchor.skyoffset_frame())
-    center = SkyCoord(lon=(offsets.lon.min() + offsets.lon.max()) / 2,
-                      lat=(offsets.lat.min() + offsets.lat.max()) / 2,
-                      frame=anchor.skyoffset_frame()).icrs
-    size = max(np.ptp(offsets.lon.arcmin), np.ptp(offsets.lat.arcmin)) * 1.25
-    target = None
-    if 'TARG_RA' in header and 'TARG_DEC' in header:
-        target = SkyCoord(header['TARG_RA'], header['TARG_DEC'], unit='deg')
-    return footprints, center, size, target, source, header
-
+from nirspec_ninja.pointings import (NAMES, geometry, exposure_set, pointing_groups,
+                                     pointing_records)
 
 def image_hdu(path):
     with fits.open(path) as hdus:
@@ -294,42 +253,6 @@ def target_name(header, override=None):
     return str(override or header.get('TARGNAME') or 'unknown-target').strip() or 'unknown-target'
 
 
-def exposure_set(path):
-    """JWST filename visit-group/sequence/activity identifier, when available."""
-    match = re.match(r'jw\d{11}_(\d{5})_\d{5}_', path.name, re.IGNORECASE)
-    return match[1] if match else None
-
-
-def pointing_groups(exposures, mode='auto', max_separation=1.):
-    """Complete-link groups: no pair of placements exceeds the limit (arcsec).
-
-    Compare sky centers of the IFU and all fixed slits so roll changes also
-    separate groups. Complete linkage prevents a chain of small steps from
-    joining widely separated placements. Input order sets stable output order.
-    """
-    if mode == 'visit':
-        return [exposures]
-    if mode == 'exposure':
-        return [[exposure] for exposure in exposures]
-    if len(exposures) < 2:
-        return [exposures]
-    from scipy.cluster.hierarchy import fcluster, linkage
-    from scipy.spatial.distance import squareform
-    distances = np.zeros((len(exposures), len(exposures)))
-    for name in ['NRS_FULL_IFU'] + [n for n in NAMES if n.endswith('_SLIT')]:
-        vectors = np.array([e[1][name][:-1].cartesian.xyz.value.mean(axis=1) for e in exposures])
-        centers = SkyCoord(ra=np.arctan2(vectors[:, 1], vectors[:, 0]) * u.rad,
-                           dec=np.arctan2(vectors[:, 2], np.hypot(vectors[:, 0], vectors[:, 1])) * u.rad)
-        distances = np.maximum(distances, centers[:, None].separation(centers[None, :]).arcsec)
-    np.fill_diagonal(distances, 0.)
-    labels = fcluster(linkage(squareform(distances, checks=False), method='complete'),
-                      t=max_separation, criterion='distance')
-    groups = {}
-    for label, exposure in zip(labels, exposures):
-        groups.setdefault(int(label), []).append(exposure)
-    return list(groups.values())
-
-
 def group_output_name(directory, key, fszoom, target=None, pointing=None):
     date, program, observation, visit, grating, filt, mode = key
     fields = [f'jw{program.zfill(5)}', f'obs{observation.zfill(3)}',
@@ -374,25 +297,19 @@ def main():
             parser.error(str(error))
         for key, paths in groups.items():
             exposures = [(path, *geometry(path)) for path in paths]
-            # Different named targets must never silently share a finder chart.
-            targets = defaultdict(list)
-            for exposure in exposures:
-                targets[target_name(exposure[6])].append(exposure)
-            index = 0
-            for members in targets.values():
-                for subset in pointing_groups(members, args.pointing_grouping, args.pointing_separation):
-                    index += 1
-                    sets = sorted({value for e in subset if (value := exposure_set(e[0]))})
-                    pointing = f'p{index:02d}' + ('_' + '-'.join(sets) if sets else '')
-                    group_args = argparse.Namespace(**vars(args))
-                    group_args.input = subset[0][0]
-                    group_args.pointing_label = pointing
-                    dates = sorted({str(e[6]['DATE-OBS']) for e in subset})
-                    subset_key = (dates[0], *key[1:])
-                    group_args.output = output_dir / group_output_name(
-                        args.input, subset_key, args.FSzoom, target_name(subset[0][6], args.target_name),
-                        pointing)
-                    render_chart(group_args, exposures=subset, group_key=subset_key)
+            for record in pointing_records(exposures, args.pointing_grouping, args.pointing_separation):
+                subset = record['exposures']
+                group_args = argparse.Namespace(**vars(args))
+                group_args.input = subset[0][0]
+                group_args.pointing_label = record['label']
+                group_args.pointing_id = record['id']
+                group_args.fs_directory = record['fs_directory']
+                subset_key = (record['date'], *key[1:])
+                suffix = 'coverage_FSzoom' if args.FSzoom else 'coverage_full'
+                prefix = (re.sub(r'[^A-Za-z0-9_.-]+', '-', args.target_name) + '_'
+                          if args.target_name else '')
+                group_args.output = output_dir / f"{prefix}{record['id']}_{key[-1]}_{suffix}.png"
+                render_chart(group_args, exposures=subset, group_key=subset_key)
     else:
         render_chart(args)
 
@@ -532,8 +449,9 @@ def render_chart(args, exposures=None, group_key=None):
     if group_key:
         date, program, observation, visit, grating, filt, mode = group_key
         exposure_label = (f'{grating}/{filt} • DATE-OBS: {date} (UTC) • '
-                          f'Observation {observation}, visit {visit} • {len(exposures)} exposures')
+                          f'PID {program} • Observation {observation}, visit {visit} • {len(exposures)} exposures')
         exposure_label += f"\nPointing {getattr(args, 'pointing_label', '')}"
+        exposure_label += f"\nFS products: {getattr(args, 'fs_directory', '')}"
     ax.set_title(f'{chart_target} • NIRSpec overview • {background_label}\n{exposure_label}\n'
                  f'S200A1 center (ICRS): {fid_text}', fontsize=10, pad=12)
     fig.text(0.5, 0.025, 'MSA: cyan   IFU: magenta   Fixed slits: yellow',
@@ -556,8 +474,11 @@ def render_chart(args, exposures=None, group_key=None):
         **({'inputs': [str(e[0].resolve()) for e in exposures],
             'target_name': chart_target,
             'pointing_group': getattr(args, 'pointing_label', None),
+            'pointing_id': getattr(args, 'pointing_id', None),
+            'fs_directory': getattr(args, 'fs_directory', None),
             'pointing_grouping': getattr(args, 'pointing_grouping', 'auto'),
             'pointing_separation_arcsec': getattr(args, 'pointing_separation', 1.),
+            'pointing_time_gap_days': 2.,
             'exposure_sets': sorted({value for e in exposures if (value := exposure_set(e[0]))}),
             'dates_obs': sorted({str(e[6]['DATE-OBS']) for e in exposures}),
             'group': dict(zip(['date_obs', 'program', 'observation', 'visit', 'grating', 'filter', 'exposure_type'], group_key)),

@@ -299,16 +299,19 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
             not np.isfinite(prism_smoothing_um) or prism_smoothing_um <= 0):
         raise ValueError('PRISM smoothing scale must be positive and finite')
     selections = {}
+    def reduction_name():
+        root = Path(fs_root)
+        return root.parent.parent.parent.name if root.parent.name == 'pointings' else root.parent.name
     def selection(grating):
         key = str(grating).upper()
         if key not in selections:
-            selections[key] = read_crowding_notes(crowding_notes, ROOT.parent.name, grating=key,
+            selections[key] = read_crowding_notes(crowding_notes, reduction_name(), grating=key,
                                                   fallback_target=target)
             marks, _ = selections[key]
             if crowding_notes is not None:
                 good_names = [name for name in GRADIENT_SLITS if good_slit_mark(marks.get(name))]
                 bad_names = [name for name in GRADIENT_SLITS if marks.get(name) is False]
-                print(f'Crowding selection {ROOT.parent.name}/{key}: good={good_names}, DO NOT USE={bad_names}', flush=True)
+                print(f'Crowding selection {reduction_name()}/{key}: good={good_names}, DO NOT USE={bad_names}', flush=True)
         return selections[key]
     ROOT, OUT = Path(fs_root), Path(output_dir)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -335,7 +338,7 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
         print(f'No eligible L3 S2Ds for {target}: no gradient plot produced')
         return None
     override_path = OUT / 'FS_bkg_override.txt'
-    created = create_bkg_override(override_path, ROOT.parent.name,
+    created = create_bkg_override(override_path, reduction_name(),
                                   [fits.getheader(p)['GRATING'] for p in all_candidates])
     print(f'{"Created" if created else "Preserved"} background override table: {override_path.resolve()}', flush=True)
     if use_bkg_override is True or (use_bkg_override is None and crowding_notes is None):
@@ -558,7 +561,7 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
             np.savetxt(spectrum_path, np.column_stack((wave, filled, interpolated.astype(int))),
                        delimiter=',', header='wavelength_um,median_bkg_MJy_sr,interpolated', comments='')
             spectrum_path.with_suffix('.json').write_text(json.dumps(dict(
-                object_directory=ROOT.parent.name, product_target=target,
+                object_directory=reduction_name(), product_target=target,
                 grating=configuration[0], filter=configuration[1], units='MJy/sr',
                 wavelength_units='micron', contributing_slits=[name for name, _, _ in spectra],
                 smoothing='robust cubic spline' if smoothing_um is not None else 'PRISM unchanged; PCHIP gap interpolation',
@@ -646,7 +649,7 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
         for axis in group[1:]:
             axis.sharey(group[0])
         group[0].set_ylim(lower - padding, upper + padding)
-    figure.suptitle(f'{ROOT.parent.name} — fixed-slit gradient diagnostics',
+    figure.suptitle(f'{reduction_name()} — fixed-slit gradient diagnostics',
                     fontsize=18, fontweight='bold')
     figure.tight_layout(rect=(0, 0, 1, .95))
     figure.savefig(OUT / 'L2_L3_spatial_gradients.png', dpi=150)
@@ -664,7 +667,7 @@ def make_fs_gradient_report(fs_root, output_dir, target, crowding_notes=None, jb
             row = {key: record.get(key, '') for key in columns}
             row.update({key: metric.get(key, '') for key in
                         ['trace_masked', 'baseline_MJy_sr', 'peak_departure_MJy_sr', 'peak_fraction', 'window_rows']})
-            row.update(target=target, object_directory=ROOT.parent.name,
+            row.update(target=target, object_directory=reduction_name(),
                        human_value={'good': 1, 'bad': 0, 'whole_slit': -1}.get(record.get('human_mark'), ''),
                        non_flatness_percent='' if fraction is None else 100 * fraction,
                        status=metric.get('status', record.get('status', 'unavailable')),

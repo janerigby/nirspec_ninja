@@ -10,6 +10,7 @@ requires-python = ">=3.11"
 dependencies = ["jwst>=3.0.0", "numpy", "astropy", "gwcs", "stdatamodels", "scipy", "matplotlib", "pandas", "pysiaf", "astroquery", "requests", "shapely>=2"]
 
 [project.scripts]
+nirspec-leggos-fs = "nirspec_ninja.pipeline.leggos_fs:main"
 nirspec-leggos-fs-background-cubes = "nirspec_ninja.pipeline.leggos_fs_background_cubes:main"
 nirspec-leggos-targets = "nirspec_ninja.pipeline.leggos_targets:main"
 nirspec-leggos-extract-fs-sources = "nirspec_ninja.pipeline.leggos_extract_fs_sources:main"

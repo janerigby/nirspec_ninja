@@ -181,6 +181,8 @@ class DirectoryFinderTests(unittest.TestCase):
             meta = json.loads(outputs[0].with_suffix('.json').read_text())
             self.assertEqual(len(meta['inputs']), 2)
             self.assertEqual(meta['group']['date_obs'], '2024-02-27')
+            self.assertEqual(meta['fs_directory'], 'FS/pointings/' + meta['pointing_id'])
+            self.assertTrue(outputs[0].name.startswith(meta['pointing_id'] + '_'))
             self.assertEqual(len(meta['coverage_vertices_icrs_deg']), 5)
             regions = outputs[0].with_suffix('.reg').read_text()
             self.assertNotIn('S200B1', regions)

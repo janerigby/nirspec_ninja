@@ -485,11 +485,14 @@ def run_fixed_slit_pipeline(target, output_path, rate_files, cores2use=4,
                             runspec2=True, runspec3=True, runextract=True,
                             rungradients=True, fs_crowding_notes=None,
                             runsources=True, source_significance_threshold=4.,
-                            keep_source_intermediates=False, fs_root=None):
+                            keep_source_intermediates=False, fs_root=None,
+                            pointing_grouping='auto', pointing_separation=1.,
+                            _pointing_subset=False, _pointing_base_root=None):
     """Independent fixed-slit stages alongside the existing IFU reduction.
 
-    Shared rates stay in L2a/sci. FITS products are FS/L2b and FS/L3;
-    slit-median background-assessment CSVs go to FS/extracted_bkg.
+    Shared rates stay in L2a/sci and original CALs in FS/L2b. Downstream
+    products live under FS/pointings/<finder-pointing-id>/, with separate
+    L3, extracted_bkg, sources and diagnostics directories per placement.
     No IFU cleaning thresholds, cube settings or background subtraction are
     applied to this branch. Extraction matches the notebook's clip_nan=5.
     """
@@ -513,6 +516,24 @@ def run_fixed_slit_pipeline(target, output_path, rate_files, cores2use=4,
             return []
     else:
         cal_files = sorted(str(p) for p in l2b.glob('*_cal.fits'))
+    if cal_files and not _pointing_subset:
+        from nirspec_ninja.pointings import plan_pointings, prepare_pointing_roots
+        attitude_files = rate_files or sorted((Path(output_path) / 'L2a' / 'sci').glob('*_rate.fits'))
+        records = plan_pointings(cal_files, pointing_grouping, pointing_separation,
+                                 attitude_files=attitude_files)
+        roots = prepare_pointing_roots(fs_root, records, pointing_grouping,
+                                      pointing_separation, base_root=_pointing_base_root)
+        outputs = []
+        for record, root in zip(records, roots):
+            print(f"FS pointing {record['id']}: {root}", flush=True)
+            outputs.extend(run_fixed_slit_pipeline(
+                target, output_path, [], cores2use=cores2use, runspec2=False,
+                runspec3=runspec3, runextract=runextract, rungradients=rungradients,
+                fs_crowding_notes=fs_crowding_notes, runsources=runsources,
+                source_significance_threshold=source_significance_threshold,
+                keep_source_intermediates=keep_source_intermediates,
+                fs_root=root, _pointing_subset=True))
+        return outputs
     if runspec3:
         if not cal_files:
             raise FileNotFoundError(f'Fixed-slit Spec3 requires calibrations in {l2b}')
@@ -539,6 +560,14 @@ def run_fixed_slit_pipeline(target, output_path, rate_files, cores2use=4,
             products = sorted(str(p) for p in l3.glob(product + '_*_s2d.fits'))
             if not products:
                 raise FileNotFoundError(f'Fixed-slit Spec3 produced no S2D for {product}')
+            pointing_metadata = fs_root / 'pointing.json'
+            if pointing_metadata.exists():
+                import json
+                placement = json.loads(pointing_metadata.read_text())
+                for filename in products:
+                    with fits.open(filename, mode='update') as hdus:
+                        hdus[0].header['FSPOINT'] = placement['id']
+                        hdus[0].header['FSDIR'] = placement['fs_directory']
             s2d_files.extend(products)
     else:
         s2d_files = sorted(str(p) for p in l3.glob('*_s2d.fits'))
@@ -549,7 +578,8 @@ def run_fixed_slit_pipeline(target, output_path, rate_files, cores2use=4,
     if runsources:
         from nirspec_ninja.pipeline.leggos_extract_fs_sources import extract_leggos_sources
         extract_leggos_sources(cal_files, fs_root / 'sources', source_significance_threshold,
-                               keep_intermediates=keep_source_intermediates)
+                               keep_intermediates=keep_source_intermediates,
+                               _pointing_subset=True)
     if runextract:
         if not s2d_files:
             raise FileNotFoundError(f'Fixed-slit extraction requires S2D products in {l3}')
@@ -623,7 +653,8 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
                  output_target=None, fs_crowding_notes=None, background_source='expected',
                  reuse_calibrated=False, runfs_sources=True,
                  source_significance_threshold=4., keep_source_intermediates=False,
-                 epoch_assignments=None, rebuild_nobg=False, background_provider=None):
+                 epoch_assignments=None, rebuild_nobg=False, background_provider=None,
+                 pointing_grouping='auto', pointing_separation=1.):
     '''
     runspec3_PRISM == use non-linear wavelength solution for prism observations
         only runs the prism data through spec3 pipeline (things break trying to do all data here)
@@ -637,9 +668,11 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
         keeps both NOBG and FSBGSUB cubes, and disables legacy run_bgsub.
     fs_background_gap_policy = flag uncovered pixels ("flag") or withhold cubes ("withhold")
     runfs_tracefinding = legacy screening flag; saved-CSV subtraction uses the diagnostics' stored decisions
-    runfs_gradients = save L2/L3 spatial-gradient comparisons under FS/diagnostics
+    runfs_gradients = save spatial-gradient comparisons under each FS pointing's diagnostics
     runfs_sources = extract discrete sources from original FS/L2b CALs (default True),
-        updating FS/sources/SLIT_GRATING_FILTER; source_significance_threshold defaults to 4 sigma.
+        updating FS/pointings/<id>/sources/SLIT_GRATING_FILTER; threshold defaults to 4 sigma.
+    pointing_grouping/pointing_separation = finder-compatible auto/visit/exposure grouping,
+        with a default maximum pairwise separation of 1 arcsec.
     keep_source_intermediates = retain source-only FITS and artifact reports (default False).
     fs_crowding_notes = optional path to a target/slit 0/1 table (FS_crowding_notes.txt);
         marked-bad slits are labeled DO NOT USE and excluded from candidate background medians;
@@ -886,6 +919,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
             fs_crowding_notes=fs_crowding_notes,
             runsources=runfs_sources, source_significance_threshold=source_significance_threshold,
             keep_source_intermediates=keep_source_intermediates,
+            pointing_grouping=pointing_grouping, pointing_separation=pointing_separation,
         )
         if runfs_spec3 or runfs_gradients:
             from nirspec_ninja.pipeline.epochs import plan_epochs, prepare_epoch_fs, write_epoch_table
@@ -893,7 +927,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
             if ifu_cals:
                 rows = plan_epochs(ifu_cals, epoch_assignments)
                 write_epoch_table(rows, Path(output_path) / 'background_epochs.csv')
-                prepare_epoch_fs(target, output_path, rows)
+                prepare_epoch_fs(target, output_path, rows, pointing_grouping, pointing_separation)
                 if runfs_background and background_provider is None and any(r['method'] == 'detector' for r in rows):
                     raise RuntimeError('Epoch FS diagnostics prepared. Review the dated background '
                                        'curves, then run leggos_fs_background_cubes to apply them.')

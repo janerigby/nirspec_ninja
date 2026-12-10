@@ -41,9 +41,13 @@ def main(argv=None):
     parser.add_argument('--no-fs-sources', action='store_true', help='Skip the default discrete-source extraction stage')
     parser.add_argument('--keep-source-intermediates', action='store_true',
                         help='Retain source-only FITS and per-position artifact reports')
+    parser.add_argument('--pointing-grouping', choices=['auto', 'visit', 'exposure'], default='auto')
+    parser.add_argument('--pointing-separation', type=float, default=1., metavar='ARCSEC')
     args = parser.parse_args(argv)
     if args.cores < 1:
         parser.error('--cores must be positive')
+    if not 0 < args.pointing_separation < float('inf'):
+        parser.error('--pointing-separation must be positive and finite')
     start_time = time.monotonic()
     jobs = [(pid, output_target, target, roots) for pid in dict.fromkeys(args.pids)
             for output_target, (target, roots) in discover_targets(args.input_root / f'PID{pid}').items()]
@@ -71,6 +75,7 @@ def main(argv=None):
             runfs_gradients=True,
             runfs_sources=not args.no_fs_sources,
             keep_source_intermediates=args.keep_source_intermediates,
+            pointing_grouping=args.pointing_grouping, pointing_separation=args.pointing_separation,
         )
 
     if args.dry_run:

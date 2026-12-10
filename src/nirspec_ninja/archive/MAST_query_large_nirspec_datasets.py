@@ -45,8 +45,8 @@ filter_choices = [
 ]
 
 # Scientific selection settings.
-myfilter_grating_combo = filter_choices[1]  # set to [0] for prism!!!
-minexptime = 2000
+myfilter_grating_combo = filter_choices[0]  # set to [0] for prism!!!
+minexptime = 500.
 earliest_release_time = 2022.5
 mingal_lat = 20.0 
 TARGET_TYPE = "EITHER"   # Choose "FIXED", "MOVING", or "EITHER".

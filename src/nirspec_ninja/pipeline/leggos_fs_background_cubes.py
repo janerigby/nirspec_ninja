@@ -61,7 +61,11 @@ def main(argv=None):
                         help='Rebuild unsubtracted cubes after changing CAL inputs or cube settings')
     parser.add_argument('--prepare-epoch-backgrounds', action='store_true',
                         help='Build dated FS S2Ds, extraction and diagnostics only; review curves before cube subtraction')
+    parser.add_argument('--pointing-grouping', choices=['auto', 'visit', 'exposure'], default='auto')
+    parser.add_argument('--pointing-separation', type=float, default=1., metavar='ARCSEC')
     args = parser.parse_args(argv)
+    if not 0 < args.pointing_separation < float('inf'):
+        parser.error('--pointing-separation must be positive and finite')
     if any(not 0 < resolution < float('inf') for resolution in args.cube_resolutions):
         parser.error('cube resolutions must be positive finite values')
 
@@ -87,7 +91,8 @@ def main(argv=None):
         rows = plan_epochs(sorted((reduced / 'L2b' / 'sci').glob('*_cal.fits')), assignments)
         plans[name] = rows
         for row in rows:
-            directory = background_directory(reduced / 'FS', row)
+            directory = (reduced / 'FS' / 'pointings' if args.prepare_epoch_backgrounds else
+                         background_directory(reduced / 'FS', row))
             row.update(target=name, background=str(directory / f'{row["grating"]}_{row["filter"]}_smoothed_bkg.csv'))
             table.append(row)
             print(f'{name}: {row["grating"]}/{row["filter"]} {row["sequence"]} '
@@ -99,7 +104,8 @@ def main(argv=None):
     if args.prepare_epoch_backgrounds:
         if not args.dry_run:
             for name, target in jobs:
-                prepare_epoch_fs(target, args.output_root / name, plans[name])
+                prepare_epoch_fs(target, args.output_root / name, plans[name],
+                                 args.pointing_grouping, args.pointing_separation)
         print('Dry run: dated FS products would be prepared; no reductions started.' if args.dry_run else
               'Epoch FS preparation complete; review dated diagnostics before cube subtraction.')
         return

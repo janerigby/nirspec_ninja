@@ -8,8 +8,11 @@ from pathlib import Path
 def discover_jobs(root):
     """Infer product target names, preserving separate target/position folders."""
     jobs = []
-    candidates = set(root.glob('**/FS/L3')) | set(root.glob('**/FS/????-??-??/L3'))
+    candidates = (set(root.glob('**/FS/L3')) | set(root.glob('**/FS/????-??-??/L3')) |
+                  set(root.glob('**/FS/pointings/*/L3')))
     for l3 in sorted(candidates):
+        if (l3.parent / 'pointing_groups.json').exists() or (l3.parent / 'pointings').is_dir():
+            continue  # Legacy combined products must not re-enter diagnostics.
         names = {p.name.removeprefix('Level3_').split('_FS_', 1)[0]
                  for p in l3.glob('Level3_*_FS_*_s2d.fits')}
         if not names:
@@ -21,6 +24,8 @@ def discover_jobs(root):
 
 
 def reduced_name(fs):
+    if fs.parent.name == 'pointings':
+        return fs.parent.parent.parent.name
     return fs.parent.name if fs.name == 'FS' else fs.parent.parent.name
 
 

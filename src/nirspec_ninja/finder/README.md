@@ -72,14 +72,17 @@ not reconstructed.
 
 Groups share program, observation, visit, grating, filter and exposure type.
 Separate visits remain separate even on the same date; crossing UTC midnight
-does not split a visit or pointing group. Required grouping metadata must
+does not split a pointing group. A gap strictly greater than two days between
+consecutive exposure intervals starts a new group, even at the same sky placement.
+EXPSTART/EXPEND provide precise timing; DATE-OBS/TIME-OBS are the fallback.
+Required grouping metadata must
 be present. Within each group, `auto` makes a separate chart for each cluster
 of nearby placements. No pair within a cluster may differ by more than 1 arcsec
 in the sky centers of the IFU or any fixed slit. This includes roll-induced
 shifts and prevents a chain of small dithers from combining distant placements.
 The 1-arcsec threshold is a configurable plotting choice, not an observing-mode
 definition. `--pointing-separation ARCSEC` changes it; `--pointing-grouping visit`
-combines all placements, while `--pointing-grouping exposure` makes one chart
+combines placements within each time block, while `--pointing-grouping exposure` makes one chart
 per selected exposure. Different header target names remain separate.
 
 For IFU observations, fixed slits show the exterior of the geometric
@@ -101,16 +104,22 @@ target, program, observation, visit, UTC date, grating/filter, mode, pointing
 group and view, for example:
 
 ```text
-SGAS2111_jw04125_obs022_visit001_2024-06-20_PRISM-CLEAR_NRS_IFU_p01_03101_coverage_FSzoom.png
+SGAS2111_jw04125_obs022_visit001_2024-06-20_PRISM-CLEAR_p01_03101_NRS_IFU_coverage_FSzoom.png
 ```
 
-The target prefix comes from `TARGNAME`, or `--prefix` when supplied;
+The canonical pointing ID comes from `TARGNAME` and the observing metadata;
 missing names use `unknown-target`. Unsafe filename characters become hyphens.
+`--prefix` adds a display prefix without changing the canonical ID or FS path.
 Pointing groups are numbered deterministically in input filename order, with
 the JWST exposure-set identifiers appended when available (`03101` above).
 Group numbers may change if the input selection or grouping threshold changes.
-Chart titles include the target, pointing group, `DATE-OBS`, observation and visit.
-Groups crossing midnight show only their first UTC date in filenames
+Chart titles include the target, pointing group, `DATE-OBS`, observation and visit,
+and the matching `FS/pointings/<id>` directory relative to the target reduction.
+The filename starts with that same directory ID (followed by mode and view).
+JSON `pointing_id` and `fs_directory` provide the mapping without parsing titles.
+Use the same input exposure selection and grouping settings for finders and FS.
+Dates use the first UTC date of the target/visit/configuration time block, so
+midnight alone does not change directory IDs. Groups crossing midnight show that date in filenames
 and titles. JSON `group.date_obs` is the first date; `dates_obs` lists all
 contributing UTC dates.
 JSON files record grouping settings, exposure-set identifiers, and all
@@ -127,7 +136,7 @@ removed automatically.
 | `--image PATH` | Use a local celestial-WCS FITS image instead of WISE. |
 | `--output PATH` | PNG path for a file input, output directory for directory input. Defaults to the current working directory; single-file charts use `<target>_<input_stem>_finder.png`. |
 | `--prefix NAME` | Override header `TARGNAME` for filename prefixes and chart titles; `--target-name` is an alias. |
-| `--pointing-grouping auto\|visit\|exposure` | Nearby pointing groups (default), one combined chart per visit/mode group, or one per exposure. |
+| `--pointing-grouping auto\|visit\|exposure` | Nearby pointing groups (default), one combined chart per visit/mode/time block, or one per exposure. |
 | `--pointing-separation ARCSEC` | Maximum pairwise placement separation within an automatic group; default 1 arcsec. |
 | `--regions` | Also write DS9 aperture polygons to a `.reg` file. |
 | `--fixed-slit-outlines auto\|merged\|individual` | Directory fixed-slit outlines. Default `auto`: merged for IFU observations, individual for MSA. IFU footprints remain merged. |

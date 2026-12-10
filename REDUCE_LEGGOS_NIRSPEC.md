@@ -219,16 +219,97 @@ Key products for each target/position are:
   L3/                # IFU cubes: *_s3d.fits
   FS/
     L2b/             # fixed-slit Spec2 products
-    L3/              # fixed-slit combined S2Ds
-    extracted_bkg/   # slit-median CSV spectra for diffuse-background assessment
-    diagnostics/     # plots, selection table, and candidate background curves
-    sources/         # discrete-source spectra and plots, grouped by slit/configuration
+    pointing_groups.json  # settings, canonical IDs and original CAL membership
+    pointings/<id>/       # same ID as the finder filename and chart header
+      pointing.json       # this placement's membership and FS directory
+      L2b/                # links to original CALs and exposure S2Ds
+      L3/                 # S2Ds combining only this placement's dithers
+      extracted_bkg/      # spatial-median spectra from those S2Ds
+      diagnostics/        # independent plots and candidate background curves
+      sources/            # discrete sources, grouped further by slit/configuration
 ```
+
+FS placement grouping uses the same geometry and complete-link clustering as the
+finder: default `auto`, with no pair of IFU/fixed-slit centers more than 1 arcsec
+apart. Large moves and roll changes separate; nearby dithers stay together.
+Visits, named targets and grating/filter configurations remain separate.
+A gap strictly greater than two days between consecutive exposure intervals
+forces a new pointing, even for identical placements and in `visit` mode.
+Crossing midnight alone does not split a pointing. Precise EXPSTART/EXPEND
+timing is preferred, with DATE-OBS/TIME-OBS as the fallback.
+`--pointing-grouping auto|visit|exposure` and `--pointing-separation ARCSEC` are
+available on the target launcher and standalone source command; Python callers
+use `pointing_grouping` and `pointing_separation` on `run_pipeline` or
+`run_fixed_slit_pipeline`. Generate finders with the same settings and exposure
+selection. Matching RATE attitudes are preferred; original CAL attitudes are
+used when RATEs are unavailable.
+
+For example, the finder
+`Target_jw04125_obs022_visit001_2024-02-27_PRISM-CLEAR_p01_03101_NRS_IFU_coverage_FSzoom.png`
+labels its FS products as
+`FS/pointings/Target_jw04125_obs022_visit001_2024-02-27_PRISM-CLEAR_p01_03101/`.
+Finder JSON records `pointing_id` and `fs_directory`; combined S2D primary FITS
+headers record `FSPOINT` and `FSDIR`. Display-only finder prefixes do not change
+that directory ID. Dates use the first date of the target/visit/configuration time block.
+
+Rerunning with the same membership reuses these directories. If the input
+selection or grouping settings change, archive the affected pointing directories
+and `pointing_groups.json` before regrouping. Original `FS/L2b` CALs are retained.
+Older combined `FS/L3` products are retained but excluded from pointing processing
+and diagnostic discovery after a pointing plan exists. Rerunning extraction
+without Spec3 requires existing S2Ds in each pointing's `L3`, rather than using
+older combined S2Ds.
+
+Epoch preparation also writes products to these canonical pointing directories;
+dated directories retain their epoch membership manifests and linked inputs.
+Background curves are measured separately for each pointing. An epoch with one
+pointing per configuration can use that pointing's saved background curve.
+For multiple pointings in one epoch/configuration, IFU background application
+requires an explicit reviewed `background_provider`; it does not automatically
+average the curves or reuse the old combined background.
 
 A RATE is a count-rate image; a CAL is a calibrated exposure; an S2D is a
 rectified two-dimensional slit spectrum; an S3D is a cube with two spatial
 coordinates and one wavelength coordinate. Inspect cleaning/artifact reports as
 well as the final products before using the data for science.
+
+### Rebuild the complete fixed-slit branch
+
+Use the LEGGOS FS launcher from your JWST Python environment:
+
+```bash
+python -u -m nirspec_ninja.pipeline.leggos_fs
+```
+
+It discovers target/position directories from their existing `L2a/sci/*_rate.fits`
+without requiring IFU CALs. It reruns FS Spec2, builds the pointing-separated
+S2Ds, measures background spectra and diagnostics, identifies discrete sources,
+and extracts them. Detector1 and IFU processing are not run.
+The default reduction root is `leggos.dir_outputdata`; use `--output-root PATH`
+to select another root, `--targets NAME ...` for selected target directories,
+and `--cores N` to control FS Spec2 workers. `--pids PID ...` filters input
+PROGRAM headers. Run with `--dry-run` first to list inputs and stages.
+
+To remake downstream products using original FS CALs without repeating Spec2:
+
+```bash
+python -u -m nirspec_ninja.pipeline.leggos_fs --reuse-calibrated
+```
+
+The launcher prints job counts and progress, rejects an empty input selection,
+and writes `leggos_fs_summary.json` in the reduction root. Failed targets are
+reported while other targets continue, and any failure makes the command exit
+unsuccessfully. In tcsh, capture both output streams with:
+
+```tcsh
+python -u -m nirspec_ninja.pipeline.leggos_fs |& tee leggos_fs.log
+```
+
+After installing/updating package entry points, `nirspec-leggos-fs` is the
+equivalent console command. `--crowding-notes PATH` selects a human slit table;
+by default the launcher uses `Aperture_placement/FS_crowding_notes.txt` beside
+the reduction root when present. Source significance defaults to 4 sigma and
+can be changed with `--source-significance-threshold`.
 
 ### Run only discrete-source extraction on existing reductions
 
@@ -268,13 +349,14 @@ aperture flux; total-flux extrapolation is disabled. Statistical errors include
 the measured background noise where available, but exclude background systematic
 uncertainty. Review these warnings before interpreting the spectrum.
 
-Outputs go directly into `<target-or-position>/FS/sources/<SLIT>_<GRATING>_<FILTER>/`,
-for example `FS/sources/S200A2_G235M_F170LP/`, with spectra and plots directly
+Outputs go into `<target-or-position>/FS/pointings/<id>/sources/<SLIT>_<GRATING>_<FILTER>/`,
+for example `FS/pointings/<id>/sources/S200A2_G235M_F170LP/`, with spectra and plots directly
 inside that directory. There are no timestamp or random suffix directories.
 Visit and detector remain in filenames and metadata, preserving distinct spectra
 when more than one visit/detector shares a slit/configuration. Reruns update matching
 products and remove a group's old spectrum/plot if it is now skipped.
-A single `FS/sources/source_extraction_summary.json` records detection and skip details. Intermediate
+Each pointing has a `sources/source_extraction_summary.json` recording detection and skip details.
+The standalone source command also writes an aggregate `FS/sources/source_extraction_summary.json`. Intermediate
 rectified FITS and per-position JSON reports are discarded by default. Add
 `--keep-intermediates` to the source-only command to retain them for debugging;
 the full-target launcher uses `--keep-source-intermediates`, and Python calls
@@ -318,7 +400,7 @@ inspection example, not a universal slit exclusion.
 For every target or position, open:
 
 ```text
-<REDUCED_ROOT>/<target-or-position>/FS/diagnostics/L2_L3_spatial_gradients.png
+<REDUCED_ROOT>/<target-or-position>/FS/pointings/<id>/diagnostics/L2_L3_spatial_gradients.png
 ```
 
 Compare the spatial profiles and individual spectra with the finder and S2Ds.
@@ -381,7 +463,7 @@ the result: these defaults do not establish an optimal scale for every object.
 Dashed black segments indicate inferred gaps; there is no extrapolation beyond
 measured wavelength coverage.
 
-The files in `FS/diagnostics/` include:
+The files in each `FS/pointings/<id>/diagnostics/` include:
 
 - `GRATING_FILTER_smoothed_bkg.csv`: fitted black curve in MJy/sr, used for
   subtraction; columns are `wavelength_um,median_bkg_MJy_sr,interpolated`.
@@ -445,9 +527,9 @@ analysis.
 | --- | --- |
 | `L3/*NOBG*_s3d.fits` | Regenerated unsubtracted IFU cubes. |
 | `L3/*FSBGSUB*_s3d.fits` | Fixed-slit-background-subtracted IFU cubes. |
-| `FS/diagnostics/*_smoothed_bkg.csv` | Original fitted backgrounds used as inputs. |
-| `FS/sources/<SLIT>_<GRATING>_<FILTER>/` | Discrete-source CSVs and diagnostic plots; intermediate products only when requested. |
-| `FS/sources/source_extraction_summary.json` | Detection, warnings and extraction status for each source group. |
+| `FS/pointings/<id>/diagnostics/*_smoothed_bkg.csv` | Original fitted backgrounds used as inputs. |
+| `FS/pointings/<id>/sources/<SLIT>_<GRATING>_<FILTER>/` | Discrete-source CSVs and diagnostic plots; intermediate products only when requested. |
+| `FS/pointings/<id>/sources/source_extraction_summary.json` | Detection, warnings and extraction status for each source group. |
 | `FS/background/<reference-cube-name>/*_background.csv` and `.fits` | Per-exposure background products evaluated on the cube's wavelength grid. |
 | `FS/background/background_report.txt` and `.json` | Source curves, coverage, input exposures, and subtraction status. |
 
@@ -471,7 +553,7 @@ background changes.
   the current packaged `leggos_fs_background_cubes` discovers existing CALs.
 - **A crowding-notes file is missing:** use `--use-bkg-overrides` when you intend
   to use the local reviewed tables.
-- **No fitted background is found:** check `FS/diagnostics/`, not just
+- **No fitted background is found:** check the matching `FS/pointings/<id>/diagnostics/`, not just
   `FS/background/`, and confirm that step 9 produced a curve for every IFU
   grating/filter configuration. No usable selected sky can make a curve unavailable.
 - **Changes seem ignored:** start a new Python process after editing code, and
