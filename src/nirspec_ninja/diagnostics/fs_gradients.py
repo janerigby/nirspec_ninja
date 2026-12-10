@@ -272,7 +272,7 @@ def background_smoothing_for_grating(grating, wave, values, *,
     return grating_smoothing_um if grating_smoothing_um is not None else background_smoothing_scale(wave, values, fraction)
 
 
-def smooth_background_spline(wave, values, scale_um=.5):
+def smooth_background_spline(wave, values, scale_um=.5, *, return_model=False):
     """Robust, wavelength-based continuum fit across measured chips and gaps.
 
     Median bins of approximately scale/5 suppress spikes. Equal-width bins
@@ -281,6 +281,7 @@ def smooth_background_spline(wave, values, scale_um=.5):
     A curvature-penalized cubic spline
     uses a ~scale half-response period; Huber reweighting reduces anchor outliers.
     Missing pixels supply no fit constraints. Never extrapolate beyond coverage.
+    return_model also returns the interpolator for endpoint derivatives.
     """
     if not np.isfinite(scale_um) or scale_um <= 0:
         raise ValueError('Grating smoothing scale must be positive and finite')
@@ -288,7 +289,7 @@ def smooth_background_spline(wave, values, scale_um=.5):
     fitted = np.full(values.shape, np.nan)
     gaps = np.zeros(values.shape, dtype=bool)
     if finite.sum() < 2:
-        return fitted, gaps
+        return (fitted, gaps, None) if return_model else (fitted, gaps)
     x, y = wave[finite], values[finite]
     # Balance bin widths over the entire span rather than leaving a partial
     # final bin. In particular, an exact multiple of scale/5 used to put the
@@ -302,7 +303,8 @@ def smooth_background_spline(wave, values, scale_um=.5):
     anchors_y = np.array([np.median(y[bins == index]) for index in ids])
     covered = np.isfinite(wave) & (wave >= x.min()) & (wave <= x.max())
     if len(anchors_x) < 5:
-        fitted[covered] = PchipInterpolator(x, y, extrapolate=False)(wave[covered])
+        spline = PchipInterpolator(x, y, extrapolate=False)
+        fitted[covered] = spline(wave[covered])
     else:
         spacing = np.median(np.diff(anchors_x))
         penalty = (scale_um / (2 * np.pi))**4 / spacing
@@ -315,7 +317,48 @@ def smooth_background_spline(wave, values, scale_um=.5):
             weights = np.minimum(1., 1.5 * scatter / np.maximum(np.abs(residual), scatter * 1e-8))
         fitted[covered] = spline(wave[covered])
     gaps = covered & ~finite
-    return fitted, gaps
+    return (fitted, gaps, spline) if return_model else (fitted, gaps)
+
+
+# Microns; CRDS jwst_nirspec_wavelengthrange_0008.asdf. These reference
+# limits are a display assumption, not measured coverage of an IFU cube.
+CRDS_BACKGROUND_DISPLAY_RANGES = {
+    ('PRISM', 'CLEAR'): (.6, 5.3),
+    ('G140H', 'F070LP'): (.7, 1.27),
+    ('G140M', 'F070LP'): (.7, 1.27),
+    ('G140H', 'F100LP'): (.97, 1.89),
+    ('G140M', 'F100LP'): (.97, 1.89),
+    ('G235H', 'F170LP'): (1.66, 3.17),
+    ('G235M', 'F170LP'): (1.66, 3.17),
+    ('G395H', 'F290LP'): (2.87, 5.27),
+    ('G395M', 'F290LP'): (2.87, 5.27),
+}
+
+
+def plot_background_extrapolation(axis, grating, filt, wave, values, model):
+    """Draw endpoint tangents to assumed CRDS limits; do not change saved sky.
+
+    Return the plotted brightness values for the caller's y-axis scaling.
+    With smoothing disabled there is no fitted continuum to extend.
+    """
+    limits = CRDS_BACKGROUND_DISPLAY_RANGES.get((str(grating).upper(), str(filt).upper()))
+    finite = np.isfinite(wave) & np.isfinite(values)
+    if limits is None or model is None or finite.sum() < 2:
+        return np.array([])
+    x = wave[finite]
+    spacing = np.median(np.diff(x))
+    derivative = model.derivative()
+    extensions = []
+    for endpoint, limit, needed in ((x.min(), limits[0], limits[0] < x.min()),
+                                    (x.max(), limits[1], limits[1] > x.max())):
+        if not needed:
+            continue
+        grid = np.linspace(endpoint, limit, max(2, int(np.ceil(abs(limit - endpoint) / spacing)) + 1))
+        brightness = model(endpoint) + derivative(endpoint) * (grid - endpoint)
+        axis.plot(grid, brightness, color='black', ls='--', lw=2, zorder=5,
+                  label='Extrapolated background' if not extensions else None)
+        extensions.append(brightness)
+    return np.concatenate(extensions) if extensions else np.array([])
 
 
 def predicted_jbt_background(header, cache_dir, models):
@@ -639,8 +682,10 @@ def make_fs_gradient_report(fs_root, output_dir, target, jbt_background=True,
             medium_smoothing_fraction=medium_smoothing_fraction, grating_smoothing_um=grating_smoothing_um,
             grating_smoothing_fraction=grating_smoothing_fraction)
         if len(wave) and np.any(np.isfinite(median)):
+            background_model = None
             if smoothing_um is not None:
-                filled, interpolated = smooth_background_spline(wave, median, smoothing_um)
+                filled, interpolated, background_model = smooth_background_spline(
+                    wave, median, smoothing_um, return_model=True)
                 displayed = np.where(np.isfinite(median), filled, np.nan)
             else:
                 displayed = median
@@ -702,6 +747,8 @@ def make_fs_gradient_report(fs_root, output_dir, target, jbt_background=True,
         # Draw the fitted background last, above both slit and JBT spectra.
         if len(wave) and np.any(np.isfinite(median)):
             axis.plot(wave, displayed, color='black', lw=1.2, label=label, zorder=5)
+            extrapolated = plot_background_extrapolation(
+                axis, *configuration, wave, filled, background_model)
             # Include the adjoining valid endpoints in each dashed segment.
             gap_indices = np.flatnonzero(interpolated)
             for index, run in enumerate(np.split(gap_indices, np.flatnonzero(np.diff(gap_indices) > 1) + 1)):
@@ -712,7 +759,7 @@ def make_fs_gradient_report(fs_root, output_dir, target, jbt_background=True,
                           label='Interpolated gap' if index == 0 else None, zorder=5)
             # Scale to the black curve, including gap estimates, rather than
             # outliers in individual slits or the predicted JBT background.
-            finite_background = filled[np.isfinite(filled)]
+            finite_background = np.concatenate((filled[np.isfinite(filled)], extrapolated))
             if finite_background.size:
                 lower, upper = float(finite_background.min()), float(finite_background.max())
                 padding = .05 * (upper - lower) if upper > lower else max(abs(lower) * .05, 1e-6)
@@ -723,11 +770,13 @@ def make_fs_gradient_report(fs_root, output_dir, target, jbt_background=True,
             # Show the full median and JBT prediction with 10% headroom.
             scale_values = [median, plotted_jbt]
             if len(wave) and np.any(np.isfinite(median)):
-                scale_values.append(filled)
+                scale_values.extend((filled, extrapolated))
             values = np.concatenate(scale_values)
             finite_values = values[np.isfinite(values)]
             if finite_values.size:
                 axis.set_ylim(0, max(1.1 * float(finite_values.max()), 1e-6))
+        if len(wave) and np.any(np.isfinite(median)) and extrapolated.size:
+            axis.set_ylim(bottom=min(0., float(extrapolated.min()) - .05 * np.ptp(extrapolated)))
         suffix = f'\nSmooth continuum: {smoothing_um:g} μm scale' if smoothing_um is not None else ''
         axis.set(title='/'.join(configuration) + ': median bkg spectrum' + suffix,
                  xlabel='Wavelength [μm]', ylabel='Median surface brightness [MJy/sr]')

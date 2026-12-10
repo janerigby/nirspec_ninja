@@ -113,6 +113,36 @@ class BackgroundOverrideTests(unittest.TestCase):
                 np.testing.assert_allclose(fitted, truth, atol=1e-4)
                 self.assertFalse(gaps.any())
 
+    def test_plot_extensions_use_fitted_endpoint_slopes_and_crds_limits(self):
+        from matplotlib.figure import Figure
+        from nirspec_ninja.diagnostics.fs_gradients import plot_background_extrapolation
+        wave = np.linspace(1.70, 3.07, 1001)
+        values = .2 - .04 * (wave - 1.7) + .015 * (wave - 2.3)**2
+        fitted, _, model = smooth_background_spline(wave, values, .685, return_model=True)
+        original = fitted.copy()
+        axis = Figure().subplots()
+        plotted = plot_background_extrapolation(axis, 'G235H', 'F170LP', wave, fitted, model)
+        self.assertEqual(len(axis.lines), 2)
+        for line, endpoint, limit in zip(axis.lines, (wave[0], wave[-1]), (1.66, 3.17)):
+            x, y = line.get_data()
+            self.assertEqual(line.get_linestyle(), '--')
+            self.assertEqual(line.get_color(), 'black')
+            self.assertEqual(x[0], endpoint)
+            self.assertEqual(x[-1], limit)
+            np.testing.assert_allclose(y, model(endpoint) + model.derivative()(endpoint) * (x - endpoint))
+        np.testing.assert_array_equal(fitted, original)
+        self.assertEqual(plotted.size, sum(len(line.get_xdata()) for line in axis.lines))
+
+    def test_plot_does_not_extrapolate_when_crds_range_is_already_covered(self):
+        from matplotlib.figure import Figure
+        from nirspec_ninja.diagnostics.fs_gradients import plot_background_extrapolation
+        wave = np.linspace(.59, 5.31, 1001)
+        fitted, _, model = smooth_background_spline(wave, np.ones_like(wave), .1, return_model=True)
+        axis = Figure().subplots()
+        result = plot_background_extrapolation(axis, 'PRISM', 'CLEAR', wave, fitted, model)
+        self.assertEqual(result.size, 0)
+        self.assertEqual(len(axis.lines), 0)
+
     def read(self, text, target='COSMIC.EYE', grating=None):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'notes.txt'

@@ -139,6 +139,12 @@ Continuum anchors are medians in equal-width wavelength bins of approximately
 one fifth of the smoothing scale. The bins partition the full measured span,
 so a few leftover red-end pixels cannot form a separate, equally weighted anchor.
 
+In the rightmost spectral panel, dashed black endpoint tangents extend the
+smoothed fit to the grating/filter limits from CRDS
+`jwst_nirspec_wavelengthrange_0008.asdf`. These display extensions preserve
+the fitted endpoint slopes; they are not measurements. Saved background CSVs
+retain their measured extent. Interior gap interpolation has its own legend entry.
+
 **The options take fractions, not microns.** In particular, `--prism-smoothing 0.1`
 now means 10% of the measured span. The new default `0.02` gives about 0.094 μm
 for a full 0.6–5.3 μm PRISM spectrum, close to the previous fixed 0.1 μm scale.
