@@ -70,18 +70,22 @@ class DirectoryFinderTests(unittest.TestCase):
                 self._exposure(root/f'jw_test_00001_{detector}_rate.fits', detector=detector.upper())
             self._exposure(root/'jw_test_00001_nrs1_rateints.fits')
             self._exposure(root/'jw_test_00002_nrs1_rate.fits', dither=2)
-            self._exposure(root/'jw_other_nrs1_rate.fits', date='2024-05-07')
+            self._exposure(root/'jw_other_nrs1_rate.fits', date='2024-02-28')
             self._exposure(root/'jw_mode_nrs1_rate.fits', grating='G140H')
+            # These deliberately invalid FITS backups must be rejected by name,
+            # before any FITS header is read.
+            (root/'jw_test_00001_nrs1_rate_before_cleaning.fits').write_text('backup; do not open')
+            (root/'jw_test_00001_nrs1_rateints_before_cleaning.fits').write_text('backup; do not open')
             fits.PrimaryHDU().writeto(root/'mosaic.fits')
             groups = finder.exposure_groups(root)
-            self.assertEqual(len(groups), 3)
+            self.assertEqual(len(groups), 2)
             group = next(paths for key, paths in groups.items() if key[0] == '2024-02-27' and key[4] == 'G235H')
-            self.assertEqual(len(group), 2)
+            self.assertEqual(len(group), 3)
             self.assertTrue(all('_nrs1_rate.fits' in p.name for p in group))
             names = [finder.group_output_name(root, key, True) for key in groups]
-            self.assertEqual(len(set(names)), 3)
+            self.assertEqual(len(set(names)), 2)
             self.assertTrue(all('coverage_FSzoom.png' in name for name in names))
-            self.assertTrue(any('2024-05-07' in name for name in names))
+            self.assertTrue(all('2024-02-27' in name for name in names))
             key = ('2024-06-20', '04125', '022', '001', 'PRISM', 'CLEAR', 'NRS_IFU')
             self.assertEqual(
                 finder.group_output_name(Path('sci'), key, False),
@@ -129,7 +133,8 @@ class DirectoryFinderTests(unittest.TestCase):
             for block, offset in [('03101', 0.), ('05101', 3.2 / 3600)]:
                 for number in [1, 2]:
                     path = root / f'jw04125022001_{block}_{number:05d}_nrs1_rate.fits'
-                    self._exposure(path, dither=number)
+                    self._exposure(path, dither=number,
+                                   date='2024-02-27' if number == 1 else '2024-02-28')
                     with fits.open(path, mode='update') as hdus:
                         hdus[0].header['RA_V1'] += offset
             base = ['nirspec_finder', str(root)]
@@ -143,12 +148,15 @@ class DirectoryFinderTests(unittest.TestCase):
                 filenames = [c.args[0].output.name for c in render.call_args_list]
                 self.assertEqual(len(set(filenames)), len(filenames))
                 self.assertTrue(all(n.startswith('SGAS-test_jw') for n in filenames))
+                if extra != ['--pointing-grouping', 'exposure']:
+                    self.assertTrue(all('2024-02-27' in n and '-to-' not in n for n in filenames))
                 if not extra:
                     self.assertIn('_p01_03101_', filenames[0])
                     self.assertIn('_p02_05101_', filenames[1])
-            with patch('sys.argv', base + ['--target-name', 'My target']), patch.object(finder, 'render_chart') as render:
-                finder.main()
-            self.assertTrue(all(c.args[0].output.name.startswith('My-target_') for c in render.call_args_list))
+            for option in ['--prefix', '--target-name']:
+                with patch('sys.argv', base + [option, 'My target']), patch.object(finder, 'render_chart') as render:
+                    finder.main()
+                self.assertTrue(all(c.args[0].output.name.startswith('My-target_') for c in render.call_args_list))
 
     def test_directory_render_and_provenance(self):
         with tempfile.TemporaryDirectory() as tmp:

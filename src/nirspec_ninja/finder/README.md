@@ -63,14 +63,16 @@ python -m nirspec_ninja.finder.nirspec_finder \
 
 The tool scans the directory itself (not subdirectories) for NIRSpec `*_rate.fits`
 and `*_rateints.fits` science exposures. It ignores image mosaics, acquisition
-exposures and combined products. When both detector files exist, NRS1 is used;
+exposures and combined products. Backup names such as
+`*_rate_before_cleaning.fits` are excluded before opening FITS files.
+When both detector files exist, NRS1 is used;
 RATE is preferred over RATEINTS for the same detector/exposure. Each file
 contributes its header attitude once; integration-level pointing changes are
 not reconstructed.
 
-Groups share `DATE-OBS` (UTC), program, observation, visit, grating, filter and
-exposure type. Separate visits remain separate even on the same date; a visit
-crossing UTC midnight is split by `DATE-OBS`. Required grouping metadata must
+Groups share program, observation, visit, grating, filter and exposure type.
+Separate visits remain separate even on the same date; crossing UTC midnight
+does not split a visit or pointing group. Required grouping metadata must
 be present. Within each group, `auto` makes a separate chart for each cluster
 of nearby placements. No pair within a cluster may differ by more than 1 arcsec
 in the sky centers of the IFU or any fixed slit. This includes roll-induced
@@ -102,12 +104,15 @@ group and view, for example:
 SGAS2111_jw04125_obs022_visit001_2024-06-20_PRISM-CLEAR_NRS_IFU_p01_03101_coverage_FSzoom.png
 ```
 
-The target prefix comes from `TARGNAME`, or `--target-name` when supplied;
+The target prefix comes from `TARGNAME`, or `--prefix` when supplied;
 missing names use `unknown-target`. Unsafe filename characters become hyphens.
 Pointing groups are numbered deterministically in input filename order, with
 the JWST exposure-set identifiers appended when available (`03101` above).
 Group numbers may change if the input selection or grouping threshold changes.
 Chart titles include the target, pointing group, `DATE-OBS`, observation and visit.
+Groups crossing midnight show only their first UTC date in filenames
+and titles. JSON `group.date_obs` is the first date; `dates_obs` lists all
+contributing UTC dates.
 JSON files record grouping settings, exposure-set identifiers, and all
 selected exposures, their attitudes and displayed footprint vertices in ICRS degrees.
 `--regions` writes the same boundaries as ICRS DS9 polygons. Matching
@@ -121,8 +126,8 @@ removed automatically.
 | --- | --- |
 | `--image PATH` | Use a local celestial-WCS FITS image instead of WISE. |
 | `--output PATH` | PNG path for a file input, output directory for directory input. Defaults to the current working directory; single-file charts use `<target>_<input_stem>_finder.png`. |
-| `--target-name NAME` | Override header `TARGNAME` for filename prefixes and chart titles. |
-| `--pointing-grouping auto\|visit\|exposure` | Nearby pointing groups (default), one combined chart per visit/date/mode group, or one per exposure. |
+| `--prefix NAME` | Override header `TARGNAME` for filename prefixes and chart titles; `--target-name` is an alias. |
+| `--pointing-grouping auto\|visit\|exposure` | Nearby pointing groups (default), one combined chart per visit/mode group, or one per exposure. |
 | `--pointing-separation ARCSEC` | Maximum pairwise placement separation within an automatic group; default 1 arcsec. |
 | `--regions` | Also write DS9 aperture polygons to a `.reg` file. |
 | `--fixed-slit-outlines auto\|merged\|individual` | Directory fixed-slit outlines. Default `auto`: merged for IFU observations, individual for MSA. IFU footprints remain merged. |

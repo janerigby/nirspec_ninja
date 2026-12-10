@@ -249,7 +249,7 @@ def coverage_union(exposures, center, fszoom=False, exposure_type='NRS_IFU',
 
 
 def exposure_groups(directory):
-    """Group RATE exposures by UTC start date, program/observation/visit and mode.
+    """Group RATE exposures by program/observation/visit and mode, across midnight.
 
     Inspect only the directory itself. Ignore images and later-stage products;
     prefer NRS1 when both detectors exist for the same exposure.
@@ -278,13 +278,15 @@ def exposure_groups(directory):
         if identity not in candidates or rank < candidates[identity][0]:
             candidates[identity] = (rank, path, header)
     groups = defaultdict(list)
+    dates = defaultdict(list)
     for _, path, header in candidates.values():
         key = tuple(str(header[k]) for k in
-                    ['DATE-OBS', 'PROGRAM', 'OBSERVTN', 'VISIT', 'GRATING', 'FILTER', 'EXP_TYPE'])
+                    ['PROGRAM', 'OBSERVTN', 'VISIT', 'GRATING', 'FILTER', 'EXP_TYPE'])
         groups[key].append(path)
+        dates[key].append(str(header['DATE-OBS']))
     if not groups:
         raise ValueError(f'No NIRSpec RATE or RATEINTS science exposures found in {directory}')
-    return {key: sorted(paths) for key, paths in sorted(groups.items())}
+    return {(min(dates[key]), *key): sorted(paths) for key, paths in sorted(groups.items())}
 
 
 def target_name(header, override=None):
@@ -355,7 +357,8 @@ def main():
                         help='Directory charts: cluster nearby placements (default), combine visit, or one per exposure')
     parser.add_argument('--pointing-separation', type=float, default=1., metavar='ARCSEC',
                         help='Maximum separation within an automatic pointing group (default: 1 arcsec)')
-    parser.add_argument('--target-name', help='Override the header TARGNAME in filenames and titles')
+    parser.add_argument('--prefix', '--target-name', dest='target_name',
+                        help='Override the header target name in filename prefixes and chart titles')
     args = parser.parse_args()
     if args.size is not None and (not np.isfinite(args.size) or args.size <= 0):
         parser.error('--size must be positive and finite')
@@ -384,9 +387,12 @@ def main():
                     group_args = argparse.Namespace(**vars(args))
                     group_args.input = subset[0][0]
                     group_args.pointing_label = pointing
+                    dates = sorted({str(e[6]['DATE-OBS']) for e in subset})
+                    subset_key = (dates[0], *key[1:])
                     group_args.output = output_dir / group_output_name(
-                        args.input, key, args.FSzoom, target_name(subset[0][6], args.target_name), pointing)
-                    render_chart(group_args, exposures=subset, group_key=key)
+                        args.input, subset_key, args.FSzoom, target_name(subset[0][6], args.target_name),
+                        pointing)
+                    render_chart(group_args, exposures=subset, group_key=subset_key)
     else:
         render_chart(args)
 
@@ -553,6 +559,7 @@ def render_chart(args, exposures=None, group_key=None):
             'pointing_grouping': getattr(args, 'pointing_grouping', 'auto'),
             'pointing_separation_arcsec': getattr(args, 'pointing_separation', 1.),
             'exposure_sets': sorted({value for e in exposures if (value := exposure_set(e[0]))}),
+            'dates_obs': sorted({str(e[6]['DATE-OBS']) for e in exposures}),
             'group': dict(zip(['date_obs', 'program', 'observation', 'visit', 'grating', 'filter', 'exposure_type'], group_key)),
             'pointings': [{'input': str(e[0].resolve()), 'attitude': e[5],
                            'dither': e[6].get('PATT_NUM')} for e in exposures],
