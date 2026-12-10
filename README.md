@@ -71,6 +71,33 @@ The links above provide usage instructions for each tool.
 See the [pipeline README](src/nirspec_ninja/pipeline/README.md) for workflow settings
 and the [installation guide](INSTALL.md) for environment setup.
 
+### LEGGOS background smoothing
+
+The shared background fit has independent controls for each disperser family.
+All values are **fractions of the measured wavelength span**, not microns:
+
+| Option | Default | Measured span |
+| --- | --- | --- |
+| `--prism-smoothing` | `0.02` | 2% |
+| `--Hsmoothing` | `0.4` | 40% |
+| `--Msmoothing` | `0.2` | 20% |
+
+For example, regenerate shared background fits and plots with these defaults:
+
+```tcsh
+python -u -m nirspec_ninja.diagnostics.rerun_leggos_gradients --prism-smoothing 0.02 --Hsmoothing 0.4 --Msmoothing 0.2
+```
+
+The same options work on `nirspec_ninja.pipeline.leggos_fs` and
+`nirspec_ninja.pipeline.leggos_targets`. Omit them to use the defaults.
+Larger fractions give stronger smoothing. The span runs from the first to the
+last finite wavelength in the combined raw background median, including chip
+gaps between them; plots and metadata record the resolved micron scale.
+Individual slit spectra remain unsmoothed. The generic `--grating-smoothing`
+and `--grating-smoothing-fraction` options have been replaced by the H/M controls.
+See the [LEGGOS background-fitting instructions](REDUCE_LEGGOS_NIRSPEC.md#9-refit-the-selected-fixed-slit-backgrounds)
+and [diagnostic smoothing details](src/nirspec_ninja/diagnostics/README.md).
+
 ## Development notes
 
 - The fixed-slit notebook offers [optional nod-aware background S2Ds](src/nirspec_ninja/pipeline/README.md#nod-aware-background-s2ds),
@@ -86,10 +113,8 @@ and the [installation guide](INSTALL.md) for environment setup.
   so the previously reported PRISM red-reference issue no longer affects this
   extraction path. See the [source extraction defaults](src/nirspec_ninja/fixed_slit/README.md#cal-input-for-discrete-sources)
   for the current CAL-based rejection method.
-- Smoothing of the measured background spectrum (prior to background subtraction)
-  has been optimized for prism mode, but not for the NIRSpec gratings. The grating
-  smoothing scale of 0.5 µm is inherited from the LEGGOS background workflow and
-  still needs validation for individual fixed slits. See the
+- LEGGOS shared-background smoothing uses the disperser-specific fractions above.
+  Discrete-source extraction has separate continuum-smoothing settings; see the
   [fixed-slit extraction documentation](src/nirspec_ninja/fixed_slit/README.md#extract-detected-sources)
   for details.
 

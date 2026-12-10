@@ -109,13 +109,37 @@ After edits, regenerate the fit:
 python -u -m nirspec_ninja.diagnostics.rerun_leggos_gradients
 ```
 
-Background smoothing uses the same fractional format for every disperser:
-`--prism-smoothing 0.02` (2%), `--Hsmoothing 0.4` (40%), and
-`--Msmoothing 0.2` (20%). These are the defaults on the FS launcher, full-target
-launcher, and diagnostic rerunner. Each fraction multiplies the combined raw
-median's measured wavelength span; the resolved micron scale is saved with the
-fit. Larger fractions smooth more strongly. The old generic grating options
-are removed; values for the new options are fractions, not microns.
+### Background smoothing options
+
+All three options take **fractions of the measured wavelength span**, not microns:
+
+| Option | Default | Measured span |
+| --- | --- | --- |
+| `--prism-smoothing` | `0.02` | 2% |
+| `--Hsmoothing` | `0.4` | 40% |
+| `--Msmoothing` | `0.2` | 20% |
+
+These defaults apply to the FS launcher, full-target launcher, and diagnostic
+rerunner. Explicitly selecting them is equivalent to omitting all three flags:
+
+```tcsh
+python -u -m nirspec_ninja.diagnostics.rerun_leggos_gradients --prism-smoothing 0.02 --Hsmoothing 0.4 --Msmoothing 0.2
+```
+
+Each fraction multiplies the span between the first and last finite wavelengths
+of the combined raw background median, including intervening chip gaps. For
+example, `--Hsmoothing 0.4` gives a 0.6 μm scale for a measured span of 1.5 μm.
+Larger fractions smooth more strongly; valid values are finite and in `(0, 1]`.
+Plots and fit metadata record both the fraction and resolved micron scale.
+Only the combined background is smoothed; individual slit spectra are retained.
+
+The old `--grating-smoothing` and `--grating-smoothing-fraction` options are
+replaced by the independent H/M controls. `--prism-smoothing` also now takes a
+fraction: its default 2% is approximately 0.094 μm over full PRISM coverage,
+close to the previous fixed 0.1 μm setting. Source-extraction continuum smoothing
+is independent of these shared-background settings. See the
+[diagnostic details](../diagnostics/README.md) and
+[LEGGOS workflow guide](../../../REDUCE_LEGGOS_NIRSPEC.md#9-refit-the-selected-fixed-slit-backgrounds).
 
 `members.json` records each group's pointings and input exposures;
 `FS/background_groups.json` maps exposures to the fit used for subtraction;

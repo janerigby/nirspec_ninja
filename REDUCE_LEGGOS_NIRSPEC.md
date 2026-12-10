@@ -530,6 +530,12 @@ Fractions must be in `(0, 1]`. Each span uses the first and last finite samples
 of that combined median, including intervening chip gaps. Fit metadata stores
 both the requested fractions and resolved micron scale.
 
+For example, an H-grating background with a measured span of 1.5 μm uses a
+0.6 μm smoothing scale at the default `--Hsmoothing 0.4`. Increase that fraction
+for stronger smoothing without changing the M or PRISM settings. These controls
+fit the shared background only; discrete-source continuum smoothing has separate
+settings. See the [pipeline smoothing reference](src/nirspec_ninja/pipeline/README.md#background-smoothing-options).
+
 At each wavelength, the estimate takes a spatial median within each selected
 slit, then an equal-weight median across slits. A robust cubic smoothing spline
 fits that combined median; the individual plotted spectra stay unsmoothed.
