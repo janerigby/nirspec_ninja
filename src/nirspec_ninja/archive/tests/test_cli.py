@@ -14,6 +14,61 @@ from nirspec_ninja.archive import MAST_query_large_nirspec_datasets as query
 
 
 class CLITests(unittest.TestCase):
+    def test_login_selects_mast_source(self):
+        for arguments in [["4125", "--login"],
+                          ["4125", "AWS", "--login"],
+                          ["4125", "--source", "AWS", "--login"],
+                          ["4125", "MAST", "--login"],
+                          ["4125", "--source", "MAST", "--login"]]:
+            with self.subTest(arguments=arguments):
+                args = pid.parse_args(arguments)
+                self.assertTrue(args.login)
+                self.assertEqual(args.download_source, "MAST")
+
+    def test_login_precedes_program_queries_and_does_not_store_token(self):
+        events = []
+        with patch.object(pid, "getpass", return_value="example-token") as prompt, \
+                patch.object(pid.Observations, "login", side_effect=lambda **kw: events.append("login")) as login, \
+                patch.object(pid.Observations, "authenticated", return_value=True), \
+                patch.object(pid, "configure_download_source", return_value="MAST") as configure, \
+                patch.object(pid, "download_pid", side_effect=lambda *a: events.append("query")) as download:
+            self.assertEqual(pid.main(["4125", "3843", "--login"]), 0)
+        configure.assert_called_once_with("MAST")
+        prompt.assert_called_once_with("MAST API token: ")
+        login.assert_called_once_with(token="example-token", store_token=False)
+        self.assertEqual(events, ["login", "query", "query"])
+        self.assertEqual(download.call_count, 2)
+
+    def test_login_failure_stops_before_queries_without_exposing_token(self):
+        for token, error, authenticated in [("  ", None, False),
+                                             ("example-token", RuntimeError("example-token"), False),
+                                             ("example-token", None, False)]:
+            with self.subTest(token=bool(token.strip()), error=bool(error)):
+                stderr = io.StringIO()
+                with patch.object(pid, "getpass", return_value=token), \
+                        patch.object(pid.Observations, "login", side_effect=error) as login, \
+                        patch.object(pid.Observations, "authenticated", return_value=authenticated), \
+                        patch.object(pid, "configure_download_source", return_value="MAST"), \
+                        patch.object(pid, "download_pid") as download, \
+                        contextlib.redirect_stderr(stderr):
+                    self.assertEqual(pid.main(["4125", "MAST", "--login"]), 1)
+                download.assert_not_called()
+                self.assertNotIn("example-token", stderr.getvalue())
+                if not token.strip():
+                    login.assert_not_called()
+                    self.assertIn("cannot be empty", stderr.getvalue())
+                else:
+                    self.assertIn("authentication failed", stderr.getvalue())
+
+    def test_public_download_does_not_prompt_or_login(self):
+        with patch.object(pid, "getpass") as prompt, \
+                patch.object(pid.Observations, "login") as login, \
+                patch.object(pid, "configure_download_source", return_value="MAST"), \
+                patch.object(pid, "download_pid"):
+            self.assertEqual(pid.main(["4125", "MAST"]), 0)
+        prompt.assert_not_called()
+        login.assert_not_called()
+
     def test_multiple_pids_preserve_single_pid_source_syntax(self):
         for arguments, expected, source in [
                 (["04125", "AWS"], [4125], "AWS"),

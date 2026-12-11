@@ -451,7 +451,12 @@ def render_chart(args, exposures=None, group_key=None):
         exposure_label = (f'{grating}/{filt} • DATE-OBS: {date} (UTC) • '
                           f'PID {program} • Observation {observation}, visit {visit} • {len(exposures)} exposures')
         exposure_label += f"\nPointing {getattr(args, 'pointing_label', '')}"
-        exposure_label += f"\nFS products: {getattr(args, 'fs_directory', '')}"
+        reduction_root = Path(args.input).resolve().parent
+        # Cleaned exposures live in <reduction>/L2a/sci (or L2a/bkg).
+        if reduction_root.name in ('sci', 'bkg') and reduction_root.parent.name == 'L2a':
+            reduction_root = reduction_root.parent.parent
+        fs_directory = Path(reduction_root.name) / getattr(args, 'fs_directory', '')
+        exposure_label += f'\nFS products: {fs_directory}'
     ax.set_title(f'{chart_target} • NIRSpec overview • {background_label}\n{exposure_label}\n'
                  f'S200A1 center (ICRS): {fid_text}', fontsize=10, pad=12)
     fig.text(0.5, 0.025, 'MSA: cyan   IFU: magenta   Fixed slits: yellow',

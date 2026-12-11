@@ -11,6 +11,10 @@ import subprocess
 import warnings
 from pathlib import Path
 from nirspec_ninja.pipeline.associations import writel3asn
+from nirspec_ninja.pipeline.dataset_settings import (
+    LEGGOS_TARGETS, ASTROMETRIC_OFFSETS, SPECIAL_SUBSETS,
+    canonical_target, cube_geometry, sunburst_groups,
+)
 import jwst
 from copy import deepcopy
 from multiprocessing import current_process
@@ -642,8 +646,7 @@ from jwst.associations.lib.rules_level2_base import DMSLevel2bBase # Definition 
 
 from scipy.interpolate import interp1d
 
-targetlist = ['SGAS1110','SGAS2111','SGAS1050','SGAS1527','SGAS1429','COSMIC.EYE',
-                'SGAS1723','SGAS1226','SPT0418-47','SPT2147-50', 'SGAS1402m28']
+targetlist = list(LEGGOS_TARGETS)
 
 def resolve_background_selection(run_bgsub, runfs_background, background_source):
     source = str(background_source).casefold()
@@ -654,25 +657,29 @@ def resolve_background_selection(run_bgsub, runfs_background, background_source)
 
 
 def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PRISM=False,
-                 clean_data=True, run_bgsub=False, cube_resolutions=(0.1, 0.05),
+                 clean_data=True, run_bgsub=True, cube_resolutions=(0.1, 0.05),
                  cores2use=4, runfs_spec2=True, runfs_spec3=True,
                  runfs_extract=True, runfs_background=False,
                  fs_background_gap_policy="flag", runfs_tracefinding=False,
                  runfs_gradients=True, input_directories=None, output_root=None,
-                 output_target=None, background_source='expected',
+                 output_target=None, background_source='FS',
                  reuse_calibrated=False, runfs_sources=True,
                  source_significance_threshold=4., keep_source_intermediates=False,
                  epoch_assignments=None, rebuild_nobg=False, background_provider=None,
                  pointing_grouping='auto', pointing_separation=1.,
-                 prism_smoothing_fraction=.02, high_smoothing_fraction=.4, medium_smoothing_fraction=.2):
+                 prism_smoothing_fraction=.02, high_smoothing_fraction=.4, medium_smoothing_fraction=.2,
+                 reduce_dedicated_backgrounds=True):
     '''
     runspec3_PRISM == use non-linear wavelength solution for prism observations
         only runs the prism data through spec3 pipeline (things break trying to do all data here)
     clean_data = whether or not to run the "cleaning" step before stage 3 (turn off to save time when only running spec3)
-    run_bgsub = opt in to subtraction (default False); background_source='expected' or 'FS'
+    run_bgsub = apply subtraction (default True); background_source='FS' by default.
+    Use run_bgsub=False for preparation before reviewing fixed-slit sky selections.
+    reduce_dedicated_backgrounds = calibrate dedicated sky RATEs into L2b/bkg
+        (default True), without automatically subtracting them from science.
     cube_resolutions = spatial pixel scales to build in the Spec3 pipeline
     cores2use = number of worker processes for Detector1 and Spec2; use 1 for sequential execution
-    runfs_background = opt in to the saved smoothed FS diagnostic background (default False);
+    runfs_background = explicitly request the saved smoothed FS diagnostic background;
         equivalent to run_bgsub=True, background_source='FS'. Uses matching
         FS/backgrounds/<group>/GRATING_FILTER_smoothed_bkg.csv rather than recomputing sky.
         keeps both NOBG and FSBGSUB cubes, and disables legacy run_bgsub.
@@ -699,6 +706,8 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
         run_bgsub=False, and runfs_extract=True. Or call run_fixed_slit_pipeline
         directly for FS-only work.
     '''
+    output_target = output_target or target
+    target = canonical_target(target)
     if reuse_calibrated:
         if any((rundet1, runspec2, clean_data, runfs_spec2, runfs_spec3,
                 runfs_extract, runfs_gradients, runfs_sources)):
@@ -727,20 +736,15 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
     print(f"JWST pipeline version: {pipev}")
     print(f'Starting NIRSpec IFU pipeline for {target}')
     # Batch callers can supply multiple position directories for one target.
-    target_directories = [
-        target_name for target_name in targetlist + ['SPARKLER', 'SUNBURST', 'J1757132']
-        if not reuse_calibrated
-        and glob.glob(os.path.join(dir_inputdata, target_name, '**', '*_uncal.fits'), recursive=True)
-    ]
-
-    for target_name in target_directories if input_directories is None else ():
-        if target == target_name:
-            this_inputdir = os.path.join(dir_inputdata, target_name, '')
-            this_outputdir = os.path.join(dir_outputdata, target_name, '')
-            break
+    if input_directories is None and not reuse_calibrated:
+        candidates = [path for path in Path(dir_inputdata).iterdir()
+                      if path.is_dir() and canonical_target(path.name) == target
+                      and any(path.rglob('*_uncal.fits'))]
+        if len(candidates) != 1:
+            raise ValueError(f'Expected one raw directory for {target}; supply input_directories explicitly')
+        this_inputdir = str(candidates[0])
+        this_outputdir = os.path.join(str(output_root or dir_outputdata), output_target or target, '')
     else:
-        if input_directories is None and not reuse_calibrated:
-            raise ValueError(f'No input directory containing data is available for {target}')
         this_inputdir = None
         this_outputdir = os.path.join(str(output_root or dir_outputdata), output_target or target, '')
     if output_root is not None:
@@ -854,59 +858,22 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
             print('Creating folder ' + output_path + folder)
             os.makedirs(output_path + folder, exist_ok=True) # creates the folder
 
-    # define some path names for easy access
-    use_leak = False
-    process_background = False
-
-    level1_sci_dir = os.path.join(output_path, folders_L2a[1]) 
+    level1_sci_dir = os.path.join(output_path, folders_L2a[1])
     level2outputdir = os.path.join(output_path, folders_L2b[0])
+    ratefiles = sorted(glob.glob(os.path.join(level1_sci_dir, '*rate.fits')))
+    background_rates = sorted((Path(output_path) / 'L2a' / 'bkg').glob('*_rate.fits'))
 
-    ratefiles = sorted(glob.glob(os.path.join(level1_sci_dir,'*rate.fits')))
-
-    # And now we run the pipeline with the asn files we just made! 
-    if runspec2 == True:
+    if runspec2:
         print(f'Preparing Spec2 Pipeline tasks for {target}')
         spec2_tasks = []
-        # this first part is kinda not needed, but its still here in case we want to reduce the background files at some point
-        if (use_leak == True) or (process_background == True):
-            if target == 'SGAS1723':
-                asnfiles_sci = glob.glob(level2outputdir+'jw'+program_id+'-o'+obs_num_sci[0]+'*asn.json') 
-                asnfiles_sci += glob.glob(level2outputdir+'jw'+program_id+'-o'+obs_num_sci[1]+'*asn.json')
-            else:
-                asnfiles_sci = glob.glob(level2outputdir+'jw'+'*asn.json')
-            
-            for asn in asnfiles_sci:
-                #print(asn)
-                spec2_params = deepcopy(spec2_param_nested_dict)
-                spec2_params['output_dir'] = output_path + folders_L2b[1]
-                # These steps were only explicitly skipped for direct rate-file runs.
-                spec2_params.pop('cube_build', None)
-                spec2_params.pop('extract_1d', None)
-                # NSClean in Spec2 is deprecated, moved to Detector1 pipeline 
-                #spec2.nsclean.skip = False
-                #spec2.nsclean.save_mask = True
-                spec2_tasks.append((asn, spec2_params))
-            
-            if process_background == True:
-                asnfiles_bkg = glob.glob(level2outputdir+'jw'+program_id+'-o'+obs_num_bkg+'*asn.json')
-                for asn in asnfiles_bkg:
-                    spec2_params = deepcopy(spec2_param_nested_dict)
-                    spec2_params['output_dir'] = output_path + folders_L2b[2]
-                    # Preserve the original background-processing defaults.
-                    spec2_params.pop('cube_build', None)
-                    spec2_params.pop('extract_1d', None)
-                    spec2_params.pop('pixel_replace', None)
-                    spec2_tasks.append((asn, spec2_params))
-
-        else:
-            for file in ratefiles:
-                with fits.open(file) as hdu:
-                    head = hdu[0].header.copy()
-                if not has_ifu_science(head):
+        for role, inputs in [('sci', ratefiles),
+                             ('bkg', background_rates if reduce_dedicated_backgrounds else [])]:
+            for file in inputs:
+                if not has_ifu_science(fits.getheader(file)):
                     continue
                 spec2_params = deepcopy(spec2_param_nested_dict)
-                spec2_params['output_dir'] = output_path + folders_L2b[1]
-                spec2_tasks.append((file, spec2_params))
+                spec2_params['output_dir'] = str(Path(level2outputdir) / role)
+                spec2_tasks.append((str(file), spec2_params))
 
         print(
             f'Running {len(spec2_tasks)} Spec2 task(s) with '
@@ -919,6 +886,12 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
         run_pipeline_tasks(run_jwst_spec2, spec2_tasks, cores2use)
         print(f'Done Spec2 Pipeline for {target}')
 
+
+    if not any((Path(output_path) / 'L2b' / 'sci').glob('*_cal.fits')):
+        if background_rates and not ratefiles:
+            print('Dedicated-background directory: calibration finished; no science cubes to build.')
+            return
+        raise ValueError(f'No calibrated IFU science exposures in {output_path}')
 
     if runfs_spec2 or runfs_spec3 or runfs_extract or runfs_gradients or runfs_sources:
         run_fixed_slit_pipeline(
@@ -986,46 +959,6 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
 
     #orig_calfiles = glob.glob(level2outputdir + '/sci/*cal.fits') # cal files output from L2 pipeline
 
-    # set different thresholds for each target - done by-eye w/ L2 ratefiles
-    calmax_by_target = {
-        'SGAS1723': 2000,
-        'SGAS1110': 500,  # for g140h grating
-        'SGAS2111': 50,
-        'SGAS1050': 1000,  # increased from 500 on July 14 2026
-        'SGAS1429': 400,
-        'SGAS1527': 300,  # increased from 150 on July 14 2026
-        'COSMIC.EYE': 200,
-        'SGAS1226': 50,
-        'SPT0418-47': 40,
-        'SPT2147-50': 30,
-        'SPARKLER': 15,
-    }
-    calmax = calmax_by_target.get(target)
-
-    calfiles = glob.glob(level2outputdir + '/sci/*cal.fits') # cal files output from L2 pipeline
-
-    #for file in calfiles:
-    #   outfile = file[:-5] + '2.fits'
-    #   if target == 'SUNBURST':
-    #       if ('_02101_' in file) or ('_10101_' in file):
-    #           cut_cal(file, outfile, max_threshold=3000, min_threshold=-10)
-    #       elif ('_04101_' in file) or ('_12101_' in file):
-    #           cut_cal(file, outfile, max_threshold=1800, min_threshold=-10)
-    #       elif ('_06101_' in file) or ('_14101_' in file):
-    #           cut_cal(file, outfile, max_threshold=2300, min_threshold=-10)
-    #       else:
-    #           cut_cal(file, outfile, max_threshold=2000, min_threshold=-10)
-    #   else:
-    #       cut_cal(file, outfile, max_threshold=calmax, min_threshold=-10)
-    #print(outfile)
-
-    if process_background == True:
-        bkg_calfiles = glob.glob(level2outputdir + '/bkg/*cal.fits') # cal files output from L2 pipeline
-        for file in bkg_calfiles:
-            outfile = file[:-5] + '2.fits'
-            cut_cal(file, outfile, max_threshold=calmax, min_threshold=-10)
-            #print(outfile)
-
     input_spec2 = output_path + folders_L2b[1]
     clean_dir = output_path + folders_L2b[1] # just chuck them all in the same directory. Fuck me up fam. 
     #clean_data = True # turn to True to flag additional pixels - False will not set additional DQ flags
@@ -1039,43 +972,6 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
     # Make association files 
     calfiles = glob.glob(output_path + folders_L2b[1] + '*cal.fits')
 
-    #bkgfiles = glob.glob(output_path + folders_L2b[2] + '*x1d.fits')
-    if process_background == True:
-        bkgfiles_cal = glob.glob(output_path + folders_L2b[2] + '*cal.fits') # for background testing only
-
-    version = 'nobg' 
-    #if process_background == True:
-    #    version = 'standard'
-
-
-    if version == 'standard':
-        if len(folders_L3) == 1:
-            fold = folders_L3[0]
-            asnfile = os.path.join(output_path, fold, 'L3asn.json')
-        else:
-            fold = folders_L3[1]
-            asnfile = os.path.join(output_path, fold, 'L3asn.json')
-            lev3asnname = 'Level3_' + target + '_ALLOBS'
-            writel3asn(calfiles, bkgfiles, asnfile, lev3asnname) 
-        
-    if version == 'bgonly':
-        fold = folders_L3[0]
-        asnfile = os.path.join(output_path, fold, 'L3asn.json')
-        lev3asnname = 'Level3_' + target + '_BGONLY'
-        writel3asn(bkgfiles_cal, None, asnfile, lev3asnname)
-
-    if version == 'nobg':
-        if len(folders_L3) == 1:
-            fold = folders_L3[0]
-            asnfile = os.path.join(output_path, fold, 'L3asn.json')
-        else:
-            fold = folders_L3[3]
-            asnfile = os.path.join(output_path, fold, 'L3asn.json')
-            lev3asnname = 'Level3_' + target + '_NOBG_IFUALIGN_XY0p1'
-            writel3asn(calfiles, None, asnfile, lev3asnname)
-            # I guess this is deprecated since I put it all in the loop below to be able to do multiple resolutions
-            # oh well
-                    
     # make multiple cubes at different resolutions:
     if runspec3 == True:
         reslist = cube_resolutions
@@ -1087,76 +983,34 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
             spec3_params['output_dir'] = output_path + folders_L3[0]
             spec3_params['cube_build']['scalexy'] = res
             if target == 'SUNBURST':
-                calpath = os.path.join(output_path, folders_L2b[1]) # for convenience
                 res_str = str(res).split('.')[-1]
-                calfiles_p1 = glob.glob(calpath + '*_02101_*cal.fits') + glob.glob(calpath + '*_10101_*cal.fits')
-                calfiles_p2 = glob.glob(calpath + '*_04101_*cal.fits') + glob.glob(calpath + '*_12101_*cal.fits')
-                calfiles_p3 = glob.glob(calpath + '*_06101_*cal.fits') + glob.glob(calpath + '*_14101_*cal.fits')
-                pos1asnfile = os.path.join(output_path, folders_L3[0], 'P1asn.json')
-                lev3asnnameP1 = 'Level3_'+target+'_P1_NOBG_SKYALIGN_XY0p'+res_str
-                writel3asn(calfiles_p1, None, pos1asnfile, lev3asnnameP1)
-                pos23asnfile = os.path.join(output_path, folders_L3[0], 'P2P3asn.json')
-                lev3asnnameP23 = 'Level3_'+target+'_P2P3_NOBG_SKYALIGN_XY0p'+res_str
-                writel3asn(calfiles_p2+calfiles_p3, None, pos23asnfile, lev3asnnameP23)
-                asnlist = [pos1asnfile,pos23asnfile]
-                offsetfileP1 = os.path.join(output_path, fold, 'offsetsP1.asdf')
-                make_offset_file(target, calfiles_p1, offsetfileP1)
-                offsetfileP23 = os.path.join(output_path, fold, 'offsetsP2P3.asdf')
-                make_offset_file(target, calfiles_p2+calfiles_p3, offsetfileP23)
+                asnlist = []
+                for position, members in sunburst_groups(calfiles).items():
+                    asnfile = os.path.join(output_path, folders_L3[0], position + 'asn.json')
+                    product = 'Level3_' + target + '_' + position + '_NOBG_SKYALIGN_XY0p' + res_str
+                    writel3asn(members, None, asnfile, product)
+                    asnlist.append((asnfile, product))
             else:
                 fold = folders_L3[0]
                 asnfile = os.path.join(output_path, fold, 'L3asn.json')
                 res_str = str(res).split('.')[-1]
-                lev3asnname = 'Level3_' + target + '_NOBG_NIRCAMALIGN_XY0p'+res_str 
+                alignment = ('NIRCAMALIGN' if canonical_target(target) in (*LEGGOS_TARGETS, 'SPARKLER', 'J1757132')
+                             else 'SKYALIGN')
+                lev3asnname = 'Level3_' + target + '_NOBG_' + alignment + '_XY0p'+res_str 
                 writel3asn(calfiles, None, asnfile, lev3asnname)
                 offsetfile = os.path.join(output_path, fold, 'offsets.asdf')
-                make_offset_file(target, calfiles, offsetfile)
+                offsetfile = make_offset_file(target, calfiles, offsetfile)
                 ###############################################
-            # Each line is: target, x pixels, y pixels, RA center, Dec center.
-            cube_sizes = [
-                ('COSMICEYE', 59, 65, 323.8028721, -1.0287456),
-                ('SGAS1110',  59, 79, 167.5832686, 64.9974530),
-                ('SGAS1429',  55, 51, 217.4787892, 12.0439266),
-                ('SGAS1527',  53, 53, 231.9388828, 6.8719792),
-                ('SGAS1050', 109, 79, 162.6633975, 0.2910689),
-                ('SGAS2111',  79, 75, 317.8276240, -1.2412612),
-            ]
-
-            for target_name, nspax_x, nspax_y, ra_center, dec_center in cube_sizes:
-                if target == target_name:
-                    spec3_params['cube_build'].update({
-                        'nspax_x': nspax_x,
-                        'nspax_y': nspax_y,
-                        'ra_center': ra_center,
-                        'dec_center': dec_center,
-                    })
-                    break
-            if target != 'SUNBURST':
+            spec3_params['cube_build'].update(cube_geometry(target))
+            if target != 'SUNBURST' and offsetfile is not None:
                 spec3_params['cube_build']['offset_file'] = offsetfile
-                            ###############################################
             apply_pipeline_parameters(spec3, spec3_params)
             if target == 'SUNBURST':
-                for i,asn in enumerate(asnlist):
-                    ##### COMMENTED ONLY FOR ONE RUN - ADD BACK IN FOR NEXT PRODUCTION VERSION
-                    #if i == 0:
-                    #   # P1
-                    #   spec3.cube_build.nspax_x = 67
-                    #   spec3.cube_build.nspax_y = 61
-                    #   spec3.cube_build.ra_center  = 237.5198779
-                    #   spec3.cube_build.dec_center = -78.1830012
-                    #   spec3.cube_build.offset_file = offsetfileP1
-                    #if i == 1:
-                    #   # P2+P3
-                    #   spec3.cube_build.nspax_x = 65
-                    #   spec3.cube_build.nspax_y = 75
-                    #   spec3.cube_build.ra_center  = 237.5008791
-                    #   spec3.cube_build.dec_center = -78.1864364
-                    #   spec3.cube_build.offset_file = offsetfileP23
+                for asn, product in asnlist:
+                    # Historical SUNBURST offsets and footprints remain inactive.
                     run_jwst_spec3(spec3, asn, fs_background_context=fs_background_context)
-                    # run bg subtraction:
                     if run_bgsub:
-                        do_bgsub_step(target, output_path, folders_L3, lev3asnnameP1)
-                        do_bgsub_step(target, output_path, folders_L3, lev3asnnameP23)
+                        do_bgsub_step(target, output_path, folders_L3, product)
             else:
                 run_jwst_spec3(spec3, asnfile, fs_background_context=fs_background_context)
                 # run bg subtraction:
@@ -1165,7 +1019,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
                 print(f'Done res: {res}')
 
         if target == 'SGAS1110': # handle wopr:
-            calfiles2 = glob.glob(output_path + folders_L2b[1] + 'jw03843005*cal.fits') # wopr only = obs 005
+            calfiles2 = glob.glob(output_path + folders_L2b[1] + SPECIAL_SUBSETS[target]['WOPRONLY']) # wopr only = obs 005
             if not calfiles2:
                 print(
                     'Skipping WOPR-only Spec3 processing: no files matched '
@@ -1185,10 +1039,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
                 spec3_params['output_dir'] = output_path + fold
                 spec3_params['cube_build'].update({
                     'scalexy': res,
-                    'nspax_x': 59,
-                    'nspax_y': 79,
-                    'ra_center': 167.5832686,
-                    'dec_center': 64.9974530,
+                    **cube_geometry(target),
                     'offset_file': offsetfile2,
                 })
                 apply_pipeline_parameters(spec3, spec3_params)
@@ -1238,73 +1089,27 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
 
 
 def make_offset_file(target, calfiles, offsetfile):
-    ra_offsets  = []
-    dec_offsets = []
-    filelist    = []
-    if target == 'COSMICEYE':
-        prism_dra  = 0.04427999992913101
-        prism_ddec = 0.13320000000023313
-        g235m_dra  = -0.016199999959098932
-        g235m_ddec = -0.16164000000005174
-    if target == 'SGAS1429':
-        prism_dra  = 0.0748
-        prism_ddec = 0.1256
-        g235m_dra  = 0.0748
-        g235m_ddec = 0.1256 
-    if target == 'SGAS1110':
-        prism_dra  = 0.4 - 0.2
-        prism_ddec = 0.01368
-        g235m_dra  = 0.4 - 0.2
-        g235m_ddec = 0.01368
-        g140h_dra  = 0.11 - 0.05
-        g140h_ddec = -0.14
-    if target == 'SGAS1527':
-        prism_dra  = 0.154
-        prism_ddec = 0.065
-        g235m_dra  = 0.104 
-        g235m_ddec = 0.103
-    if target == 'SGAS1050':
-        prism_dra  = 0.09
-        prism_ddec = 0.1184
-        g235m_dra  = 0.084
-        g235m_ddec = 0.1116
-    if target == 'SGAS2111':
-        prism_dra  = -0.039
-        prism_ddec = -0.134
-        g235m_dra  = -0.039
-        g235m_ddec = -0.134
-    if target == 'SUNBURST':
-        g235m_dra  = -1.25#6.37
-        g235m_ddec = 0.48
-        g140h_dra  = -1.25#6.37
-        g140h_ddec = 0.48
-        #print(calfiles)
+    """Write preserved target shifts; new targets use unmodified pipeline astrometry.
+
+    Configurations without a measured shift receive zero correction when mixed
+    with corrected configurations. SUNBURST's recorded shifts remain inactive.
+    """
+    offsets = ASTROMETRIC_OFFSETS.get(canonical_target(target), {})
+    if not offsets:
+        print(f'{target}: no custom astrometric offsets; using pipeline astrometry')
+        return None
+    tree = {"units": str(u.arcsec), "filename": [], "raoffset": [], "decoffset": []}
     for file in calfiles:
-        with fits.open(file) as hdu:
-            head = hdu[0].header.copy()
-        grating = head['GRATING']
-        if grating == 'PRISM':
-            ra_offsets.append(prism_dra)
-            dec_offsets.append(prism_ddec)
-        if grating == 'G235M':
-            ra_offsets.append(g235m_dra)
-            dec_offsets.append(g235m_ddec)
-        if grating == 'G140H':
-            ra_offsets.append(g140h_dra)
-            dec_offsets.append(g140h_ddec)
-        if grating == 'G235H':
-            ra_offsets.append(g235m_dra) # use g235m also for g235h - they're close enough by eye
-            dec_offsets.append(g235m_ddec)
-        if grating in ('PRISM', 'G235M', 'G140H', 'G235H'):
-            filelist.append(os.path.basename(file))
-    tree = {
-        "units": str(u.arcsec),
-        "filename":filelist,
-        "raoffset": ra_offsets,
-        "decoffset": dec_offsets
-    }
+        grating = str(fits.getheader(file)['GRATING']).upper()
+        dra, ddec = offsets.get(grating, (0., 0.))
+        if grating not in offsets:
+            print(f'{target}/{grating}: no custom astrometric offset; using zero correction')
+        tree['filename'].append(os.path.basename(file))
+        tree['raoffset'].append(dra)
+        tree['decoffset'].append(ddec)
     with asdf.AsdfFile(tree) as af:
         af.write_to(offsetfile)
+    return offsetfile
 
 
 def cut_cal(infile, outfile, max_threshold=20, min_threshold=-1):

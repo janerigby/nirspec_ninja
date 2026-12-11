@@ -157,6 +157,35 @@ background membership, preserving the original CALs and pointing/source products
 
 ## Build LEGGOS background-subtracted cubes
 
+The launcher builds separate pointing cubes and automatically adds combined
+cubes wherever two or more reduced pointing directories share a canonical
+target and a grating/filter configuration. It discovers every configuration
+from CAL FITS headers; no pointing list or grating options are required:
+
+```sh
+python -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
+  --output-root /path/to/reductions --dry-run
+```
+
+Remove `--dry-run` to build separate cubes in each directory's `L3/`, followed
+by combined cubes for each shared configuration. WAZ, SGAS1110, and SUNBURST
+position suffixes are recognized automatically. Arbitrary targets with terminal position suffixes such as
+`J1241+2219-A` through `-D`, `-P1`, or `-IFU-POS1` are also grouped by their
+base name. Dedicated `-BACKGROUND`, `-BKG`, and `-SKY` directories are skipped,
+including when explicitly listed with `--targets`. Targets and filters are kept
+separate; configurations found in only one directory retain their separate
+cubes. Optional `--targets` restricts the directories considered, and
+`--grating` restricts the additional mosaics. Use `--no-combine-pointings` to
+request only separate cubes. Background-preparation mode does not build cubes.
+Prepare and review each directory's FS backgrounds first. Different
+background assignments are subtracted from CALs before combination. The union
+of all selected exposures is resampled onto an automatic sky-aligned footprint,
+including SUNBURST pointings without its legacy P1/P2P3 split. Existing target
+astrometric corrections are retained. Outputs live in
+`<target>/L3/combined/<GRATING>-<FILTER>/`, with both NOBG and FSBGSUB cubes and
+an `inputs.json` provenance record. Use `--cube-resolutions 0.1 0.05` for both
+pixel scales and `--rebuild-nobg` when changing the selected inputs or settings.
+
 The cube-only driver and its LEGGOS dependencies are maintained in this package;
 the old `JWST_pipeline` directory is not required. In your JWST environment:
 
@@ -387,3 +416,14 @@ some weaker known defects. Native rejection differs from the earlier S2D
 footprint-mask experiment because it retains clean contributions. Compare sky
 features, coverage and backgrounds before adopting the new products. See the
 [background experiment](../../../docs/experimental/BACKGROUND_NOD_ARTIFACTS.md).
+
+## Additional IFU programs
+
+The target launcher accepts arbitrary program IDs and directory names. Extended
+source calibration and fixed-slit subtraction are the defaults; use
+`leggos_targets --prepare-only` for calibration and sky-selection review first.
+Dedicated IFU sky exposures are calibrated separately into `L2b/bkg`. Preserved
+LEGGOS offsets and cube geometry live in `dataset_settings.py`; new targets use
+pipeline astrometry and automatic footprints. SUNBURST's historical recorded
+offsets remain inactive. See [additional IFU datasets](../../../docs/ADDITIONAL_IFU_DATASETS.md)
+for WAZ (02566), Sunburst (02555), and the two-stage preparation/subtraction commands.

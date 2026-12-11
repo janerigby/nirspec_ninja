@@ -56,7 +56,7 @@ accepts an ungrouped root containing `L3/`.
 
 Each `FS/backgrounds/<group-id>/FS_bkg_override.txt` has one row per canonical
 pointing ID and four slit columns. Two pointings therefore offer eight choices.
-The group plot, in `diagnostics/L2_L3_spatial_gradients.png`, has four slit panels
+The group plot, in `diagnostics/L2_L3_spatial_gradients_<GRATING>.png`, has four slit panels
 per pointing and two shared comparison panels. Slit colors are fixed; line
 styles and P1/P2 labels distinguish pointings, with IDs listed above the plot.
 Equal-weight pointing/slit spectra are pooled at each wavelength before smoothing.
@@ -218,7 +218,7 @@ The raw `PRISM_FILTER_median_bkg.csv` is preserved, while
 subtraction. The scale is recorded in its JSON sidecar and the plot title.
 Keep `runfs_gradients=False` in LEGGOS when subtracting this reviewed curve.
 
-In the rightmost spectral panels of `L2_L3_spatial_gradients.png`, thin slit
+In the rightmost spectral panels of `L2_L3_spatial_gradients_<GRATING>.png`, thin slit
 and JBT spectra sit beneath the black median background, which is drawn last.
 Dashed black segments mark interpolated gaps.
 The rightmost panel's y-limits follow the finite black median curve (including

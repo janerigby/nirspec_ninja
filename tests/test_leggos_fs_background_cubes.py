@@ -54,7 +54,6 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
 
     def test_only_cube_stages_are_enabled(self):
         with patch.object(cli.pipeline, 'run_pipeline') as run, \
-                patch('nirspec_ninja.artifacts.leggos.combine_reports'), \
                 contextlib.redirect_stdout(io.StringIO()):
             cli.main(self.args + ['--cube-resolutions', '0.1', '0.05'])
         run.assert_called_once()
@@ -80,7 +79,6 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
                 patch.object(cli.pipeline, 'apply_pipeline_parameters'), \
                 patch.object(cli.pipeline, 'run_jwst_spec3') as spec3, \
                 patch('nirspec_ninja.artifacts.leggos.summarize_l2a') as summarize, \
-                patch('nirspec_ninja.artifacts.leggos.combine_reports'), \
                 patch.object(Path, 'rglob', side_effect=AssertionError('Raw discovery attempted')), \
                 contextlib.redirect_stdout(io.StringIO()):
             cli.main(self.args)
@@ -93,6 +91,145 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
         with patch.object(cli.pipeline, 'run_pipeline') as run, contextlib.redirect_stdout(io.StringIO()):
             cli.main(['--output-root', str(self.output), '--dry-run'])
         run.assert_not_called()
+
+    def combined_args(self):
+        second = self.output / 'SGAS1110-IFU-POS2'
+        caldir = second / 'L2b' / 'sci'
+        caldir.mkdir(parents=True)
+        with fits.open(self.output / self.name / 'L2b' / 'sci' / 'test_cal.fits') as hdus:
+            hdus.writeto(caldir / 'second_cal.fits')
+        curve = second / 'FS' / 'diagnostics' / self.curve.name
+        curve.parent.mkdir(parents=True)
+        curve.write_text(self.curve.read_text())
+        return ['--output-root', str(self.output), '--targets', self.name, second.name,
+                ]
+
+    def test_combined_dry_run_does_not_create_products(self):
+        args = self.combined_args()
+        with patch.object(cli.pipeline, 'run_jwst_spec3') as run, contextlib.redirect_stdout(io.StringIO()):
+            cli.main(args + ['--dry-run'])
+        run.assert_not_called()
+        self.assertFalse((self.output / 'SGAS1110').exists())
+
+    def test_combined_uses_union_and_separate_background_assignments(self):
+        from unittest.mock import Mock
+        args = self.combined_args()
+        with patch.object(cli.pipeline, 'make_offset_file', return_value=None), \
+                patch.object(cli.pipeline, 'run_pipeline') as individual, \
+                patch.object(cli.pipeline, 'Spec3Pipeline', return_value=Mock()), \
+                patch.object(cli.pipeline, 'apply_pipeline_parameters') as apply, \
+                patch.object(cli.pipeline, 'run_jwst_spec3') as run, \
+                contextlib.redirect_stdout(io.StringIO()):
+            cli.main(args)
+        run.assert_called_once()
+        self.assertEqual(individual.call_count, 2)
+        self.assertEqual({call.kwargs['output_target'] for call in individual.call_args_list},
+                         {self.name, 'SGAS1110-IFU-POS2'})
+        context = run.call_args.kwargs['fs_background_context']
+        self.assertEqual(len({row['epoch'] for row in context['epoch_rows']}), 2)
+        association = __import__('json').loads(Path(run.call_args.args[1]).read_text())
+        self.assertEqual(len(association['products'][0]['members']), 2)
+        self.assertTrue(association['products'][0]['name'].endswith('_XY0p1'))
+        settings = apply.call_args.args[1]['cube_build']
+        self.assertEqual(settings['coord_system'], 'skyalign')
+        self.assertNotIn('nspax_x', settings)
+        self.assertNotIn('ra_center', settings)
+
+    def test_combined_product_scale_survives_jwst_output_path_generation(self):
+        args = self.combined_args()
+        # Use JWST's actual output naming, which strips decimal extensions
+        # from the previous XY0.1 and XY0.05 product names.
+        spec3 = cli.pipeline.Spec3Pipeline()
+        products = []
+        with patch.object(cli.pipeline, 'make_offset_file', return_value=None), \
+                patch.object(cli.pipeline, 'apply_pipeline_parameters'), \
+                patch.object(cli.pipeline, 'run_pipeline'), \
+                patch.object(cli.pipeline, 'run_jwst_spec3') as run, \
+                contextlib.redirect_stdout(io.StringIO()):
+            cli.main(args + ['--cube-resolutions', '0.1', '0.05'])
+        for call in run.call_args_list:
+            association = __import__('json').loads(Path(call.args[1]).read_text())
+            product = association['products'][0]['name']
+            result = Path(spec3.make_output_path(basepath=product, suffix='s3d'))
+            self.assertTrue(result.name.startswith(product + '_'), result.name)
+            products.append(product)
+        self.assertEqual(len(products), 2)
+        self.assertTrue(products[0].endswith('_XY0p1'))
+        self.assertTrue(products[1].endswith('_XY0p05'))
+
+    def test_combined_missing_background_stops_before_spec3(self):
+        args = self.combined_args()
+        self.curve.unlink()
+        with patch.object(cli.pipeline, 'run_jwst_spec3') as run:
+            with self.assertRaisesRegex(FileNotFoundError, 'Missing saved FS background'):
+                cli.main(args)
+        run.assert_not_called()
+
+    def test_default_combines_without_target_or_grating_arguments(self):
+        self.combined_args()
+        with patch.object(cli.pipeline, 'run_pipeline') as individual, \
+                patch('nirspec_ninja.pipeline.combined_cubes.build_combined_cubes') as combined, \
+                contextlib.redirect_stdout(io.StringIO()):
+            cli.main(['--output-root', str(self.output)])
+        self.assertEqual(individual.call_count, 2)
+        self.assertEqual(combined.call_count, 2)  # preflight, then build
+        options, members = combined.call_args.args
+        self.assertEqual((options.grating, options.filter), ('PRISM', 'CLEAR'))
+        self.assertEqual(len(members), 2)
+        self.assertFalse(options.dry_run)
+
+    def test_combination_discovers_shared_configurations_independently(self):
+        from nirspec_ninja.pipeline.combined_cubes import discover_combined_jobs
+        self.combined_args()
+        names = [self.name, 'SGAS1110-IFU-POS2']
+        for name in names:
+            caldir = self.output / name / 'L2b' / 'sci'
+            fits.PrimaryHDU(header=fits.Header({'GRATING': 'G235M', 'FILTER': 'F170LP'})).writeto(
+                caldir / 'medium_cal.fits')
+        # A configuration present at only one pointing must not get a mosaic.
+        fits.PrimaryHDU(header=fits.Header({'GRATING': 'G140H', 'FILTER': 'F100LP'})).writeto(
+            self.output / self.name / 'L2b' / 'sci' / 'high_cal.fits')
+        jobs = [(name, 'SGAS1110') for name in names]
+        plans = discover_combined_jobs(self.output, jobs)
+        self.assertEqual({(target, grating, filt) for target, grating, filt, _ in plans},
+                         {('SGAS1110', 'PRISM', 'CLEAR'), ('SGAS1110', 'G235M', 'F170LP')})
+        self.assertTrue(all(len(members) == 2 for _, _, _, members in plans))
+
+    def test_combination_can_be_disabled(self):
+        args = self.combined_args()
+        with patch.object(cli.pipeline, 'run_pipeline') as individual, \
+                patch('nirspec_ninja.pipeline.combined_cubes.build_combined_cubes') as combined, \
+                contextlib.redirect_stdout(io.StringIO()):
+            cli.main(args + ['--no-combine-pointings'])
+        self.assertEqual(individual.call_count, 2)
+        combined.assert_not_called()
+
+    def test_j1241_positions_combine_and_background_is_skipped(self):
+        from nirspec_ninja.pipeline.combined_cubes import mosaic_target
+        names = ['J1241+2219-' + suffix for suffix in ('A', 'B', 'BACKGROUND', 'C', 'D')]
+        for index, name in enumerate(names):
+            reduced = self.output / name
+            caldir = reduced / 'L2b' / 'sci'
+            caldir.mkdir(parents=True)
+            with fits.open(self.output / self.name / 'L2b' / 'sci' / 'test_cal.fits') as hdus:
+                hdus.writeto(caldir / f'position{index}_cal.fits')
+            curve = reduced / 'FS' / 'diagnostics' / self.curve.name
+            curve.parent.mkdir(parents=True)
+            curve.write_text(self.curve.read_text())
+        with patch.object(cli.pipeline, 'run_pipeline') as individual, \
+                patch('nirspec_ninja.pipeline.combined_cubes.build_combined_cubes') as combined, \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            cli.main(['--output-root', str(self.output), '--targets', *names])
+        self.assertEqual(individual.call_count, 4)
+        self.assertEqual(combined.call_count, 2)
+        options, members = combined.call_args.args
+        self.assertEqual((options.grating, options.filter), ('PRISM', 'CLEAR'))
+        self.assertEqual({name for name, _ in members}, set(names) - {'J1241+2219-BACKGROUND'})
+        self.assertEqual({target for _, target in members}, {'J1241+2219'})
+        self.assertEqual(mosaic_target('J1241+2219-A'), 'J1241+2219')
+        self.assertEqual(mosaic_target('NEW-GALAXY'), 'NEW-GALAXY')
+        self.assertEqual(mosaic_target('SPT0418-47'), 'SPT0418-47')
+        self.assertIn('Skipping dedicated background directory', output.getvalue())
 
 
 if __name__ == '__main__':

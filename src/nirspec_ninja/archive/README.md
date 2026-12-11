@@ -20,6 +20,19 @@ See [tool options and examples](TOOLS.md) for source selection, output layouts,
 and restarting downloads. Retry and restart behavior differs between tools;
 program-ID downloads stop after a failed transfer.
 
+For proprietary program data, use MAST with `--login`:
+
+```sh
+python -m nirspec_ninja.archive.MAST_download_PID 04125 --login
+```
+
+Get an API token from [MAST token management](https://auth.mast.stsci.edu/token)
+using the STScI account authorized to access your program. Paste it at the hidden
+prompt. The script does not store the token on disk. Authentication failures stop
+the run before any program query or download. Public downloads do not prompt
+unless `--login` is supplied. `--login` automatically selects MAST, overriding
+any explicit AWS source selection.
+
 ## Download MSA metadata companions
 
 MSA exposures need the companion FITS file named by `MSAMETFL` in the UNCAL

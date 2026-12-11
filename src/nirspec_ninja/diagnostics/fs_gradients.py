@@ -777,7 +777,7 @@ def make_fs_gradient_report(fs_root, output_dir, target, jbt_background=True,
                 axis.set_ylim(0, max(1.1 * float(finite_values.max()), 1e-6))
         if len(wave) and np.any(np.isfinite(median)) and extrapolated.size:
             axis.set_ylim(bottom=min(0., float(extrapolated.min()) - .05 * np.ptp(extrapolated)))
-        suffix = f'\nSmooth continuum: {smoothing_um:g} μm scale' if smoothing_um is not None else ''
+        suffix = f'\nSmooth continuum: {smoothing_um:.2g} μm scale' if smoothing_um is not None else ''
         axis.set(title='/'.join(configuration) + ': median bkg spectrum' + suffix,
                  xlabel='Wavelength [μm]', ylabel='Median surface brightness [MJy/sr]')
         if spectra:
@@ -797,7 +797,9 @@ def make_fs_gradient_report(fs_root, output_dir, target, jbt_background=True,
     figure.suptitle(f'{reduction_name()} — fixed-slit gradient diagnostics',
                     fontsize=18, fontweight='bold')
     figure.tight_layout(rect=(0, 0, 1, .95))
-    figure.savefig(OUT / 'L2_L3_spatial_gradients.png', dpi=150)
+    gratings = '_'.join(sorted({configuration[0].upper() for configuration in configurations}))
+    plot_path = OUT / f'L2_L3_spatial_gradients_{gratings}.png'
+    figure.savefig(plot_path, dpi=150)
     (OUT / 'gradient_summary.json').write_text(json.dumps(records, indent=2) + '\n')
     columns = ['target', 'object_directory', 'grating', 'filter', 'slit', 'human_mark', 'human_value',
                'excluded_from_background', 'non_flatness_percent', 'trace_masked', 'baseline_MJy_sr',
@@ -834,5 +836,5 @@ def make_fs_gradient_report(fs_root, output_dir, target, jbt_background=True,
         prism_smoothing_fraction=prism_smoothing_fraction,
         smoothed_curve_used_when_FS_selected=True), indent=2) + '\n')
     figure.clear()
-    print(f'Fixed-slit gradient diagnostics: {OUT / "L2_L3_spatial_gradients.png"}')
-    return str(OUT / 'L2_L3_spatial_gradients.png')
+    print(f'Fixed-slit gradient diagnostics: {plot_path}')
+    return str(plot_path)

@@ -114,7 +114,8 @@ Pointing groups are numbered deterministically in input filename order, with
 the JWST exposure-set identifiers appended when available (`03101` above).
 Group numbers may change if the input selection or grouping threshold changes.
 Chart titles include the target, pointing group, `DATE-OBS`, observation and visit,
-and the matching `FS/pointings/<id>` directory relative to the target reduction.
+and the matching `<reduction-name>/FS/pointings/<id>` directory. For inputs in
+`<reduction-name>/L2a/sci` or `L2a/bkg`, the title uses the reduction name above `L2a`.
 The filename starts with that same directory ID (followed by mode and view).
 JSON `pointing_id` and `fs_directory` provide the mapping without parsing titles.
 Use the same input exposure selection and grouping settings for finders and FS.

@@ -12,6 +12,7 @@ Run as, for example:
 
 from nirspec_ninja.archive import common, transfers
 import argparse
+from getpass import getpass
 import re
 import sys
 import tempfile
@@ -49,6 +50,15 @@ def parse_args(argv=None):
         help=f"download source (default configured in script: {DOWNLOAD_SOURCE})",
     )
     parser.add_argument(
+        "--login",
+        action="store_true",
+        help=(
+            "prompt for a hidden MAST API token and select MAST as the source. "
+            "Your account must have access to the proprietary program. "
+            "Get a token at https://auth.mast.stsci.edu/token"
+        ),
+    )
+    parser.add_argument(
         "--instrument",
         default=DEFAULT_INSTRUMENT,
         help=(
@@ -74,6 +84,8 @@ def parse_args(argv=None):
         parser.error("PIDs must be positive integers")
     if any(value <= 0 for value in args.pids):
         parser.error("PIDs must be positive integers")
+    if args.login:
+        args.download_source = "MAST"
     return args
 
 
@@ -365,6 +377,25 @@ def main(argv=None):
     if pids is None:
         return 0
     source = configure_download_source(args.download_source)
+    if args.login:
+        token = getpass("MAST API token: ").strip()
+        if not token:
+            print("MAST API token cannot be empty.", file=sys.stderr)
+            return 1
+        try:
+            Observations.login(token=token, store_token=False)
+            if not Observations.authenticated():
+                raise RuntimeError("MAST did not authenticate the session")
+        except Exception:
+            # Do not print the exception: a service response could include credentials.
+            print(
+                "MAST authentication failed. Check your token at "
+                "https://auth.mast.stsci.edu/token and try again.",
+                file=sys.stderr,
+            )
+            return 1
+        finally:
+            del token
     for pid in pids:
         download_pid(pid, source, args.instrument, args.output_root)
     return 0

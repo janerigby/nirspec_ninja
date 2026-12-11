@@ -1,13 +1,12 @@
 #!/usr/bin/env python
 """Run the NIRSpec IFU and fixed-slit pipeline for every target directory in Raw_data."""
 
-import glob
-import os
 import time
 import argparse
 from pathlib import Path
 
 from nirspec_ninja.pipeline import leggos as pipeline
+from nirspec_ninja.pipeline.dataset_settings import canonical_target
 
 
 CORES_TO_USE = 6
@@ -16,26 +15,32 @@ CORES_TO_USE = 6
 def discover_targets(pid_root):
     """Keep each existing raw target/position directory as a separate reduction."""
     groups = {}
-    known = pipeline.targetlist + ['SPARKLER', 'SUNBURST', 'J1757132']
     for entry in sorted(Path(pid_root).iterdir()):
         if not entry.is_dir() or not any(entry.rglob('*_uncal.fits')):
             continue
-        matches = [name for name in known if entry.name.upper() == name.upper()
-                   or any(entry.name.upper().startswith(name.upper() + sep)
-                          for sep in ('-', '.', '_'))]
-        if len(matches) != 1:
-            raise ValueError(f'Unrecognized target directory: {entry}')
-        groups[entry.name] = (matches[0], [entry])
+        groups[entry.name] = (canonical_target(entry.name), [entry])
     if not groups:
         raise RuntimeError(f'No target directories with UNCAL files in {pid_root}')
     return groups
+
+
+def program_id(value):
+    value = value.upper().removeprefix('PID')
+    if not value.isdigit() or len(value) > 5 or not 0 < int(value) <= 99999:
+        raise argparse.ArgumentTypeError('program ID must be a positive integer up to five digits')
+    return value.zfill(5)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Reduce existing LEGGOS raw directories into flat target/position output directories.')
     parser.add_argument('--input-root', type=Path, default=Path('/Volumes/Rawdata/Raw_LEGGOS'))
     parser.add_argument('--output-root', type=Path, default=Path(pipeline.dir_outputdata))
-    parser.add_argument('--pids', nargs='+', default=['03843', '04125'], choices=['03843', '04125'])
+    parser.add_argument('--pids', nargs='+', default=['03843', '04125'], type=program_id)
+    parser.add_argument('--prepare-only', action='store_true',
+                        help='Calibrate and prepare sky selections without applying subtraction')
+    parser.add_argument('--targets', nargs='+', help='Raw target/position directory names to reduce')
+    parser.add_argument('--no-dedicated-backgrounds', action='store_true',
+                        help='Skip Spec2 calibration of dedicated background exposures')
     parser.add_argument('--cores', type=int, default=CORES_TO_USE)
     parser.add_argument('--dry-run', action='store_true', help='show input groups and outputs without reducing')
     parser.add_argument('--no-fs-sources', action='store_true', help='Skip the default discrete-source extraction stage')
@@ -53,17 +58,27 @@ def main(argv=None):
     start_time = time.monotonic()
     jobs = [(pid, output_target, target, roots) for pid in dict.fromkeys(args.pids)
             for output_target, (target, roots) in discover_targets(args.input_root / f'PID{pid}').items()]
+    if args.targets:
+        missing = set(args.targets) - {name for _, name, _, _ in jobs}
+        if missing:
+            parser.error(f'Raw target directories not found: {sorted(missing)}')
+        jobs = [job for job in jobs if job[1] in args.targets]
     destinations = [name for _, name, _, _ in jobs]
     if len(set(destinations)) != len(destinations):
         raise ValueError('Multiple raw directories would write to the same output directory')
     for pid, output_target, target, roots in jobs:
         output = args.output_root
         print(f'PID{pid} {output_target}: {", ".join(map(str, roots))} -> {output / output_target}', flush=True)
+        print('Stages: extended-source calibration; dedicated backgrounds ' +
+              ('skipped' if args.no_dedicated_backgrounds else 'calibrated separately') +
+              ('; sky preparation only' if args.prepare_only else '; fixed-slit subtraction'), flush=True)
         if args.dry_run:
             continue
         pipeline.run_pipeline(
             target,
-            run_bgsub=False,
+            run_bgsub=not args.prepare_only,
+            background_source='FS',
+            reduce_dedicated_backgrounds=not args.no_dedicated_backgrounds,
             cube_resolutions=(0.1,),
             cores2use=args.cores,
             input_directories=roots,

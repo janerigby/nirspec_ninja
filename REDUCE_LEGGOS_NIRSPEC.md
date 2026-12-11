@@ -3,6 +3,10 @@
 This is a step-by-step guide to reducing the LEGGOS NIRSpec integral field spectroscopy (IFS)
 observations, starting from the raw data, and finishing by producing calibrated, background-subtracted data cubes.  It uses the jwst pipeline and the [nirspec_ninja](https://github.com/janerigby/nirspec_ninja) helper package.
 
+For additional programs, including WAZ (02566) and Sunburst (02555), see
+[additional IFU datasets](docs/ADDITIONAL_IFU_DATASETS.md). Existing LEGGOS
+astrometric corrections remain active for future reductions of those targets.
+
 The basic sequence is **download data → reduce and calibrate it → inspect fixed slits for suitable backgrounds → flag bad sky slits → fit backgrounds → build background-subtracted cubes**.
 
 
@@ -154,10 +158,8 @@ Raw_LEGGOS/
 
 The downloader derives directory names from archive target names; the tree above
 illustrates the expected structure, not a guaranteed complete archive listing.
-Preserve separate position directories. The launcher recognizes its configured
-LEGGOS target names, optionally followed by position suffixes; if it reports an
-unrecognized name, compare the archive name with `targetlist` in `leggos.py`
-before changing directory names or the target list. Do not combine positions
+Preserve separate position directories. The launcher accepts new target names and recognizes existing LEGGOS names
+with position suffixes. Do not combine positions
 just to make a command run.
 
 ## 5. Check the full-reduction jobs before starting
@@ -170,7 +172,7 @@ python -m nirspec_ninja.pipeline.leggos_targets \
 Check every input-to-output mapping. Output target/position directories are flat
 under `REDUCED_ROOT`, without an intervening PID directory. Both PIDs are selected
 by default; for one program, add `--pids 03843` or `--pids 04125`. Every selected
-PID directory must exist and contain recognized targets with UNCAL files.
+PID directory must exist and contain target directories with UNCAL files.
 
 This dry run checks target discovery and prints jobs; it is not a complete
 calibration-reference or scientific-quality check.
@@ -179,7 +181,7 @@ calibration-reference or scientific-quality check.
 
 ```bash
 python -u -m nirspec_ninja.pipeline.leggos_targets \
-  --input-root "$RAW_ROOT" --output-root "$REDUCED_ROOT" --cores 6
+  --input-root "$RAW_ROOT" --output-root "$REDUCED_ROOT" --cores 6 --prepare-only
 ```
 
 `-u` makes Python print progress without output buffering. Six Detector1/Spec2
@@ -205,10 +207,13 @@ The initial run does the following:
    Use `--no-fs-sources` with the full-target launcher to skip this stage, or
    `runfs_sources=False` when calling `leggos.run_pipeline` in Python.
 
-These first IFU cubes are **not background-subtracted**. They provide the
+The `--prepare-only` option makes these first IFU cubes **not background-subtracted**.
+Without that option, the driver defaults to fixed-slit subtraction, which uses
+saved sky selections and can stop for review after preparation. They provide the
 unsubtracted reference products needed later. The code contains LEGGOS-specific
-astrometric offsets and cube geometry; this is not a generic recipe for a new
-survey or a new target.
+astrometric offsets and cube geometry in `dataset_settings.py`; new targets
+use pipeline astrometry and automatic footprints. Dedicated backgrounds are
+calibrated separately into `L2b/bkg` by default.
 
 Key products for each target/position are:
 
@@ -348,7 +353,7 @@ notice and are excluded from grouped IFU subtraction.
 The authoritative locations, relative to the target/position directory, are:
 
 - `FS/backgrounds/<group-id>/FS_bkg_override.txt`: edit all pointing/slit choices for the common background here.
-- `FS/backgrounds/<group-id>/diagnostics/L2_L3_spatial_gradients.png`: inspect four slit panels per pointing and the final shared background panels.
+- `FS/backgrounds/<group-id>/diagnostics/L2_L3_spatial_gradients_<GRATING>.png`: inspect four slit panels per pointing and the final shared background panels.
 
 To migrate and refit from the existing pointing S2Ds without rerunning calibration,
 S2D creation, or source extraction:
@@ -464,7 +469,7 @@ inspection example, not a universal slit exclusion.
 For every target or position, open:
 
 ```text
-<REDUCED_ROOT>/<target-or-position>/FS/backgrounds/<group-id>/diagnostics/L2_L3_spatial_gradients.png
+<REDUCED_ROOT>/<target-or-position>/FS/backgrounds/<group-id>/diagnostics/L2_L3_spatial_gradients_<GRATING>.png
 ```
 
 Compare the spatial profiles and individual spectra with the finder and S2Ds.

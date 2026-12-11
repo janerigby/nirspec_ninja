@@ -6,6 +6,8 @@ output directories are retained. Detector1, Spec2, fixed-slit reductions,
 and background diagnostics are not rerun unless explicitly preparing epochs.
 Existing NOBG cubes are reused. Single epochs use direct cube subtraction;
 multiple epochs use separate saved curves before combining corrected CALs.
+Separate pointing cubes are retained. Combined cubes are added automatically
+for every target/grating/filter shared by multiple reduction directories.
 
 python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes
 python -m nirspec_ninja.pipeline.leggos_fs_background_cubes --dry-run
@@ -16,13 +18,17 @@ import json
 from pathlib import Path
 
 from nirspec_ninja.pipeline import leggos as pipeline
+from nirspec_ninja.pipeline.dataset_settings import canonical_target
+from nirspec_ninja.pipeline.leggos_targets import program_id
 
 
 def discover_reduced_targets(output_root, pids=None):
     """Discover CAL-backed target/position directories without consulting raw data."""
     jobs = []
-    known = pipeline.targetlist + ['SPARKLER', 'SUNBURST', 'J1757132']
+    from nirspec_ninja.pipeline.combined_cubes import is_background_target
     for reduced in sorted(output_root.iterdir()):
+        if is_background_target(reduced.name):
+            continue
         calibrations = sorted((reduced / 'L2b' / 'sci').glob('*_cal.fits'))
         if not calibrations:
             continue
@@ -33,15 +39,7 @@ def discover_reduced_targets(output_root, pids=None):
                 continue
             if not programs.issubset(set(pids)):
                 raise ValueError(f'Mixed selected/unselected programs in {reduced}')
-        matches = [target for target in known
-                   if reduced.name.upper() == target.upper()
-                   or any(reduced.name.upper().startswith(target.upper() + sep)
-                          for sep in ('-', '.', '_'))]
-        if reduced.name.upper() == 'COSMICEYE':
-            matches = ['COSMIC.EYE']
-        if len(matches) != 1:
-            raise ValueError(f'Unrecognized reduced target directory: {reduced}')
-        jobs.append((reduced.name, matches[0]))
+        jobs.append((reduced.name, canonical_target(reduced.name)))
     return jobs
 
 
@@ -49,10 +47,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--output-root', type=Path, default=Path(pipeline.dir_outputdata))
-    parser.add_argument('--pids', nargs='+', choices=['03843', '04125'],
+    parser.add_argument('--pids', nargs='+', type=program_id,
                         default=None, help='Optional filter using PROGRAM in existing CAL headers')
     parser.add_argument('--targets', nargs='+', help='reduced directory names, e.g. SGAS1110-IFU-POS1')
     parser.add_argument('--cube-resolutions', nargs='+', type=float, default=[0.1])
+    parser.add_argument('--combine-pointings', action=argparse.BooleanOptionalAction, default=True,
+                        help='Automatically add combined cubes for shared target/grating/filter configurations (default: enabled)')
+    parser.add_argument('--grating', type=str.upper,
+                        help='Optional restriction on automatically combined gratings; defaults to all')
     parser.add_argument('--gap-policy', choices=['flag', 'withhold'], default='flag')
     parser.add_argument('--dry-run', action='store_true', help='validate inputs and show jobs without reducing')
     parser.add_argument('--epoch-map', type=Path,
@@ -74,12 +76,31 @@ def main(argv=None):
         parser.error(f'Reduction root does not exist: {args.output_root}')
     jobs = discover_reduced_targets(args.output_root, args.pids)
     if args.targets:
-        missing = set(args.targets) - {name for name, _ in jobs}
+        from nirspec_ninja.pipeline.combined_cubes import is_background_target
+        science_targets = [name for name in args.targets if not is_background_target(name)]
+        for name in args.targets:
+            if is_background_target(name):
+                print(f'Skipping dedicated background directory: {name}', flush=True)
+        missing = set(science_targets) - {name for name, _ in jobs}
         if missing:
             parser.error('reduced targets with CAL files not found: ' + ', '.join(sorted(missing)))
-        jobs = [(name, target) for name, target in jobs if name in args.targets]
+        jobs = [(name, target) for name, target in jobs if name in science_targets]
     if not jobs:
         parser.error(f'No matching IFU CAL reductions in {args.output_root}')
+    from nirspec_ninja.pipeline.combined_cubes import build_combined_cubes, discover_combined_jobs
+    combined_jobs = []
+    if args.combine_pointings and not args.prepare_epoch_backgrounds:
+        for target, grating, filt, members in discover_combined_jobs(args.output_root, jobs):
+            if args.grating and grating != args.grating:
+                continue
+            options = argparse.Namespace(**vars(args))
+            options.grating, options.filter = grating, filt
+            combined_jobs.append((options, members))
+        # Validate every mosaic before starting any individual cube builds.
+        for options, members in combined_jobs:
+            preflight = argparse.Namespace(**vars(options))
+            preflight.dry_run = True
+            build_combined_cubes(preflight, members)
 
     from nirspec_ninja.pipeline.epochs import plan_epochs, write_epoch_table, prepare_epoch_fs
     from nirspec_ninja.pipeline.epoch_background import background_directory, validate_backgrounds
@@ -148,9 +169,8 @@ def main(argv=None):
             runfs_sources=False,
             epoch_assignments=assignments, rebuild_nobg=args.rebuild_nobg,
         )
-    from nirspec_ninja.artifacts.leggos import combine_reports
-    combine_reports([args.output_root / name / 'L2a' for name, _ in jobs],
-                    args.output_root / 'artifact_scores_all.csv')
+    for options, members in combined_jobs:
+        build_combined_cubes(options, members)
     print('Completed FS-background cubes for all selected targets.', flush=True)
 
 
