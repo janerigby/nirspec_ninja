@@ -18,18 +18,15 @@ import json
 from pathlib import Path
 
 from nirspec_ninja.pipeline import leggos as pipeline
-from nirspec_ninja.pipeline.dataset_settings import canonical_target
+from nirspec_ninja.pipeline.dataset_settings import canonical_target, reduction_role
 from nirspec_ninja.pipeline.leggos_targets import program_id
 
 
 def discover_reduced_targets(output_root, pids=None):
     """Discover CAL-backed target/position directories without consulting raw data."""
     jobs = []
-    from nirspec_ninja.pipeline.combined_cubes import is_background_target
     for reduced in sorted(output_root.iterdir()):
-        if is_background_target(reduced.name):
-            continue
-        calibrations = sorted((reduced / 'L2b' / 'sci').glob('*_cal.fits'))
+        calibrations = sorted((reduced / 'L2b' / reduction_role(reduced)).glob('*_cal.fits'))
         if not calibrations:
             continue
         if pids:
@@ -65,6 +62,8 @@ def main(argv=None):
                         help='Build pointing S2Ds and shared background groups; review choices before cube subtraction')
     parser.add_argument('--pointing-grouping', choices=['auto', 'visit', 'exposure'], default='auto')
     parser.add_argument('--pointing-separation', type=float, default=1., metavar='ARCSEC')
+    from nirspec_ninja.subtract_background.peripheral_ifu import add_peripheral_arguments, peripheral_settings
+    add_peripheral_arguments(parser)
     args = parser.parse_args(argv)
     if not 0 < args.pointing_separation < float('inf'):
         parser.error('--pointing-separation must be positive and finite')
@@ -76,15 +75,10 @@ def main(argv=None):
         parser.error(f'Reduction root does not exist: {args.output_root}')
     jobs = discover_reduced_targets(args.output_root, args.pids)
     if args.targets:
-        from nirspec_ninja.pipeline.combined_cubes import is_background_target
-        science_targets = [name for name in args.targets if not is_background_target(name)]
-        for name in args.targets:
-            if is_background_target(name):
-                print(f'Skipping dedicated background directory: {name}', flush=True)
-        missing = set(science_targets) - {name for name, _ in jobs}
+        missing = set(args.targets) - {name for name, _ in jobs}
         if missing:
             parser.error('reduced targets with CAL files not found: ' + ', '.join(sorted(missing)))
-        jobs = [(name, target) for name, target in jobs if name in science_targets]
+        jobs = [(name, target) for name, target in jobs if name in args.targets]
     if not jobs:
         parser.error(f'No matching IFU CAL reductions in {args.output_root}')
     from nirspec_ninja.pipeline.combined_cubes import build_combined_cubes, discover_combined_jobs
@@ -110,7 +104,7 @@ def main(argv=None):
     table = []
     for name, target in jobs:
         reduced = args.output_root / name
-        rows = plan_background_epochs(sorted((reduced / 'L2b' / 'sci').glob('*_cal.fits')), reduced / 'FS', assignments)
+        rows = plan_background_epochs(sorted((reduced / 'L2b' / reduction_role(reduced)).glob('*_cal.fits')), reduced / 'FS', assignments)
         if not args.prepare_epoch_backgrounds:
             rows = assign_background_groups(rows, reduced / 'FS')
         plans[name] = rows
@@ -138,9 +132,9 @@ def main(argv=None):
     for name, target in jobs:
         reduced = args.output_root / name
         validate_backgrounds(plans[name], reduced / 'FS')
-        calibrations = sorted((reduced / 'L2b' / 'sci').glob('*_cal.fits'))
+        calibrations = sorted((reduced / 'L2b' / reduction_role(reduced)).glob('*_cal.fits'))
         if not calibrations:
-            raise FileNotFoundError(f'No IFU Spec2 CAL files in {reduced / "L2b" / "sci"}')
+            raise FileNotFoundError(f'No IFU Spec2 CAL files in {reduced / "L2b" / reduction_role(reduced)}')
         configurations = set()
         for calibration in calibrations:
             with pipeline.fits.open(calibration) as hdus:
@@ -158,7 +152,9 @@ def main(argv=None):
     for name, target in jobs:
         print(f'Starting FS-background cubes: {name}', flush=True)
         pipeline.run_pipeline(
-            target, reuse_calibrated=True, output_root=args.output_root,
+            target, peripheral_ifu_pixels=args.peripheral_pixels,
+            peripheral_ifu_regions_per_pointing=args.peripheral_regions,
+            peripheral_ifu_min_distance_arcsec=args.peripheral_min_distance, reuse_calibrated=True, output_root=args.output_root,
             output_target=name, rundet1=False, runspec2=False, runspec3=True,
             runspec3_PRISM=False, clean_data=False,
             run_bgsub=True, background_source='FS',

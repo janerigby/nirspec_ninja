@@ -502,7 +502,8 @@ def save_background_spectrum(background, stem):
     stem.parent.mkdir(parents=True, exist_ok=True)
     with stem.with_suffix('.csv').open('w', newline='') as handle:
         handle.write('# wavelength: micron; brightness and uncertainty: MJy/sr\n')
-        if any(item.get('source') == 'diagnostic_smoothed_FS' for item in background.get('used', [])):
+        if any(item.get('source') in ('diagnostic_smoothed_FS', 'dedicated_IFU_smoothed')
+               for item in background.get('used', [])):
             handle.write('# fitted-continuum uncertainty and spatial row counts are unknown; science ERR unchanged\n')
         else:
             handle.write('# uncertainty: max slit 1.253*1.4826*MAD/sqrt(N_rows); correlations/systematics excluded\n')
@@ -596,6 +597,28 @@ def clone_spec3_parameters(pipeline):
     return parameters
 
 
+def write_background_header(filename, used):
+    """Record background origin and input files in the corrected cube header."""
+    origins = set()
+    files = set()
+    for item in used:
+        source = str(item.get('source', ''))
+        origins.add('IFU' if source == 'dedicated_IFU_smoothed' else
+                    'FS' if source == 'diagnostic_smoothed_FS' or not source else 'SUPPLIED')
+        if item.get('file'):
+            files.add(str(item['file']))
+    with fits.open(filename, mode='update') as hdus:
+        header = hdus[0].header
+        header['BGSOURCE'] = (next(iter(origins)) if len(origins) == 1 else 'MIXED' if origins else 'SUPPLIED',
+                              'Background origin: FS, IFU, SUPPLIED or MIXED')
+        if files:
+            header['BGFILE'] = (next(iter(files)) if len(files) == 1 else 'MULTIPLE',
+                                'Background input; see HISTORY for multiple files')
+            if len(files) > 1:
+                for path in sorted(files):
+                    header.add_history('Background input: ' + path)
+
+
 def subtract_cube_background(reference_cube, background, output_file, gap_policy='flag',
                              epoch=None):
     """Apply a supplied MJy/sr spectrum to an existing cube without resampling.
@@ -638,6 +661,7 @@ def subtract_cube_background(reference_cube, background, output_file, gap_policy
         cube.dq[missing, :, :] |= datamodels.dqflags.pixel['DO_NOT_USE']
         cube.meta.cal_step.master_background = 'COMPLETE'
         cube.save(str(output_file))
+    write_background_header(output_file, background['used'])
     provenance['status'] = 'subtracted; gaps flagged' if missing.any() else 'subtracted'
     report.write_text(json.dumps(provenance, indent=2) + '\n')
     return str(output_file.resolve())
@@ -666,7 +690,7 @@ def subset_cube_offsets(offset_file, science_files, output_file):
 def build_subtracted_cube(reference_cube, association_file, pipeline_parameters,
                           s2d_files, trace_records, background_dir, target,
                           gap_policy='flag', diagnostic_spectra_dir=None,
-                          epoch_by_file=None, background_provider=None, output_tag='FSBGSUB'):
+                          epoch_by_file=None, background_provider=None, output_tag='BGSUB'):
     """Subtract saved diagnostic curves or exposure-matched sky before IFU combination.
 
     reference_cube is the saved unsubtracted cube. Its actual WCS wavelength
@@ -701,7 +725,7 @@ def build_subtracted_cube(reference_cube, association_file, pipeline_parameters,
             members.append(str(filename.resolve()))
     if not members:
         raise ValueError(f'No IFU association members match {reference_cube.name}')
-    if output_tag not in ('FSBGSUB', 'BGSUB'):
+    if output_tag != 'BGSUB':
         raise ValueError(f'Unknown background output tag: {output_tag}')
     product = original_product['name'].replace('NOBG', output_tag)
     if product == original_product['name']:
@@ -809,6 +833,7 @@ def build_subtracted_cube(reference_cube, association_file, pipeline_parameters,
             record['status'] = 'FAILED: cube wavelength grid mismatch'
         write_background_report(records, background_dir)
         raise RuntimeError(f'Background-subtracted cube grid differs from {reference_cube.name}')
+    write_background_header(result, [item for record in records for item in record['used']])
     for record in records:
         record['status'] = 'subtracted; gaps flagged' if record['missing_bins'] else 'subtracted'
         record['subtracted_cube'] = str(result.resolve())

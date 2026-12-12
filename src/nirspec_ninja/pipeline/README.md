@@ -5,10 +5,45 @@ script use shared helpers while keeping their own reduction settings.
 
 ## Choose a workflow
 
+The full-target launcher automatically adds all-pointings cubes for shared
+grating/filter configurations after science reduction. Use
+`--no-combine-pointings` to disable this, or `--prepare-only` to defer it.
+With `--background-source auto`, Sunburst and J1241/WAZ mosaics use their
+dedicated IFU sky spectra. Sky pointings are excluded from science mosaics.
+
+To build missing Sunburst mosaics from existing calibrated exposures:
+
+```bash
+python -u -m nirspec_ninja.pipeline.combined_cubes \
+  --targets SUNBURST-POS1 SUNBURST-POS2 SUNBURST-POS3 \
+  --background-source IFU
+```
+
+Outputs are under `SUNBURST/L3/combined/<GRATING>-<FILTER>/`, at 0.1 arcsec
+by default. The first run builds each missing NOBG mosaic once, then applies
+the saved `SUNBURST1SKY` spectrum directly to that cube. Later runs reuse
+NOBG cubes and refresh BGSUB cubes without resampling. `--dry-run` validates
+inputs; `--rebuild-nobg` rebuilds cubes after input or cube-setting changes.
+This command runs no Detector1, Spec2, or fixed-slit reductions. Dedicated
+IFU background spectra must already exist. Expected-background mosaics are
+not supported; the full-target launcher retains individual products in that mode.
+
 - The [fixed-slit notebook](../../../Reduce-and-extract_fixedslit-multicores_v2.ipynb) reduces large amounts of NIRSpec fixed slit data. It   runs Detector1, mask generation, Spec2, Spec3 and extraction in separate cells. Source-spectrum analysis is a standalone script.
   It applies 1/f cleaning to RATE data during Spec2.
 - The [LEGGOS pipeline](leggos.py) reduces NIRSpec IFS observations of galaxies.  It applies 1/f cleaning
   during Detector1 and has separate IFU and fixed-slit stage settings.  It can use the backgrounds measured in the fixed slits to make background-subtracted IFU data cubes.
+
+Dedicated IFU sky pointings automatically produce spatial-median background
+spectra and gradient diagnostics after each IFU Spec3 cube build, including the
+PRISM cube stage. These are identified by a sky-only reduction role (`L2b/bkg`)
+or a pointing name ending in `-BACKGROUND`, `-BKG` or `-SKY` (also accepting `_`
+and `.` separators). This handles dedicated pointings whose headers retain
+`BKGDTARG=False`. Their IFU cubes are left unsubtracted for sky measurement.
+For each grating/filter and spatial scale, CSVs, provenance and a diagnostic
+PNG go under `L3/<cube-stem>_background/`. The existing PRISM/H/M smoothing
+settings also control these fits. Science cube background selection is
+unchanged; dedicated sky spectra are not automatically applied to science.
+See [dedicated IFU background measurement](../subtract_background/README.md#measure-a-dedicated-ifu-background).
 
 See [installation and notebook setup](../../../INSTALL.md) before running.
 Set worker counts and scientific parameters in the workflow you use.
@@ -182,7 +217,7 @@ background assignments are subtracted from CALs before combination. The union
 of all selected exposures is resampled onto an automatic sky-aligned footprint,
 including SUNBURST pointings without its legacy P1/P2P3 split. Existing target
 astrometric corrections are retained. Outputs live in
-`<target>/L3/combined/<GRATING>-<FILTER>/`, with both NOBG and FSBGSUB cubes and
+`<target>/L3/combined/<GRATING>-<FILTER>/`, with both NOBG and BGSUB cubes and
 an `inputs.json` provenance record. Use `--cube-resolutions 0.1 0.05` for both
 pixel scales and `--rebuild-nobg` when changing the selected inputs or settings.
 
@@ -203,7 +238,9 @@ python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
 
 This skips Detector1, Spec2, cleaning, fixed-slit reductions, extraction, and
 gradient diagnostics. It reuses existing `NOBG` cubes and creates additional
-`FSBGSUB` cubes under each object's `L3/`. Use `--rebuild-nobg` after changing
+`BGSUB` cubes under each object's `L3/`. `BGSOURCE` in the primary header
+identifies the background origin; `BGFILE` records its input path.
+Use `--rebuild-nobg` after changing
 CAL inputs, offsets, or cube settings; legacy cubes do not carry a complete
 input/settings fingerprint. Matching product names identify reusable cubes.
 
@@ -427,3 +464,28 @@ LEGGOS offsets and cube geometry live in `dataset_settings.py`; new targets use
 pipeline astrometry and automatic footprints. SUNBURST's historical recorded
 offsets remain inactive. See [additional IFU datasets](../../../docs/ADDITIONAL_IFU_DATASETS.md)
 for WAZ (02566), Sunburst (02555), and the two-stage preparation/subtraction commands.
+
+
+## Automatic background-method diagnostics
+
+Science reductions now save the **peripheral IFU** pooled CSVs and review plots
+under `<target>/backgrounds/peripheral_IFU/<cube-stem>/`. After measurement,
+LEGGOS compares **FS** and **peripheral IFU**, automatically adding a matching
+**dedicated IFU pointing** when saved spectra are available. Comparison plots
+show raw spectra, smoothed shapes and residual noise; tables use common valid
+coverage. This stage does not change the chosen subtraction background.
+
+Run only measurement/comparison across every saved-cube target, without
+rerunning the reduction:
+
+```bash
+python -m nirspec_ninja.pipeline.background_diagnostics \
+  --output-root ~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p
+```
+
+Add `--comparison-only` to reuse saved spectra, `--measure-only` for extraction
+alone, or `--dry-run` to list targets. All PIDs with NOBG cubes are included.
+Selection controls are `--peripheral-pixels` (30), `--peripheral-regions` (2),
+and `--peripheral-min-distance` (0 arcsec: no fixed minimum). See the
+[background guide](../subtract_background/README.md#peripheral-ifu-outputs-and-standalone-batch-processing)
+for output paths, defaults, limitations and smoothing controls.

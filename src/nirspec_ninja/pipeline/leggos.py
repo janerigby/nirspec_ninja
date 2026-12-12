@@ -13,7 +13,7 @@ from pathlib import Path
 from nirspec_ninja.pipeline.associations import writel3asn
 from nirspec_ninja.pipeline.dataset_settings import (
     LEGGOS_TARGETS, ASTROMETRIC_OFFSETS, SPECIAL_SUBSETS,
-    canonical_target, cube_geometry, sunburst_groups,
+    canonical_target, cube_geometry, sunburst_groups, reduction_role,
 )
 import jwst
 from copy import deepcopy
@@ -326,8 +326,10 @@ def run_jwst_spec2(input_file, parameters):
     return input_file
 
 
-def run_jwst_spec3(spec3, input_file, fs_background_context=None):
-    """Build an unsubtracted cube, optionally followed by saved FS-background subtraction."""
+def run_jwst_spec3(spec3, input_file, fs_background_context=None, ifu_background_context=None):
+    """Build cubes, then measure dedicated sky or apply saved FS backgrounds."""
+    if ifu_background_context is not None and fs_background_context is not None:
+        raise ValueError('Dedicated IFU sky measurement requires unsubtracted cubes')
     if fs_background_context is not None and 'epoch_rows' in fs_background_context:
         from nirspec_ninja.pipeline.epoch_background import run_epoch_background
         return run_epoch_background(spec3, input_file, fs_background_context)
@@ -341,6 +343,16 @@ def run_jwst_spec3(spec3, input_file, fs_background_context=None):
         check_pipeline_step_statuses(result, input_file)
     finally:
         close_pipeline_result(result)
+    if ifu_background_context is not None:
+        from nirspec_ninja.subtract_background.ifu_background import extract_background
+        association = json.loads(Path(input_file).read_text())
+        product = association['products'][0]['name']
+        cubes = sorted(Path(spec3.output_dir).glob(product + '*_s3d.fits'))
+        if not cubes:
+            raise FileNotFoundError(f'No dedicated-background IFU cubes for {product}')
+        for cube in cubes:
+            measured = extract_background(cube, **ifu_background_context)
+            print(f'dedicated IFU pointing: {measured["spectrum_path"]}', flush=True)
     if fs_background_context is not None:
         from nirspec_ninja.subtract_background.fs_background import build_subtracted_cube
         association = json.loads(Path(input_file).read_text())
@@ -496,7 +508,7 @@ def run_fixed_slit_pipeline(target, output_path, rate_files, cores2use=4,
                             _pointing_subset=False, _pointing_base_root=None):
     """Independent fixed-slit stages alongside the existing IFU reduction.
 
-    Shared rates stay in L2a/sci and original CALs in FS/L2b. Downstream
+    Shared rates stay in L2a/sci (L2a/bkg for sky-only pointings) and original CALs in FS/L2b. Downstream
     products live under FS/pointings/<finder-pointing-id>/, with separate
     L3, extracted_bkg, sources and diagnostics directories per placement.
     No IFU cleaning thresholds, cube settings or background subtraction are
@@ -524,7 +536,7 @@ def run_fixed_slit_pipeline(target, output_path, rate_files, cores2use=4,
         cal_files = sorted(str(p) for p in l2b.glob('*_cal.fits'))
     if cal_files and not _pointing_subset:
         from nirspec_ninja.pointings import plan_pointings, prepare_pointing_roots
-        attitude_files = rate_files or sorted((Path(output_path) / 'L2a' / 'sci').glob('*_rate.fits'))
+        attitude_files = rate_files or sorted((Path(output_path) / 'L2a' / reduction_role(output_path)).glob('*_rate.fits'))
         records = plan_pointings(cal_files, pointing_grouping, pointing_separation,
                                  attitude_files=attitude_files)
         roots = prepare_pointing_roots(fs_root, records, pointing_grouping,
@@ -662,27 +674,41 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
                  runfs_extract=True, runfs_background=False,
                  fs_background_gap_policy="flag", runfs_tracefinding=False,
                  runfs_gradients=True, input_directories=None, output_root=None,
-                 output_target=None, background_source='FS',
+                 output_target=None, background_source='auto',
                  reuse_calibrated=False, runfs_sources=True,
                  source_significance_threshold=4., keep_source_intermediates=False,
                  epoch_assignments=None, rebuild_nobg=False, background_provider=None,
                  pointing_grouping='auto', pointing_separation=1.,
                  prism_smoothing_fraction=.02, high_smoothing_fraction=.4, medium_smoothing_fraction=.2,
-                 reduce_dedicated_backgrounds=True):
+                 reduce_dedicated_backgrounds=True, dedicated_background_dir=None,
+                 run_background_diagnostics=True, peripheral_ifu_pixels=30,
+                 peripheral_ifu_regions_per_pointing=2, peripheral_ifu_min_distance_arcsec=0.):
     '''
     runspec3_PRISM == use non-linear wavelength solution for prism observations
         only runs the prism data through spec3 pipeline (things break trying to do all data here)
     clean_data = whether or not to run the "cleaning" step before stage 3 (turn off to save time when only running spec3)
-    run_bgsub = apply subtraction (default True); background_source='FS' by default.
+    run_bgsub = apply subtraction (default True); background_source='auto' by default.
+        auto selects dedicated IFU smooth spectra for WAZ/J1241+2219 and SUNBURST
+        (PID02555 uses sibling SUNBURST1SKY/L3), and FS for other targets.
+        background_source='FS' explicitly overrides these target defaults.
     Use run_bgsub=False for preparation before reviewing fixed-slit sky selections.
+    peripheral_ifu_pixels / peripheral_ifu_regions_per_pointing = 30 pixels per patch,
+        two patches per pointing by default; peripheral_ifu_min_distance_arcsec = optional
+        lower bound on source separation (0 means no fixed minimum).
+    run_background_diagnostics = measure peripheral IFU CSVs from existing NOBG cubes
+        and compare FS/peripheral IFU, adding dedicated IFU pointing when available.
+        Outputs: backgrounds/peripheral_IFU/<cube-stem>/ and background_comparison/.
     reduce_dedicated_backgrounds = calibrate dedicated sky RATEs into L2b/bkg
         (default True), without automatically subtracting them from science.
+    Dedicated sky-only roles and BACKGROUND/BKG/SKY pointing names automatically
+        produce 1D IFU background CSVs and gradient plots after each cube build,
+        using the same smoothing fractions as the fixed-slit diagnostics.
     cube_resolutions = spatial pixel scales to build in the Spec3 pipeline
     cores2use = number of worker processes for Detector1 and Spec2; use 1 for sequential execution
     runfs_background = explicitly request the saved smoothed FS diagnostic background;
         equivalent to run_bgsub=True, background_source='FS'. Uses matching
         FS/backgrounds/<group>/GRATING_FILTER_smoothed_bkg.csv rather than recomputing sky.
-        keeps both NOBG and FSBGSUB cubes, and disables legacy run_bgsub.
+        keeps both NOBG and BGSUB cubes, and disables legacy run_bgsub.
     fs_background_gap_policy = flag uncovered pixels ("flag") or withhold cubes ("withhold")
     runfs_tracefinding = legacy screening flag; saved-CSV subtraction uses the diagnostics' stored decisions
     runfs_gradients = save spatial-gradient comparisons under each FS pointing's diagnostics
@@ -695,6 +721,8 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
         selecting independent pointing/slit measurements for one shared fit.
     reuse_calibrated = use existing output_root CALs without reading raw data;
         requires Detector1, Spec2, cleaning and all FS stages disabled.
+    Sky-only directories use L2a/bkg and L2b/bkg for FS and cube products;
+        directories with science inputs continue to use only their science role.
     epoch_assignments = optional PROGRAM/OBSERVTN/VISIT -> ISO date mapping for reviewed groups.
     rebuild_nobg = explicitly rebuild existing NOBG cubes after inputs/settings change.
     background_provider = optional callable(grating, filter, wavelength_um, epoch),
@@ -714,14 +742,20 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
             raise ValueError('reuse_calibrated requires all early stages, cleaning and FS diagnostics disabled')
         if output_root is None:
             raise ValueError('reuse_calibrated requires output_root')
-        caldir = Path(output_root) / (output_target or target) / 'L2b' / 'sci'
+        reduced = Path(output_root) / (output_target or target)
+        caldir = reduced / 'L2b' / reduction_role(reduced)
         if not any(caldir.glob('*_cal.fits')):
             raise FileNotFoundError(f'No IFU Spec2 CAL files in {caldir}')
     if not isinstance(cores2use, int) or isinstance(cores2use, bool) or cores2use < 1:
         raise ValueError(f'cores2use must be a positive integer; got {cores2use!r}')
     if fs_background_gap_policy not in ('flag', 'withhold'):
         raise ValueError(f'Unknown FS background gap policy: {fs_background_gap_policy}')
-    expected_bgsub, fs_bgsub = resolve_background_selection(run_bgsub, runfs_background, background_source)
+    from nirspec_ninja.subtract_background.dedicated_background import default_background_source
+    selected_background_source = (default_background_source(output_target)
+                                  if str(background_source).lower() == 'auto' else background_source)
+    use_dedicated_background = str(selected_background_source).upper() == 'IFU'
+    expected_bgsub, fs_bgsub = resolve_background_selection(
+        run_bgsub, runfs_background, 'FS' if use_dedicated_background else selected_background_source)
     if background_provider is not None:
         if not callable(background_provider):
             raise ValueError('background_provider must be callable')
@@ -887,15 +921,34 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
         print(f'Done Spec2 Pipeline for {target}')
 
 
-    if not any((Path(output_path) / 'L2b' / 'sci').glob('*_cal.fits')):
-        if background_rates and not ratefiles:
-            print('Dedicated-background directory: calibration finished; no science cubes to build.')
-            return
-        raise ValueError(f'No calibrated IFU science exposures in {output_path}')
+    product_role = reduction_role(output_path)
+    product_caldir = Path(output_path) / 'L2b' / product_role
+    product_rates = ratefiles if product_role == 'sci' else background_rates
+    if not any(product_caldir.glob('*_cal.fits')):
+        raise ValueError(f'No calibrated IFU {product_role} exposures in {output_path}')
+    from nirspec_ninja.pipeline.combined_cubes import is_background_target
+    dedicated_ifu_background = product_role == 'bkg' or is_background_target(output_target)
+    if dedicated_ifu_background:
+        print('Dedicated-background directory: building sky cubes and fixed-slit products.')
+        # Measure the sky itself, even when its BKGDTARG header is False.
+        run_bgsub = runfs_background = False
+    elif use_dedicated_background and runfs_background and background_provider is None:
+        from nirspec_ninja.subtract_background.dedicated_background import (
+            dedicated_background_provider, find_background_directory,
+        )
+        background_provider = dedicated_background_provider(
+            dedicated_background_dir or find_background_directory(output_path))
+        print('Using smoothed dedicated IFU background for science subtraction.', flush=True)
+    from functools import partial
+    run_ifu_spec3 = (partial(run_jwst_spec3, ifu_background_context=dict(
+        prism_smoothing_fraction=prism_smoothing_fraction,
+        high_smoothing_fraction=high_smoothing_fraction,
+        medium_smoothing_fraction=medium_smoothing_fraction,
+    )) if dedicated_ifu_background else run_jwst_spec3)
 
     if runfs_spec2 or runfs_spec3 or runfs_extract or runfs_gradients or runfs_sources:
         run_fixed_slit_pipeline(
-            target, output_path, ratefiles, cores2use=cores2use,
+            target, output_path, product_rates, cores2use=cores2use,
             runspec2=runfs_spec2, runspec3=runfs_spec3, runextract=runfs_extract,
             rungradients=runfs_gradients,
             runsources=runfs_sources, source_significance_threshold=source_significance_threshold,
@@ -906,7 +959,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
         )
         if runfs_spec3 or runfs_gradients:
             from nirspec_ninja.pipeline.epochs import plan_epochs, prepare_epoch_fs, write_epoch_table
-            ifu_cals = sorted((Path(output_path) / 'L2b' / 'sci').glob('*_cal.fits'))
+            ifu_cals = sorted(product_caldir.glob('*_cal.fits'))
             if ifu_cals:
                 from nirspec_ninja.pipeline.fs_background_groups import plan_background_epochs
                 rows = plan_background_epochs(ifu_cals, Path(output_path) / 'FS', epoch_assignments)
@@ -918,7 +971,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
     fs_background_context = None
     if run_bgsub:
         from nirspec_ninja.pipeline.epochs import plan_epochs
-        rows = plan_epochs(sorted((Path(output_path) / 'L2b' / 'sci').glob('*_cal.fits')),
+        rows = plan_epochs(sorted(product_caldir.glob('*_cal.fits')),
                            epoch_assignments)
         if any(r['method'] == 'detector' for r in rows):
             raise ValueError('Multi-epoch expected-background subtraction requires an explicit '
@@ -927,7 +980,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
         from nirspec_ninja.pipeline.epochs import plan_epochs, write_epoch_table
         from nirspec_ninja.pipeline.epoch_background import validate_backgrounds
         from nirspec_ninja.pipeline.fs_background_groups import plan_background_epochs
-        epoch_rows = plan_background_epochs(sorted((Path(output_path) / 'L2b' / 'sci').glob('*_cal.fits')),
+        epoch_rows = plan_background_epochs(sorted(product_caldir.glob('*_cal.fits')),
                                             Path(output_path) / 'FS', epoch_assignments)
         diagnostic_dir = Path(output_path) / 'FS' / 'diagnostics'
         if background_provider is None:
@@ -943,7 +996,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
             gap_policy=fs_background_gap_policy,
             epoch_rows=epoch_rows, fs_root=Path(output_path) / 'FS',
             rebuild_nobg=rebuild_nobg, background_provider=background_provider,
-            output_tag='BGSUB' if background_provider is not None else 'FSBGSUB',
+            output_tag='BGSUB',
         )
 
 
@@ -959,8 +1012,8 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
 
     #orig_calfiles = glob.glob(level2outputdir + '/sci/*cal.fits') # cal files output from L2 pipeline
 
-    input_spec2 = output_path + folders_L2b[1]
-    clean_dir = output_path + folders_L2b[1] # just chuck them all in the same directory. Fuck me up fam. 
+    input_spec2 = str(product_caldir) + os.sep
+    clean_dir = str(product_caldir) + os.sep
     #clean_data = True # turn to True to flag additional pixels - False will not set additional DQ flags
     if clean_data:
         for file in glob.glob(input_spec2+'*cal.fits'):
@@ -970,7 +1023,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
         target = 'COSMICEYE' # for better saving purposes
 
     # Make association files 
-    calfiles = glob.glob(output_path + folders_L2b[1] + '*cal.fits')
+    calfiles = sorted(str(path) for path in product_caldir.glob('*_cal.fits'))
 
     # make multiple cubes at different resolutions:
     if runspec3 == True:
@@ -982,7 +1035,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
             spec3_params = deepcopy(spec3_param_nested_dict)
             spec3_params['output_dir'] = output_path + folders_L3[0]
             spec3_params['cube_build']['scalexy'] = res
-            if target == 'SUNBURST':
+            if target == 'SUNBURST' and product_role == 'sci':
                 res_str = str(res).split('.')[-1]
                 asnlist = []
                 for position, members in sunburst_groups(calfiles).items():
@@ -1002,23 +1055,23 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
                 offsetfile = make_offset_file(target, calfiles, offsetfile)
                 ###############################################
             spec3_params['cube_build'].update(cube_geometry(target))
-            if target != 'SUNBURST' and offsetfile is not None:
+            if (target != 'SUNBURST' or product_role == 'bkg') and offsetfile is not None:
                 spec3_params['cube_build']['offset_file'] = offsetfile
             apply_pipeline_parameters(spec3, spec3_params)
-            if target == 'SUNBURST':
+            if target == 'SUNBURST' and product_role == 'sci':
                 for asn, product in asnlist:
                     # Historical SUNBURST offsets and footprints remain inactive.
-                    run_jwst_spec3(spec3, asn, fs_background_context=fs_background_context)
+                    run_ifu_spec3(spec3, asn, fs_background_context=fs_background_context)
                     if run_bgsub:
                         do_bgsub_step(target, output_path, folders_L3, product)
             else:
-                run_jwst_spec3(spec3, asnfile, fs_background_context=fs_background_context)
+                run_ifu_spec3(spec3, asnfile, fs_background_context=fs_background_context)
                 # run bg subtraction:
                 if run_bgsub:
                     do_bgsub_step(target, output_path, folders_L3, lev3asnname)
                 print(f'Done res: {res}')
 
-        if target == 'SGAS1110': # handle wopr:
+        if target == 'SGAS1110' and product_role == 'sci': # handle wopr:
             calfiles2 = glob.glob(output_path + folders_L2b[1] + SPECIAL_SUBSETS[target]['WOPRONLY']) # wopr only = obs 005
             if not calfiles2:
                 print(
@@ -1043,7 +1096,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
                     'offset_file': offsetfile2,
                 })
                 apply_pipeline_parameters(spec3, spec3_params)
-                run_jwst_spec3(spec3, asnfile, fs_background_context=fs_background_context)
+                run_ifu_spec3(spec3, asnfile, fs_background_context=fs_background_context)
                 # run bg subtraction:
                 if run_bgsub:
                     do_bgsub_step(target, output_path, folders_L3, lev3asnname, special=True)
@@ -1075,8 +1128,17 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
                 'output_type': 'multi',
             })
             apply_pipeline_parameters(spec3, spec3_params)
-            run_jwst_spec3(spec3, asnfile, fs_background_context=fs_background_context)
+            run_ifu_spec3(spec3, asnfile, fs_background_context=fs_background_context)
             print(f'Done res {res}')
+
+    if run_background_diagnostics and not dedicated_ifu_background:
+        from nirspec_ninja.pipeline.background_diagnostics import refresh_background_diagnostics
+        refresh_background_diagnostics(output_path, dedicated_dir=dedicated_background_dir,
+            pixels=peripheral_ifu_pixels, per_pointing=peripheral_ifu_regions_per_pointing,
+            min_distance_arcsec=peripheral_ifu_min_distance_arcsec,
+            prism_smoothing_fraction=prism_smoothing_fraction,
+            high_smoothing_fraction=high_smoothing_fraction,
+            medium_smoothing_fraction=medium_smoothing_fraction)
 
 
 

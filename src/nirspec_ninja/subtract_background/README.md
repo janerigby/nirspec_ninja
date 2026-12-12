@@ -1,7 +1,145 @@
 # Sky background estimation and subtraction
 
-These tools estimate sky brightness from fixed-slit spectra or subtract a
-supplied sky spectrum from NIRSpec IFU data.
+These tools estimate sky brightness from fixed-slit spectra or dedicated IFU
+background cubes, or subtract a supplied sky spectrum from NIRSpec IFU data.
+
+For evidence and limitations of measuring backgrounds within science IFU
+pointings, see the [IFU contamination investigation report](backgrounds_from_IFU_contam_investigation_report.md),
+including the G235M peripheral-strip diagnostic.
+
+## Measure a dedicated IFU background
+
+For an already reduced background pointing, measure all existing unsubtracted
+L3 cubes without rerunning any reduction stages:
+
+```bash
+python -m nirspec_ninja.subtract_background.ifu_background \
+  /Reduced_v3.0p/J1241+2219-BACKGROUND
+```
+
+The directory command searches `L3/` recursively, excludes `BGSUB` products,
+and writes into `L3/<cube-stem>_background/` beside each input cube, matching
+the automatic LEGGOS outputs. It does not require a background flag in the FITS
+header. All grating/filter configurations and existing spatial scales are used.
+
+`ifu_background.py` takes the spatial median of valid spaxels in each wavelength
+plane of a dedicated sky cube, in MJy/sr. The actual coverage footprint is
+eroded inward by two 8-connected spatial pixel layers in each wavelength plane,
+following rotated IFU edges rather than the rectangular L3 array boundary.
+Enclosed holes are filled only to define the outside boundary; invalid pixels
+remain excluded. This mask applies to measurements and diagnostics. Custom
+inclusion masks are applied afterward and do not redefine the IFU boundary.
+It uses the saved cube WCS wavelength
+coordinates and the same robust cubic spline smoother as the FS diagnostics.
+M-grating smoothing defaults to 20% of the measured wavelength span; H defaults
+to 40% and PRISM to 2%. No source masking is inferred automatically.
+
+```bash
+python -m nirspec_ninja.subtract_background.ifu_background \
+  ~/AI_experiments/Scratch/Level3_J1241+2219-BACKGROUND_NOBG_SKYALIGN_XY0p1_*_s3d.fits
+```
+
+Each cube gets a sibling `<cube-stem>_background/` directory with raw
+`GRATING_FILTER_median_bkg.csv`, `GRATING_FILTER_smoothed_bkg.csv`, spatial
+scatter/counts, provenance JSON and a four-panel PNG. Spectrum columns match
+the FS diagnostic CSVs. Fitted values inside missing spectral coverage are
+marked `interpolated=1`; there is no extrapolation beyond measured coverage.
+The input cube is preserved. This command measures backgrounds only.
+
+The plots show a median spatial residual map, x/y residual profiles and the
+raw/smoothed spectrum. The common median spectrum is removed before collapsing
+wavelength, so spectral coverage differences do not mimic spatial gradients.
+Profiles first median over the other spatial axis, then over wavelength.
+Inspect these diagnostics before using the spectrum for subtraction.
+
+Use `--Msmoothing`, `--Hsmoothing` or `--prism-smoothing` to change the fraction.
+Optional `--spatial-mask mask.npy` selects a boolean `(y, x)` inclusion mask;
+the used mask is saved with the outputs. Nonfinite SCI, DO_NOT_USE,
+NON_SCIENCE and nonpositive/nonfinite WMAP are excluded. A missing WMAP is
+allowed. Spatial scatter is 1.4826 MAD, not uncertainty on the median or fit;
+resampled cube correlations and background systematics are not estimated.
+Do not identify dedicated backgrounds solely from `BKGDTARG`: these products
+may retain the science target's header metadata.
+
+## Apply dedicated IFU backgrounds
+
+`leggos.run_pipeline` and the full-target launcher default to `background_source='auto'`.
+Sunburst (PID02555), including numbered pointings such as `SUNBURST1` and
+`SUNBURST2`, uses the saved smoothed 1D spectra in the sibling
+`SUNBURST1SKY/L3/` tree. WAZ/J1241+2219 also defaults to dedicated IFU sky;
+other targets default to FS. Explicit `background_source='FS'` overrides this.
+`dedicated_background_dir` (launcher `--dedicated-background-dir`) can select
+another reviewed directory. Missing backgrounds raise an error, with no FS fallback.
+The full-target launcher processes sky pointings before science pointings.
+
+For existing Sunburst NOBG cubes, apply the saved smoothed backgrounds directly:
+
+```bash
+python -m nirspec_ninja.subtract_background.dedicated_background \
+  /Reduced_v3.0p/SUNBURST1 /Reduced_v3.0p/SUNBURST2
+```
+
+This keeps NOBG cubes and writes BGSUB cubes with `BGSOURCE=IFU` and `BGFILE`
+in the primary header. It subtracts a spatially uniform, wavelength-dependent
+surface brightness from the saved smoothed CSV, not the dedicated cube itself.
+One CSV per configuration is selected, preferring the 0.1 arcsec measurement
+when several scales exist. The same reviewed background serves all selected
+science epochs. No extrapolation is made outside spectral coverage; missing
+background bins are flagged by default. Background-fit uncertainty is not
+added to science ERR.
+
+## Compare FS, peripheral IFU, and dedicated IFU pointing
+
+Compare measured methods for an existing reduced target:
+
+```bash
+python -m nirspec_ninja.subtract_background.compare_backgrounds \
+  /Reduced_v3.0p/SGAS1050
+```
+
+The method names in plots and new metric CSVs are **FS**, **peripheral IFU**,
+and **dedicated IFU pointing**. FS comes from `FS/backgrounds/` (or legacy
+`FS/diagnostics/`); peripheral IFU comes from `backgrounds/peripheral_IFU/`.
+Only the pooled peripheral CSVs enter this comparison, not the spectra of
+individual candidate regions. A matching dedicated sky pointing's saved L3
+measurements are added when available. Missing dedicated sky is allowed;
+ambiguous associations require `--dedicated-ifu-dir`. Existing saved CSVs are
+required; this comparison does not rerun extraction or smoothing.
+
+Explicit trees can also be supplied:
+
+```bash
+python -m nirspec_ninja.subtract_background.compare_backgrounds \
+  --fs-dir /path/to/FS/backgrounds \
+  --peripheral-dir /path/to/backgrounds/peripheral_IFU \
+  --dedicated-ifu-dir /path/to/sky/L3 \
+  --output-dir /path/to/comparison
+```
+
+Omit the dedicated option when unavailable. `--ifu-dir` remains an alias for
+`--dedicated-ifu-dir`. At least two methods must share a configuration.
+Each shared configuration gets `GRATING_FILTER_background_methods_comparison.png`
+and `GRATING_FILTER_background_methods_noise_metrics.csv`, normally in
+`<target>/background_comparison/`. Existing FS/IFU comparison files are preserved.
+
+The figure overlays raw spectra, smoothed spectral shapes in absolute MJy/sr,
+and raw-minus-smoothed residuals. Groups, cube scales and configurations retain
+separate labels and native wavelength grids. Smoothed estimates across missing
+coverage are dashed. The noise table measures every cross-method spectrum pair
+over their common valid wavelength intervals, excluding unmeasured raw bins,
+nonfinite fits, and `interpolated=1` bins on either side. Metrics are:
+
+- Robust scatter: `1.4826 × median(abs(residual − median(residual)))`.
+- RMS: `sqrt(mean(residual²))`, without recentering.
+- Adjacent-bin noise: robust scatter of consecutive residual differences / √2.
+
+Adjacent differences do not cross gaps; native bins have equal weight.
+The new CSV identifies `method_a`, `method_b`, source CSV paths, common coverage,
+sample counts, per-spectrum metrics, and A/B ratios. Undefined statistics are
+NaN. These are descriptive residual statistics: target-line contamination,
+smoothing choices, native sampling and spectral correlations affect them.
+They are not uncertainties on a clean background measurement. Malformed or
+unpaired raw/smoothed files raise an error rather than silently disappearing.
 
 ## Estimate sky from the fixed slits
 
@@ -44,8 +182,10 @@ These quantities describe the supplied spectrum; they do not require FS
 measurement. Supply NaN uncertainty when it is unknown. Cube subtraction
 requires only `wavelength`, `brightness`, and `used`. See the
 [epoch workflow](../pipeline/README.md#build-leggos-background-subtracted-cubes).
-Custom providers write `BGSUB` products; the saved-FS workflow writes
-`FSBGSUB`. The legacy single expected-background file cannot be used for a
+Both dedicated-IFU and saved-FS subtraction write `BGSUB` products. Their primary
+FITS headers record `BGSOURCE` (`FS`, `IFU`, `SUPPLIED` or `MIXED`) and `BGFILE`
+(the CSV path, or `MULTIPLE` with paths in HISTORY).
+The legacy single expected-background file cannot be used for a
 multi-epoch combination: supply an explicit epoch provider instead.
 
 ### Measure separate per-exposure backgrounds
@@ -75,3 +215,171 @@ IFU cube's wavelength grid and subtracts it.
 from nirspec_ninja.subtract_background.subtraction import exp_bg_sub
 exp_bg_sub("science_s3d.fits", "target_background.txt", "subtracted_s3d.fits")
 ```
+
+## Measure sky from source-free science IFU pixels (provisional)
+
+Use this third method when a science cube contains blank sky. It measures a
+spatial median spectrum after source masking, with the same coverage cuts,
+MJy/sr units and smoothing as the dedicated IFU method. It does not subtract
+anything or join the FS/dedicated comparison automatically.
+
+```bash
+python -m nirspec_ninja.subtract_background.source_free_background \
+  ~/AI_experiments/Scratch/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_*_s3d.fits
+```
+
+The source finder subtracts each plane's spatial median and collapses the
+residual cube into a full-range median image and 16 wavelength-index band
+median images. Positive contrast above 4 spatial MAD scatter units in any
+image is masked, then expanded by two pixels in all eight directions. These
+are provisional contrast criteria, not calibrated detection significances.
+The two strongest emission lines are also found automatically in a spatial
+95th-percentile spectrum (to suppress isolated bad spaxels while retaining
+source emission). A 31-channel running median removes its continuum; peaks
+must exceed five times the robust adjacent-difference noise in height and
+prominence. Lines are ranked by prominence times FWHM, with nonoverlapping
+windows extending 1.5 FWHM on either side (at least two channels).
+Each line image has a per-spaxel median continuum removed using neighboring
+sidebands. Both individual line images and their equal-weight mean contribute
+to the mask alongside the white-light and band images. Fewer than two lines
+are used if significant peaks with valid sidebands cannot be found.
+Adjust `--threshold`, `--bands` and `--padding` after examining the diagnostic.
+The union mask applies at every wavelength. `--spatial-mask sky.npy` can further
+restrict the sky using a boolean `(y, x)` inclusion mask (True means allowed).
+Existing selection files are read without modification.
+
+Each input gets a separate `<cube-stem>_source_free_background/` directory,
+with the existing raw/smoothed CSV schema, spatial scatter and per-wavelength
+counts, provenance, saved source-exclusion and final sky-inclusion `.npy` masks,
+and PNG diagnostics. The source-mask diagnostic shows the image before masking,
+excluded and retained pixels, detection contrast, and raw/smoothed spectrum.
+It also shows the combined emission-line image and the automatically selected
+wavelength windows. The line image is saved as `_emission_line_image.npy`;
+selected wavelengths and detection settings are recorded in provenance.
+The contrast panel is black and white, saturated at the masking threshold;
+the line image uses black and white from zero to its 95th absolute percentile.
+The additional standard diagnostic shows spatial residuals after masking.
+The command fails if a measured plane retains fewer than three sky spaxels
+or less than `--min-sky-fraction` (default 0.2) of its valid interior pixels.
+
+Review the mask and spectra before use: diffuse emission, source wings and
+lines with different spatial distributions can escape the masks. Sources
+covering much less than 5% of the field can be missed by line selection. Large
+sources can bias the spatial baseline and scatter. A field with no blank sky
+requires another method. Spatial scatter is not a statistical uncertainty;
+resampling correlations and masking systematics are not estimated. Input cubes
+are unchanged. Keep these provisional products separate from dedicated sky
+CSV directories to avoid confusing exploratory measurements with dedicated sky.
+
+## Propose regions far from bright IFU emission
+
+`distant_sky.py` proposes candidate background regions by angular distance from
+bright white-light and continuum-subtracted line emission. This addresses the
+[contamination investigation](backgrounds_from_IFU_contam_investigation_report.md):
+passing a brightness mask alone does not establish clean sky.
+
+```bash
+python -m nirspec_ninja.subtract_background.distant_sky \
+  ~/AI_experiments/Scratch/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_*_s3d.fits
+```
+
+The saved celestial WCS supplies angular distances, independent of the rotated
+L3 array axes. For each disconnected coverage footprint, the code identifies
+supported bright structures in the white-light and two line images (threshold
+4, connected support of at least three spaxels). Bands do not define the
+bright-emission distance reference, since isolated band detections can be
+artifacts, but all three methods still exclude pixels from consideration.
+The standard two-layer perimeter cut applies. Candidate pixels also need at
+least 80% of the best spectral coverage in their pointing.
+
+The algorithm ranks local distance maxima, then grows connected patches by
+adding the most distant neighboring pixels first. Defaults are two separate
+30-pixel patches per pointing; `--pixels` and `--per-pointing` control the
+area/separation tradeoff. Regions are kept apart by two layers of pixels. A
+pointing without a supported bright reference receives no candidate rather
+than an infinite-distance ranking. Footprints that overlap in a combined cube
+are treated as one component; this method does not recover individual exposure
+or pointing boundaries in that case.
+
+Outputs go to `<cube-stem>_distant_sky_candidates/`, separately from prior
+measurements and user annotations. They include white-light and line images,
+a distance map, candidate boundaries, and separate raw/smoothed spatial-median
+spectra, plus a combined spectrum from the median of all retained candidate
+pixels pooled at each wavelength. `--line-markers` accepts observed wavelengths
+in microns to mark in every spectrum panel; by default the automatically
+selected line centers are marked. Selection JSON records each patch's minimum/median/maximum separation,
+settings and paths; masks and distance maps are also saved. Candidate spectra
+use the existing CSV schemas and smoothing. L3 spaxels, not original detector
+pixels, supply the measurements. Remaining target-line residuals require
+review; there is no universal distance within this small IFU that guarantees
+an uncontaminated background.
+
+
+## Peripheral IFU outputs and standalone batch processing
+
+LEGGOS automatically measures peripheral IFU spectra after science cube
+production (including reused NOBG cubes) and compares available methods.
+The FS-only launcher also refreshes the comparison when saved science cubes
+exist. Dedicated sky pointings are measured as **dedicated IFU pointing**;
+they do not receive a peripheral science-field measurement. Measurement and
+comparison do not alter the configured background subtraction method.
+
+For every science cube, the authoritative pooled spectra are saved at:
+
+```text
+<target>/backgrounds/peripheral_IFU/<cube-stem>/
+    GRATING_FILTER_median_bkg.csv
+    GRATING_FILTER_smoothed_bkg.csv
+    GRATING_FILTER_spatial_stats.csv
+    GRATING_FILTER_smoothed_bkg.json
+    GRATING_FILTER_peripheral_IFU_diagnostics.png
+    measurement.json
+    regions/       # candidate masks, selection metadata and individual spectra
+```
+
+The main diagnostic shows white light, continuum-subtracted emission lines,
+IFU outlines, the distance ranking, selected regions, each candidate's raw and
+smoothed spectrum, and the pooled spectrum. Distances and pixel counts are
+shown. Automatically selected emission-line centers are marked. A no-candidate
+field is reported as unavailable; it is never replaced by a full-field median.
+Measurements are reused when the input cube and settings have not changed and
+all published products still exist. All three methods retain the existing
+spectral CSV column names and units.
+
+To process **all PIDs with saved science NOBG cubes** under one reduction root,
+without Detector1, Spec2, cube building or subtraction:
+
+```bash
+python -m nirspec_ninja.pipeline.background_diagnostics \
+  --output-root ~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p
+```
+
+There is no PID filter. Dedicated sky directories are excluded from peripheral
+measurement, but their spectra are added to comparisons where available.
+Nested combined cubes are included. `--dry-run` lists targets without writing;
+`--comparison-only` reuses saved spectra; `--measure-only` omits comparisons.
+`--targets SGAS1050 OTHER_TARGET` limits the run. A batch summary is saved as
+`background_methods_summary.json`; failures are recorded while other targets
+continue, and the command exits with an error if any target failed.
+
+Selection is tunable in all LEGGOS launchers and this standalone batch command:
+
+| Option | Default | Meaning |
+|---|---:|---|
+| `--peripheral-pixels` | 30 | Retained spatial pixels per patch |
+| `--peripheral-regions` | 2 | Patches per disconnected pointing footprint |
+| `--peripheral-min-distance` | 0 | Optional minimum separation from bright emission, in arcsec |
+
+Thirty pixels is a provisional area choice, not an optimized scientific cut.
+There is no fixed source-separation threshold by default: patches grow around
+the most distant local maxima until they contain the requested number of pixels.
+Smaller patches generally favor greater minimum separation but noisier spectra.
+At 0.1 arcsec sampling, 30 pixels occupy approximately 0.3 square arcsec; at
+other scales the same pixel count corresponds to a different angular area.
+A minimum-distance cut can withhold candidates if insufficient pixels remain.
+Python `run_pipeline` uses `peripheral_ifu_pixels`,
+`peripheral_ifu_regions_per_pointing`, and `peripheral_ifu_min_distance_arcsec`;
+`run_background_diagnostics=False` disables this additional measurement stage.
+Smoothing is controlled by the existing `--prism-smoothing`, `--Hsmoothing`,
+and `--Msmoothing` arguments. These affect fits and residual-noise comparisons,
+not the geometric region selection.

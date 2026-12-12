@@ -38,6 +38,11 @@ def main(argv=None):
     parser.add_argument('--pids', nargs='+', default=['03843', '04125'], type=program_id)
     parser.add_argument('--prepare-only', action='store_true',
                         help='Calibrate and prepare sky selections without applying subtraction')
+    parser.add_argument('--background-source', choices=['auto', 'FS', 'IFU', 'expected'], default='auto',
+                        help='auto uses dedicated IFU sky for WAZ/J1241+2219 and SUNBURST, FS otherwise')
+    parser.add_argument('--dedicated-background-dir', type=Path)
+    parser.add_argument('--combine-pointings', action=argparse.BooleanOptionalAction, default=True,
+                        help='Build all-pointings cubes for auto/FS/IFU backgrounds (default: enabled)')
     parser.add_argument('--targets', nargs='+', help='Raw target/position directory names to reduce')
     parser.add_argument('--no-dedicated-backgrounds', action='store_true',
                         help='Skip Spec2 calibration of dedicated background exposures')
@@ -50,6 +55,8 @@ def main(argv=None):
     parser.add_argument('--pointing-separation', type=float, default=1., metavar='ARCSEC')
     from nirspec_ninja.diagnostics.fs_gradients import add_smoothing_arguments
     add_smoothing_arguments(parser)
+    from nirspec_ninja.subtract_background.peripheral_ifu import add_peripheral_arguments, peripheral_settings
+    add_peripheral_arguments(parser)
     args = parser.parse_args(argv)
     if args.cores < 1:
         parser.error('--cores must be positive')
@@ -66,18 +73,25 @@ def main(argv=None):
     destinations = [name for _, name, _, _ in jobs]
     if len(set(destinations)) != len(destinations):
         raise ValueError('Multiple raw directories would write to the same output directory')
+    # Dedicated cubes and their fitted spectra must exist before arc subtraction.
+    from nirspec_ninja.pipeline.combined_cubes import is_background_target
+    jobs.sort(key=lambda job: not is_background_target(job[1]))
     for pid, output_target, target, roots in jobs:
         output = args.output_root
         print(f'PID{pid} {output_target}: {", ".join(map(str, roots))} -> {output / output_target}', flush=True)
         print('Stages: extended-source calibration; dedicated backgrounds ' +
               ('skipped' if args.no_dedicated_backgrounds else 'calibrated separately') +
-              ('; sky preparation only' if args.prepare_only else '; fixed-slit subtraction'), flush=True)
+              ('; sky preparation only' if args.prepare_only else f'; background source {args.background_source}'), flush=True)
         if args.dry_run:
             continue
         pipeline.run_pipeline(
             target,
+            peripheral_ifu_pixels=args.peripheral_pixels,
+            peripheral_ifu_regions_per_pointing=args.peripheral_regions,
+            peripheral_ifu_min_distance_arcsec=args.peripheral_min_distance,
             run_bgsub=not args.prepare_only,
-            background_source='FS',
+            background_source=args.background_source,
+            dedicated_background_dir=args.dedicated_background_dir,
             reduce_dedicated_backgrounds=not args.no_dedicated_backgrounds,
             cube_resolutions=(0.1,),
             cores2use=args.cores,
@@ -99,6 +113,19 @@ def main(argv=None):
 
     if args.dry_run:
         return
+    if args.combine_pointings and not args.prepare_only and args.background_source != 'expected':
+        from nirspec_ninja.pipeline.combined_cubes import main as combine, discover_combined_jobs
+        members = [(name, target) for _, name, target, _ in jobs]
+        if discover_combined_jobs(args.output_root, members):
+            combine_args = ['--output-root', str(args.output_root), '--targets',
+                            *[name for name, _ in members],
+                            '--background-source', args.background_source]
+            if args.dedicated_background_dir:
+                combine_args += ['--dedicated-background-dir', str(args.dedicated_background_dir)]
+            combine_args += ['--peripheral-pixels', str(args.peripheral_pixels),
+                             '--peripheral-regions', str(args.peripheral_regions),
+                             '--peripheral-min-distance', str(args.peripheral_min_distance)]
+            combine(combine_args)
     from nirspec_ninja.artifacts.leggos import combine_reports
     combine_reports([args.output_root / name / 'L2a' for _, name, _, _ in jobs],
                     args.output_root / 'artifact_scores_all.csv')

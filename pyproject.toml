@@ -36,7 +36,7 @@ include = ["nirspec_ninja*"]
 "nirspec_ninja.masks" = ["*.md"]
 "nirspec_ninja.fixed_slit" = ["*.md", "data/*.csv"]
 "nirspec_ninja.fixed_slit.experimental" = ["*.html"]
-"nirspec_ninja.subtract_background" = ["*.md"]
+"nirspec_ninja.subtract_background" = ["*.md", "report_figures/*.png"]
 "nirspec_ninja.diagnostics" = ["*.md"]
 
 "nirspec_ninja.nirspec_instrument" = ["*.md", "data/*.csv", "data/*.json", "data/*.fits"]

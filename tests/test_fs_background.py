@@ -364,7 +364,7 @@ class CubeWorkflowTests(unittest.TestCase):
                     cube = datamodels.IFUCubeModel(data=np.full((80, 2, 2), 5.))
                     cube.meta.instrument.grating = 'G140M'
                     cube.meta.instrument.filter = 'F100LP'
-                    cube.save(tmp / 'TARGET_FSBGSUB_g140m-f100lp_s3d.fits')
+                    cube.save(tmp / 'TARGET_BGSUB_g140m-f100lp_s3d.fits')
                     cube.close()
             with patch.object(bg, 'cube_wavelengths', return_value=wave), \
                  patch.object(nirspec, 'nrs_ifu_wcs', return_value=[SliceWcs()]), \
@@ -457,7 +457,7 @@ class CubeWorkflowTests(unittest.TestCase):
         original.cube_build.override_cubepar = '/test/jwst_nirspec_cubepar_0009.fits'
         parameters = bg.clone_spec3_parameters(original)
         parameters['steps']['master_background']['skip'] = True
-        parameters['output_file'] = 'TARGET_FSBGSUB'
+        parameters['output_file'] = 'TARGET_BGSUB'
         cloned = Spec3Pipeline(**parameters)
         self.assertFalse(cloned.cube_build.linear_wave)
         self.assertEqual(cloned.cube_build.scalexy, .05)

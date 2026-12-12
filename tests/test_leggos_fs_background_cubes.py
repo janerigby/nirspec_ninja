@@ -11,6 +11,46 @@ from nirspec_ninja.pipeline import leggos_fs_background_cubes as cli
 
 
 class BackgroundCubeLauncherTests(unittest.TestCase):
+    def test_sunburst_combined_ifu_reuses_cube_without_fs_or_spec3_rebuild(self):
+        import json
+        import numpy as np
+        from unittest.mock import Mock
+        from nirspec_ninja.pipeline import combined_cubes, epoch_background
+        names = ['SUNBURST-POS1', 'SUNBURST-POS2', 'SUNBURST-POS3']
+        for index, name in enumerate(names):
+            caldir = self.output / name / 'L2b' / 'sci'
+            caldir.mkdir(parents=True)
+            fits.PrimaryHDU(header=fits.Header({'GRATING': 'PRISM', 'FILTER': 'CLEAR'})).writeto(
+                caldir / f'position{index}_cal.fits')
+        sky = self.output / 'SUNBURST1SKY' / 'L3'
+        sky.mkdir(parents=True)
+        (sky / 'PRISM_CLEAR_smoothed_bkg.csv').write_text(
+            'wavelength_um,median_bkg_MJy_sr,interpolated\n1,0.1,0\n2,0.2,0\n')
+        with patch.object(cli.pipeline, 'make_offset_file', return_value=None), \
+                patch.object(cli.pipeline, 'apply_pipeline_parameters'), \
+                patch.object(cli.pipeline, 'run_jwst_spec3') as run, \
+                contextlib.redirect_stdout(io.StringIO()):
+            combined_cubes.main(['--output-root', str(self.output), '--targets', *names])
+        run.assert_called_once()
+        context = run.call_args.kwargs['fs_background_context']
+        self.assertEqual(len({r['epoch'] for r in context['epoch_rows']}), 1)
+        estimate = context['background_provider']('PRISM', 'CLEAR', np.array([1., 2.]), str(sky))
+        np.testing.assert_allclose(estimate['brightness'], [.1, .2])
+        self.assertEqual(estimate['used'][0]['source'], 'dedicated_IFU_smoothed')
+        association = Path(run.call_args.args[1])
+        product = json.loads(association.read_text())['products'][0]
+        self.assertEqual(len(product['members']), 3)
+        cube = association.parent / (product['name'] + '_s3d.fits')
+        fits.PrimaryHDU(header=fits.Header({'GRATING': 'PRISM', 'FILTER': 'CLEAR'})).writeto(cube)
+        spec3 = Mock(output_dir=str(association.parent))
+        with patch.object(epoch_background, 'clone_spec3_parameters', return_value={}), \
+                patch.object(epoch_background, 'cube_wavelengths', return_value=np.array([1., 2.])), \
+                patch.object(epoch_background, 'subtract_cube_background') as subtract:
+            epoch_background.run_epoch_background(spec3, str(association), context)
+        spec3.run.assert_not_called()
+        subtract.assert_called_once()
+        self.assertIn('BGSUB', subtract.call_args.args[2].name)
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -204,7 +244,7 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
         self.assertEqual(individual.call_count, 2)
         combined.assert_not_called()
 
-    def test_j1241_positions_combine_and_background_is_skipped(self):
+    def test_j1241_background_gets_individual_cube_but_is_excluded_from_mosaic(self):
         from nirspec_ninja.pipeline.combined_cubes import mosaic_target
         names = ['J1241+2219-' + suffix for suffix in ('A', 'B', 'BACKGROUND', 'C', 'D')]
         for index, name in enumerate(names):
@@ -220,7 +260,7 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
                 patch('nirspec_ninja.pipeline.combined_cubes.build_combined_cubes') as combined, \
                 contextlib.redirect_stdout(io.StringIO()) as output:
             cli.main(['--output-root', str(self.output), '--targets', *names])
-        self.assertEqual(individual.call_count, 4)
+        self.assertEqual(individual.call_count, 5)
         self.assertEqual(combined.call_count, 2)
         options, members = combined.call_args.args
         self.assertEqual((options.grating, options.filter), ('PRISM', 'CLEAR'))
@@ -229,7 +269,7 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
         self.assertEqual(mosaic_target('J1241+2219-A'), 'J1241+2219')
         self.assertEqual(mosaic_target('NEW-GALAXY'), 'NEW-GALAXY')
         self.assertEqual(mosaic_target('SPT0418-47'), 'SPT0418-47')
-        self.assertIn('Skipping dedicated background directory', output.getvalue())
+        self.assertIn('J1241+2219-BACKGROUND', output.getvalue())
 
 
 if __name__ == '__main__':

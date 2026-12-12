@@ -213,7 +213,9 @@ saved sky selections and can stop for review after preparation. They provide the
 unsubtracted reference products needed later. The code contains LEGGOS-specific
 astrometric offsets and cube geometry in `dataset_settings.py`; new targets
 use pipeline astrometry and automatic footprints. Dedicated backgrounds are
-calibrated separately into `L2b/bkg` by default.
+calibrated separately into `L2b/bkg` by default. Sky-only directories also
+produce IFU cubes in `L3/` and fixed-slit reductions in `FS/`, using their
+background CALs and RATEs without changing the FITS background flags.
 
 Key products for each target/position are:
 
