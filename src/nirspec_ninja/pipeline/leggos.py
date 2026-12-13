@@ -681,7 +681,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
                  pointing_grouping='auto', pointing_separation=1.,
                  prism_smoothing_fraction=.02, high_smoothing_fraction=.4, medium_smoothing_fraction=.2,
                  reduce_dedicated_backgrounds=True, dedicated_background_dir=None,
-                 run_background_diagnostics=True, peripheral_ifu_pixels=30,
+                 run_background_diagnostics=True, peripheral_ifu_pixels=50,
                  peripheral_ifu_regions_per_pointing=2, peripheral_ifu_min_distance_arcsec=0.):
     '''
     runspec3_PRISM == use non-linear wavelength solution for prism observations
@@ -692,12 +692,12 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
         (PID02555 uses sibling SUNBURST1SKY/L3), and FS for other targets.
         background_source='FS' explicitly overrides these target defaults.
     Use run_bgsub=False for preparation before reviewing fixed-slit sky selections.
-    peripheral_ifu_pixels / peripheral_ifu_regions_per_pointing = 30 pixels per patch,
+    peripheral_ifu_pixels / peripheral_ifu_regions_per_pointing = 50 pixels per patch,
         two patches per pointing by default; peripheral_ifu_min_distance_arcsec = optional
         lower bound on source separation (0 means no fixed minimum).
     run_background_diagnostics = measure peripheral IFU CSVs from existing NOBG cubes
         and compare FS/peripheral IFU, adding dedicated IFU pointing when available.
-        Outputs: backgrounds/peripheral_IFU/<cube-stem>/ and background_comparison/.
+        Outputs: backgrounds/peripheral_IFU/<cube-stem>/ and backgrounds/comparisons/.
     reduce_dedicated_backgrounds = calibrate dedicated sky RATEs into L2b/bkg
         (default True), without automatically subtracting them from science.
     Dedicated sky-only roles and BACKGROUND/BKG/SKY pointing names automatically
@@ -707,7 +707,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
     cores2use = number of worker processes for Detector1 and Spec2; use 1 for sequential execution
     runfs_background = explicitly request the saved smoothed FS diagnostic background;
         equivalent to run_bgsub=True, background_source='FS'. Uses matching
-        FS/backgrounds/<group>/GRATING_FILTER_smoothed_bkg.csv rather than recomputing sky.
+        backgrounds/FS/<group>/GRATING_FILTER_smoothed_bkg.csv rather than recomputing sky.
         keeps both NOBG and BGSUB cubes, and disables legacy run_bgsub.
     fs_background_gap_policy = flag uncovered pixels ("flag") or withhold cubes ("withhold")
     runfs_tracefinding = legacy screening flag; saved-CSV subtraction uses the diagnostics' stored decisions
@@ -717,7 +717,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
     pointing_grouping/pointing_separation = finder-compatible auto/visit/exposure grouping,
         with a default maximum pairwise separation of 1 arcsec.
     keep_source_intermediates = retain source-only FITS and artifact reports (default False).
-    Background choices live in FS/backgrounds/<group>/FS_bkg_override.txt,
+    Background choices live in backgrounds/FS/<group>/FS_bkg_override.txt,
         selecting independent pointing/slit measurements for one shared fit.
     reuse_calibrated = use existing output_root CALs without reading raw data;
         requires Detector1, Spec2, cleaning and all FS stages disabled.
@@ -965,7 +965,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
                 rows = plan_background_epochs(ifu_cals, Path(output_path) / 'FS', epoch_assignments)
                 write_epoch_table(rows, Path(output_path) / 'background_epochs.csv')
                 if runfs_background and background_provider is None and any(r['method'] == 'detector' for r in rows):
-                    raise RuntimeError('FS background groups prepared. Review FS/backgrounds/ selections '
+                    raise RuntimeError('FS background groups prepared. Review backgrounds/FS/ selections '
                                        'and curves, then run leggos_fs_background_cubes to apply them.')
 
     fs_background_context = None

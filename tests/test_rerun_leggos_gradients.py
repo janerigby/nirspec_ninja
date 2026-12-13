@@ -11,11 +11,33 @@ import numpy as np
 from astropy.io import fits
 
 from nirspec_ninja.diagnostics.fs_gradients import make_fs_gradient_report
-from nirspec_ninja.diagnostics.rerun_leggos_gradients import main
+from nirspec_ninja.diagnostics.rerun_leggos_gradients import main, discover_jobs, group_for_job
 from nirspec_ninja.subtract_background.fs_background import SlitPixels
 
 
 class PrismSmoothingTests(unittest.TestCase):
+    def test_plan_recovers_jobs_without_members_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fs = root / 'SGAS1527/FS'
+            l3 = fs / 'pointings/p01/L3'
+            l3.mkdir(parents=True)
+            (l3 / 'Level3_SGAS1527_FS_g235m-f170lp_s200a1_s000000001_s2d.fits').touch()
+            group = dict(id='bg_test', target='SGAS1527')
+            (fs / 'background_groups.json').write_text(json.dumps(dict(groups=[group])))
+            directory = root / 'SGAS1527/backgrounds/FS/bg_test'
+            self.assertEqual(discover_jobs(root), [(directory, 'SGAS1527')])
+            self.assertEqual(group_for_job(directory), group)
+            legacy = fs / 'backgrounds/bg_test'
+            legacy.mkdir(parents=True)
+            (legacy / 'FS_bkg_override.txt').write_text('reviewed choices\n')
+            self.assertEqual(discover_jobs(root), [(legacy, 'SGAS1527')])
+            self.assertEqual(group_for_job(legacy), group)
+            with patch('nirspec_ninja.pipeline.fs_background_groups.fit_background_group',
+                       return_value='background.csv') as fit, contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(main(['--root', tmp, '--targets', 'SGAS1527']), 0)
+            self.assertEqual(fit.call_args.args, (fs, group))
+
     def test_dated_epoch_products_are_discovered_and_target_filter_keeps_them(self):
         with tempfile.TemporaryDirectory() as tmp:
             for epoch in ('2024-02-27', '2024-05-07'):

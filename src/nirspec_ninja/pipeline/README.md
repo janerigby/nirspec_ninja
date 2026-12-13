@@ -106,7 +106,7 @@ targets are still attempted by the source-only command.
 
 LEGGOS retains pointing-specific S2Ds and source products under
 `FS/pointings/<id>/L3`, `extracted_bkg/`, and `sources/`. Background fitting has
-separate groups under `FS/backgrounds/<group-id>/`: pointings in the same target
+separate groups under `backgrounds/FS/<group-id>/`: pointings in the same target
 reduction/configuration and observing episode contribute independent slit
 measurements to one fit. A gap >2 days starts a new episode, not UTC midnight.
 
@@ -121,7 +121,7 @@ python -u -m nirspec_ninja.pipeline.leggos_fs --backgrounds-only |& tee leggos_f
 On first migration a pointing-local `diagnostics/FS_bkg_override.txt` takes
 precedence over the shared `FS/diagnostics/FS_bkg_override.txt`. These old tables
 are preserved as `.migrated` backups. Thereafter the sole editable selection is
-`FS/backgrounds/<group-id>/FS_bkg_override.txt`. Existing group tables are never
+`backgrounds/FS/<group-id>/FS_bkg_override.txt`. Existing group tables are never
 overwritten. A row per pointing and four slit columns select independent
 measurements; two pointings offer eight candidates:
 
@@ -187,7 +187,7 @@ subtraction; multiple groups are applied to their detector exposures before
 cube combination. Legacy per-pointing/epoch curves are not substituted.
 To split widely separated fields, use optional `FS/background_group_map.json`
 (pointing ID -> label); configurations and >2-day gaps remain hard boundaries.
-Archive only `FS/backgrounds/` and `background_groups.json` before changing
+Archive only `backgrounds/FS/` and `background_groups.json` before changing
 background membership, preserving the original CALs and pointing/source products.
 
 ## Build LEGGOS background-subtracted cubes
@@ -256,7 +256,7 @@ a group manifest retain the adjacent-date ambiguity checks and `--epoch-map`.
 Missing or inconsistent time headers stop processing.
 
 For a single background group, its reviewed
-`FS/backgrounds/<group-id>/GRATING_FILTER_smoothed_bkg.csv` is evaluated on the
+`backgrounds/FS/<group-id>/GRATING_FILTER_smoothed_bkg.csv` is evaluated on the
 saved cube wavelength grid and subtracted spatially. No second Spec3 call is
 needed when NOBG exists. WCS, errors and variances are retained; uncovered
 wavelengths are flagged or withheld according to `--gap-policy`.
@@ -485,7 +485,7 @@ python -m nirspec_ninja.pipeline.background_diagnostics \
 
 Add `--comparison-only` to reuse saved spectra, `--measure-only` for extraction
 alone, or `--dry-run` to list targets. All PIDs with NOBG cubes are included.
-Selection controls are `--peripheral-pixels` (30), `--peripheral-regions` (2),
+Selection controls are `--peripheral-pixels` (50), `--peripheral-regions` (2),
 and `--peripheral-min-distance` (0 arcsec: no fixed minimum). See the
 [background guide](../subtract_background/README.md#peripheral-ifu-outputs-and-standalone-batch-processing)
 for output paths, defaults, limitations and smoothing controls.

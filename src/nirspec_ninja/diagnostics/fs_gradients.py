@@ -199,6 +199,18 @@ def spatial_median_spectrum(slit, extra_excluded_rows=None):
     return grid, values
 
 
+def spatial_pixel_counts(slit, grid, extra_excluded_rows=None):
+    """Count valid spatial rows contributing at each output wavelength."""
+    good, excluded = bg.spatial_pixel_mask(slit)
+    if extra_excluded_rows is not None:
+        excluded |= np.asarray(extra_excluded_rows, dtype=bool)
+    counts = np.zeros(len(grid), dtype=int)
+    for row in np.flatnonzero(~excluded):
+        values = np.where(good[row], slit.brightness[row], np.nan)
+        counts += np.isfinite(interpolate_valid_runs(slit.wavelength[row], values, grid))
+    return counts
+
+
 def combined_median_spectrum(spectra):
     """Equal weights among available slits over their union of coverage.
 
@@ -422,7 +434,8 @@ def make_fs_gradient_report(fs_root, output_dir, target, jbt_background=True,
         from nirspec_ninja.pipeline.fs_background_groups import fit_background_group
         root = Path(fs_root).parent.parent
         identifier = json.loads(group_reference.read_text())['background_group_id']
-        group = json.loads((root / 'backgrounds' / identifier / 'members.json').read_text())
+        from nirspec_ninja.subtract_background.paths import fs_background_root
+        group = json.loads((fs_background_root(root, existing=True) / identifier / 'members.json').read_text())
         return fit_background_group(root, group, jbt_background=jbt_background,
             include_l2=include_l2, detect_traces=detect_traces, full_yrange=full_yrange,
             grating_smoothing_um=grating_smoothing_um,

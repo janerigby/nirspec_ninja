@@ -5,14 +5,47 @@ import math
 import json
 from pathlib import Path
 from nirspec_ninja.diagnostics import fs_gradients as diag
+from nirspec_ninja.subtract_background.paths import fs_background_root, fs_root_for_group
+
+
+def group_for_job(directory):
+    """Recover group membership from the plan when members.json is missing."""
+    member_file = directory / 'members.json'
+    if member_file.is_file():
+        return json.loads(member_file.read_text())
+    if directory.parent.name != 'backgrounds' and not (
+            directory.parent.name == 'FS' and directory.parent.parent.name == 'backgrounds'):
+        return None
+    manifest = fs_root_for_group(directory) / 'background_groups.json'
+    if manifest.is_file():
+        return next((g for g in json.loads(manifest.read_text())['groups']
+                     if g['id'] == directory.name), None)
+    return None
 
 
 def discover_jobs(root):
     """Infer product target names, preserving separate target/position folders."""
     jobs = []
-    for member_file in sorted(root.glob('**/FS/backgrounds/*/members.json')):
+    canonical = list(root.glob('**/backgrounds/FS/*/members.json'))
+    legacy = [p for p in root.glob('**/FS/backgrounds/*/members.json')
+              if not (p.parents[3] / 'backgrounds' / 'FS' / p.parent.name).exists()]
+    for member_file in sorted(canonical + legacy):
         group = json.loads(member_file.read_text())
         jobs.append((member_file.parent, group['target']))
+    # A saved plan still defines jobs if measurement directories were removed
+    # or a previous migration stopped before publishing members.json.
+    known = {(fs_root_for_group(directory), directory.name) for directory, _ in jobs}
+    for manifest in sorted(root.glob('**/FS/background_groups.json')):
+        for group in json.loads(manifest.read_text())['groups']:
+            key = (manifest.parent, group['id'])
+            if key in known:
+                continue
+            directory = fs_background_root(manifest.parent) / group['id']
+            legacy_directory = manifest.parent / 'backgrounds' / group['id']
+            if not (directory / 'FS_bkg_override.txt').is_file() and (legacy_directory / 'FS_bkg_override.txt').is_file():
+                directory = legacy_directory
+            jobs.append((directory, group['target']))
+            known.add(key)
     candidates = (set(root.glob('**/FS/L3')) | set(root.glob('**/FS/????-??-??/L3')) |
                   set(root.glob('**/FS/pointings/*/L3')))
     for l3 in sorted(candidates):
@@ -32,6 +65,8 @@ def discover_jobs(root):
 
 
 def reduced_name(fs):
+    if fs.parent.name == 'FS' and fs.parent.parent.name == 'backgrounds':
+        return fs.parents[2].name
     if fs.parent.name in ('pointings', 'backgrounds'):
         return fs.parent.parent.parent.name
     return fs.parent.name if fs.name == 'FS' else fs.parent.parent.name
@@ -64,20 +99,22 @@ def main(argv=None):
             parser.error(f'Target directories with FS products not found: {sorted(wanted - found)}')
         jobs = [(fs, target) for fs, target in jobs if reduced_name(fs).casefold() in wanted]
     if not jobs:
-        parser.error(f'No Level3_*_FS_*_s2d.fits products under {root}')
+        parser.error(f'No background groups or eligible Level3_*_FS_*_s2d.fits jobs under {root}; '
+                     'check FS/background_groups.json and FS/pointings/*/L3')
     if not args.dry_run:
         from nirspec_ninja.diagnostics.fs_gradients import make_fs_gradient_report
     failures = []
     for fs, target in jobs:
-        destination = fs / 'diagnostics'
+        group = group_for_job(fs)
+        is_group = group is not None
+        destination = (fs_background_root(fs_root_for_group(fs)) / fs.name if is_group else fs / 'diagnostics')
         print(f'{reduced_name(fs)} (product target {target}) -> {destination}', flush=True)
         if args.dry_run:
             continue
         try:
-            if fs.parent.name == 'backgrounds':
+            if is_group:
                 from nirspec_ninja.pipeline.fs_background_groups import fit_background_group
-                group = json.loads((fs / 'members.json').read_text())
-                result = fit_background_group(fs.parent.parent, group,
+                result = fit_background_group(fs_root_for_group(fs), group,
                     jbt_background=not args.no_jbt, detect_traces=not args.no_traces,
                     full_yrange=args.full_yrange, include_l2=args.include_l2,
                     high_smoothing_fraction=args.Hsmoothing, medium_smoothing_fraction=args.Msmoothing,

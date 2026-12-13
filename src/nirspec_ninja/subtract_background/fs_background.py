@@ -441,8 +441,10 @@ def load_diagnostic_background(directory, grating, filt, output_wavelength):
     """Load the reviewed black diagnostic curve; never substitute raw FS estimates."""
     import hashlib
     directory = Path(directory)
-    fs_root = next((p for p in [directory, *directory.parents] if p.name == 'FS'), None)
-    if fs_root and (fs_root / 'background_groups.json').exists() and directory.parent != fs_root / 'backgrounds':
+    from .paths import fs_root_for_group, fs_background_root
+    fs_root = (fs_root_for_group(directory) if (directory / 'members.json').exists() else
+               next((p for p in [directory, *directory.parents] if p.name == 'FS'), None))
+    if fs_root and (fs_root / 'background_groups.json').exists() and directory.parent not in (fs_root / 'backgrounds', fs_background_root(fs_root)):
         raise ValueError('This reduction uses shared background groups; legacy pointing/epoch curves are inactive')
     path = Path(directory) / f'{str(grating).upper()}_{str(filt).upper()}_smoothed_bkg.csv'
     if not path.is_file():

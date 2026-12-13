@@ -109,7 +109,7 @@ def main(argv=None):
             rows = assign_background_groups(rows, reduced / 'FS')
         plans[name] = rows
         for row in rows:
-            directory = (reduced / 'FS' / 'backgrounds' if args.prepare_epoch_backgrounds else
+            directory = (reduced / 'backgrounds' / 'FS' if args.prepare_epoch_backgrounds else
                          background_directory(reduced / 'FS', row))
             row.update(target=name, background=str(directory / f'{row["grating"]}_{row["filter"]}_smoothed_bkg.csv'))
             table.append(row)
