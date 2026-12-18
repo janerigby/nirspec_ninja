@@ -80,3 +80,16 @@ are `miri`, `nircam`, and `niriss`; select programs with public data in those
 instruments. Empty samples are marked untested. Authenticated proprietary access
 and transfer integrity require separate tests. CAOM fallback cases do not
 validate the production mission fast path; the report identifies that route.
+
+To avoid repeating slow CAOM product queries, compare live mission results
+against an earlier successful reference run:
+
+```tcsh
+python scripts/test_archive_discovery_online.py --reference-run run_metrics/online_discovery_20261218T140053
+```
+
+This still queries current CAOM observation metadata and live mission data,
+but reads the independent saved CAOM filenames and target names. The report
+identifies the reference snapshot. It checks production target routing and
+sampled AWS sizes; unresolved CAOM fallback is marked untested rather than
+passing the target-routing test. No science files are downloaded.

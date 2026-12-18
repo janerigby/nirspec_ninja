@@ -335,48 +335,67 @@ def download_flat(products, pid_dir, source):
     return moved
 
 
-def public_mission_products(pid, instrument, observations):
-    """Find public raw exposures, retaining CAOM target-directory names.
+def resolve_mission_targets(exposures, observations):
+    """Retain CAOM names, using exact mission target matches for ambiguity."""
+    if "target_name" not in observations.colnames:
+        return None
+    if any(np.ma.is_masked(x) or not str(x).strip() for x in observations["target_name"]):
+        return None
+    targets = {str(x).strip() for x in observations["target_name"]}
+    if not targets:
+        return None
+    if len(targets) == 1:
+        return [next(iter(targets))] * len(exposures)
+    if "obs_id" not in observations.colnames:
+        return None
+    by_observation = {}
+    for row in observations:
+        match = re.match(r"jw(\d{5})(?:-o)?(\d{3})", str(row["obs_id"]))
+        if not match:
+            return None
+        key = (int(match[1]), int(match[2]))
+        by_observation.setdefault(key, set()).add(str(row["target_name"]).strip())
+    names = []
+    for row in exposures:
+        candidates = by_observation.get((int(row["program"]), int(row["observtn"])), set())
+        if len(candidates) == 1:
+            names.append(next(iter(candidates)))
+            continue
+        mission_names = {str(row[key]).strip() for key in ("targprop", "targname")
+                         if key in exposures.colnames and not np.ma.is_masked(row[key])}
+        matches = candidates & mission_names
+        if len(matches) != 1:
+            return None
+        names.append(next(iter(matches)))
+    return names
 
-    Return None when instrument syntax or target associations require the
-    original CAOM product lookup. Never guess a target directory.
+
+def public_mission_products(pid, instrument, observations):
+    """Find public raw exposures and preserve CAOM target directory names.
+
+    Ambiguous, missing, or conflicting target metadata retains CAOM fallback.
     """
     name = instrument.strip().upper()
-    prefixes = {"NIRSPEC": "NRS", "MIRI": "MIR", "NIRCAM": "NRC",
-                "NIRISS": "NIS"}
+    prefixes = {"NIRSPEC": "NRS", "MIRI": "MIR", "NIRCAM": "NRC", "NIRISS": "NIS"}
     if name != "ALL" and name not in prefixes:
         return None
-    targets = {str(x).strip() for x in observations["target_name"]
-               if not np.ma.is_masked(x) and str(x).strip()}
-    if not targets or any(np.ma.is_masked(x) or not str(x).strip()
-                          for x in observations["target_name"]):
+    if "target_name" not in observations.colnames:
         return None
-    targets_by_observation = {}
-    if len(targets) != 1:
-        for row in observations:
-            match = re.match(r"jw(\d{5})(?:-o)?(\d{3})", str(row["obs_id"]))
-            if not match:  # Cross-observation associations need the parent join.
-                return None
-            key = (int(match[1]), int(match[2]))
-            targets_by_observation.setdefault(key, set()).add(str(row["target_name"]).strip())
-        if any(len(names) != 1 for names in targets_by_observation.values()):
+    if len(set(str(x).strip() for x in observations["target_name"])) > 1:
+        # Cross-observation associations still need the original parent join.
+        if "obs_id" not in observations.colnames or any(
+                not re.match(r"jw\d{5}(?:-o)?\d{3}", str(x)) for x in observations["obs_id"]):
             return None
     exposures = discovery.query_program_exposures(pid, instrument)
     if any(np.ma.is_masked(x) or not str(x).upper().startswith(tuple(prefixes.values()))
            for x in exposures["exp_type"]):
-        # Guiding and unusual engineering products may not follow the ordinary
-        # exposure_detector_uncal.fits naming convention. Keep their CAOM path.
         return None
     if name != "ALL":
         exposures = exposures[np.asarray([str(x).upper().startswith(prefixes[name])
                                           for x in exposures["exp_type"]], dtype=bool)]
-    if len(targets) == 1:
-        target_names = [next(iter(targets))] * len(exposures)
-    else:
-        keys = [(int(p), int(o)) for p, o in zip(exposures["program"], exposures["observtn"])]
-        if any(key not in targets_by_observation for key in keys):
-            return None
-        target_names = [next(iter(targets_by_observation[key])) for key in keys]
+    target_names = resolve_mission_targets(exposures, observations)
+    if target_names is None:
+        return None
     products = discovery.exposures_to_products(exposures)
     products["target_name"] = target_names
     if len(products):

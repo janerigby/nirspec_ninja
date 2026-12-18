@@ -64,8 +64,13 @@ Public PID downloads use the same mission-search discovery and S3 size lookups
 as the large-query tool, without its science cuts or NRS1 restriction. Ordinary
 NIRSpec, MIRI, NIRCam, and NIRISS exposures are supported. The CAOM observation
 query is retained to preserve target-directory names. When all records for an
-observation agree on a target, mission exposures can be routed to that target;
-ambiguous or cross-observation associations retain the CAOM product lookup.
+observation agree on a target, mission exposures can be routed to that target.
+For observations with multiple target names, mission `targprop` and `targname`
+are compared exactly against the CAOM names for that program/observation.
+Only a unique match is accepted; directory naming remains unchanged. Missing,
+conflicting, or unmatched names and cross-observation associations retain the
+CAOM product lookup. Each detector is queried separately to avoid losing
+counterpart detector files through mission fileset grouping.
 Custom instrument/mode patterns, guiding or unrecognized exposure types, and
 authenticated `--login` downloads also retain the CAOM product lookup. This
 preserves proprietary access and broader instrument coverage; those cases do
