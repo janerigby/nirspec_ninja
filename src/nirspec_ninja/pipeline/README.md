@@ -7,7 +7,7 @@ script use shared helpers while keeping their own reduction settings.
 
 The full-target launcher automatically adds all-pointings cubes for shared
 grating/filter configurations after science reduction. Use
-`--no-combine-pointings` to disable this, or `--prepare-only` to defer it.
+`--no-combine-pointings` to disable this, or `--skip-background-subtraction` to defer it.
 With `--background-source auto`, Sunburst and J1241/WAZ mosaics use their
 dedicated IFU sky spectra. Sky pointings are excluded from science mosaics.
 
@@ -458,7 +458,7 @@ features, coverage and backgrounds before adopting the new products. See the
 
 The target launcher accepts arbitrary program IDs and directory names. Extended
 source calibration and fixed-slit subtraction are the defaults; use
-`leggos_targets --prepare-only` for calibration and sky-selection review first.
+`leggos_targets --skip-background-subtraction` for calibration and sky-selection review first.
 Dedicated IFU sky exposures are calibrated separately into `L2b/bkg`. Preserved
 LEGGOS offsets and cube geometry live in `dataset_settings.py`; new targets use
 pipeline astrometry and automatic footprints. SUNBURST's historical recorded

@@ -133,3 +133,13 @@ interpretation. Inputs and existing extraction products are preserved.
 ## Joint emission-line fitting
 
 `fit_prism_lines.py` fits existing extracted spectra and writes results to the supplied output directory. `--refresh` redraws saved products without refitting. See the [line-fitting documentation](../src/nirspec_ninja/line_fitting/README.md) for foreground components, spatial-width inputs, covariance and limitations.
+
+## Regenerate background method comparisons
+
+`regenerate_background_comparisons.tcsh [Reduced_v3.0p] [options]` prepares
+science-only FS and FS_no1600 spectra and refreshes comparison PNGs for every
+science target. It uses existing reviewed S2Ds and IFU spectra; it does not
+subtract data or rebuild cubes. The default reduction root is
+`~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p`. Pass `--dry-run` to list targets,
+`--targets NAME ...` to restrict them, or `--reuse-variants` to validate/reuse
+prepared pools. Failures are recorded in `fs_no1600_comparison_summary.json`.

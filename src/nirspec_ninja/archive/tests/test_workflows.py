@@ -29,7 +29,6 @@ class WorkflowTests(unittest.TestCase):
                                mingal_lat=0, myfilter_grating_combo="CLEAR;prism",
                                TARGET_TYPE="EITHER", RUN_MODE="QUERY",
                                FINAL_PRODUCT_MANIFEST="checkpoints/final_products.ecsv",
-                               PRODUCT_LIST_CHECKPOINT_DIR="checkpoints/product_lists",
                                RUN_METRICS_DIR="run_metrics", FAILED_DOWNLOAD_LOG="checkpoints/failed.csv",
                                EXCLUDE_MIRROR_GRATING=True, transfer_metrics=None,
                                DIRECT_MAST_DOWNLOADS=False).items():
@@ -42,6 +41,13 @@ class WorkflowTests(unittest.TestCase):
         return Table({"obsid": [123], "target_name": ["Alpha Centauri"],
                       "t_exptime": [2001], "t_obs_release": [60000],
                       "s_ra": [0.0], "s_dec": [60.0], "t_min": [60000]})
+
+    @staticmethod
+    def exposures():
+        return Table({"fileSetName": [NAME.replace("_nrs1_uncal.fits", "")], "detector": ["NRS1"],
+                      "exp_type": ["NRS_MSASPEC"], "filter": ["CLEAR"], "nirspec_grating": ["PRISM"],
+                      "effexptm": [2001.0], "targ_ra": [0.0], "targ_dec": [60.0], "targtype": ["FIXED"],
+                      "publicReleaseDate": ["2023-01-01T00:00:00"], "program": [1473], "observtn": [16]})
 
     def products(self):
         return Table({"productFilename": [NAME], "dataURI": ["mast:JWST/product/" + NAME],
@@ -57,18 +63,17 @@ class WorkflowTests(unittest.TestCase):
         return Table({"Local Path": [str(target)]})
 
     def science_archive(self, fail=False):
-        products = self.products()
         download = self.download
         class Client:
-            def get_product_list(self, observations):
-                return products.copy()
             def enable_cloud_dataset(self, **kwargs):
                 pass
             def download_products(self, product, **kwargs):
                 if fail:
                     raise requests.ReadTimeout("offline simulated timeout")
                 return download(product, **kwargs)
-        self.stack.enter_context(patch.object(query.Observations, "query_criteria", return_value=self.observations()))
+        self.stack.enter_context(patch.object(query, "query_jwst_exposures", return_value=self.exposures()))
+        self.stack.enter_context(patch.object(query, "get_cloud_paths", return_value=["jwst/public/" + NAME]))
+        self.stack.enter_context(patch.object(query, "_head_size", return_value=6))
         self.stack.enter_context(patch.object(query, "ObservationsClass", side_effect=Client))
 
     def test_science_success_writes_selection_files_and_both_metrics(self):
@@ -77,6 +82,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual((self.root / "downloads/prism_observations" / NAME).read_bytes(), b"abcdef")
         selected = query.read_final_product_manifest()
         self.assertEqual(list(selected["productFilename"]), [NAME])
+        self.assertEqual((int(selected["size"][0]), selected["s3_uri"][0]), (6, "s3://stpubdata/jwst/public/" + NAME))
         run = read_csv(next(self.root.glob("run_metrics/*/summary.csv")))[0]
         self.assertEqual((run["selected_files"], run["downloaded_files"], run["downloaded_bytes"]), ("1", "1", "6"))
         transfer = read_csv(next(self.root.glob("transfer_metrics/*/summary.csv")))[0]
@@ -89,7 +95,7 @@ class WorkflowTests(unittest.TestCase):
         target.parent.mkdir(parents=True)
         target.write_bytes(b"abcdef")
         with patch.object(query, "RUN_MODE", "DOWNLOAD_ONLY"), \
-                patch.object(query.Observations, "query_criteria", side_effect=AssertionError("query performed")), \
+                patch.object(query, "query_jwst_exposures", side_effect=AssertionError("query performed")), \
                 patch.object(query, "ObservationsClass", side_effect=AssertionError("transfer performed")):
             query.main("MAST", direct_mast=True)
         run = read_csv(next(self.root.glob("run_metrics/*/summary.csv")))[0]
@@ -109,6 +115,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse((self.root / "downloads/prism_observations" / NAME).exists())
 
     def program_archive(self, failure=None):
+        # These tests exercise the retained CAOM path; mission discovery has
+        # separate end-to-end coverage in test_discovery.py.
+        self.stack.enter_context(patch.object(pid, "public_mission_products", return_value=None))
         self.stack.enter_context(patch.object(pid.Observations, "query_criteria", return_value=self.observations()))
         self.stack.enter_context(patch.object(pid.Observations, "get_product_list", return_value=self.products()))
         return self.stack.enter_context(patch.object(pid.Observations, "download_products",

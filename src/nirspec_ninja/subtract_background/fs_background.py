@@ -487,7 +487,8 @@ def load_diagnostic_background(directory, grating, filt, output_wavelength):
         left = (right - 1).clip(0, len(wave) - 1)
         left = np.where(output_wavelength == wave[right], right, left)
         counts = np.minimum(table['n_measurements'][left], table['n_measurements'][right]).astype(int)
-    used = dict(file=str(path.resolve()), source='diagnostic_smoothed_FS',
+    used = dict(file=str(path.resolve()), source=('diagnostic_smoothed_' + metadata['source']
+                if metadata.get('source') in ('FS_no1600', 'FS_200') else 'diagnostic_smoothed_FS'),
                 sha256=hashlib.sha256(path.read_bytes()).hexdigest(), metadata=metadata,
                 interpolated_input_bins=int(np.count_nonzero(table['interpolated'])),
                 uncertainty='not estimated; science ERR unchanged', row_counts='unknown')
@@ -504,7 +505,7 @@ def save_background_spectrum(background, stem):
     stem.parent.mkdir(parents=True, exist_ok=True)
     with stem.with_suffix('.csv').open('w', newline='') as handle:
         handle.write('# wavelength: micron; brightness and uncertainty: MJy/sr\n')
-        if any(item.get('source') in ('diagnostic_smoothed_FS', 'dedicated_IFU_smoothed')
+        if any(item.get('source') in ('diagnostic_smoothed_FS', 'diagnostic_smoothed_FS_no1600', 'diagnostic_smoothed_FS_200', 'dedicated_IFU_smoothed')
                for item in background.get('used', [])):
             handle.write('# fitted-continuum uncertainty and spatial row counts are unknown; science ERR unchanged\n')
         else:
@@ -606,13 +607,15 @@ def write_background_header(filename, used):
     for item in used:
         source = str(item.get('source', ''))
         origins.add('IFU' if source == 'dedicated_IFU_smoothed' else
+                    'FS_200' if source == 'diagnostic_smoothed_FS_200' else
+                    'FS_no1600' if source == 'diagnostic_smoothed_FS_no1600' else
                     'FS' if source == 'diagnostic_smoothed_FS' or not source else 'SUPPLIED')
         if item.get('file'):
             files.add(str(item['file']))
     with fits.open(filename, mode='update') as hdus:
         header = hdus[0].header
         header['BGSOURCE'] = (next(iter(origins)) if len(origins) == 1 else 'MIXED' if origins else 'SUPPLIED',
-                              'Background origin: FS, IFU, SUPPLIED or MIXED')
+                              'Background measurement method')
         if files:
             header['BGFILE'] = (next(iter(files)) if len(files) == 1 else 'MULTIPLE',
                                 'Background input; see HISTORY for multiple files')

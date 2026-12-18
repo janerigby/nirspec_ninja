@@ -3,7 +3,7 @@
 
 # Original from Rosalia O'Brien. jrigby added bells and whistles w GPT-5.6-Sol
 
-from nirspec_ninja.archive import common, transfers
+from nirspec_ninja.archive import common, discovery, transfers
 import argparse
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import contextmanager
@@ -19,8 +19,9 @@ from pathlib import Path
 
 from astroquery.mast import Observations
 from astroquery.mast.observations import ObservationsClass
+from astroquery.mast.utils import get_cloud_paths
 from astropy.coordinates import SkyCoord
-from astropy.table import Table, unique, vstack
+from astropy.table import Table, vstack
 import astropy.units as u
 from astropy.time import Time
 import numpy as np
@@ -48,8 +49,13 @@ filter_choices = [
 myfilter_grating_combo = filter_choices[0]  # set to [0] for prism!!!
 minexptime = 500.
 earliest_release_time = 2022.5
-mingal_lat = 20.0 
+mingal_lat = 20.0
 TARGET_TYPE = "EITHER"   # Choose "FIXED", "MOVING", or "EITHER".
+# How minexptime is applied to per-exposure effective exposure times (EFFEXPTM):
+#   "OBSERVATION" sums every exposure in the same program, observation, and
+#   detector, approximating CAOM's combined level-3 t_exptime cut.
+#   "EXPOSURE" requires each individual exposure to exceed minexptime.
+EXPOSURE_TIME_SCOPE = "OBSERVATION"
 
 # Run mode:
 #   "QUERY" performs the MAST observation query, selects products, saves the
@@ -85,14 +91,24 @@ FAILED_DOWNLOAD_LOG = "checkpoints/aws_failed_downloads.csv"
 # Cisco Secure Client command used to record VPN status in run metrics.
 VPN_STATS_COMMAND = "/opt/cisco/secureclient/bin/vpn"
 
-# Batching and product-list checkpoint settings.
-PRODUCT_LIST_CHUNK_SIZE = 100
-DOWNLOAD_CHUNK_SIZE = 100
-PRODUCT_LIST_CHECKPOINT_DIR = "checkpoints/product_lists"
+# Exposure selection uses the MAST JWST mission search, which returns one row
+# per exposure with FITS-header metadata.  MSA and IFU exposure types match the
+# former CAOM instrument_name selection ("NIRSPEC/MSA", "NIRSPEC/IFU").
+JWST_EXPOSURE_TYPES = ["NRS_MSASPEC", "NRS_IFU"]
+MISSION_QUERY_PAGE_SIZE = 5000
 
-# Query concurrency and AWS download concurrency are controlled separately.
+# Look up each selected file's S3 location and byte size so that restart scans
+# can recognize incomplete files.  Size lookups are HEAD requests to the public
+# STScI bucket; set False to skip them.
+LOOKUP_FILE_SIZES = True
+S3_PUBLIC_BUCKET = "stpubdata"
+
+# Batching settings.
+DOWNLOAD_CHUNK_SIZE = 100
+
+# Size-lookup concurrency and AWS download concurrency are controlled separately.
 DEFAULT_WORKERS = 3
-PRODUCT_QUERY_WORKERS = 2
+PRODUCT_QUERY_WORKERS = 8
 query_benchmark = {}
 AWS_PROGRESS_EVERY_FILES = 25
 AWS_DOWNLOAD_ATTEMPTS = 5
@@ -214,7 +230,7 @@ def parse_arguments(argv=None):
     )
     parser.add_argument(
         "-q", "--query-workers", type=int, default=PRODUCT_QUERY_WORKERS,
-        help=f"concurrent MAST product-list queries (default: {PRODUCT_QUERY_WORKERS})",
+        help=f"concurrent file-size lookups (default: {PRODUCT_QUERY_WORKERS})",
     )
     parser.add_argument("--direct-mast", action="store_true",
                         help="download MAST files directly instead of generating curl scripts")
@@ -226,22 +242,6 @@ def parse_arguments(argv=None):
     return arguments
 
 
-def product_checkpoint_path(observation_chunk, chunk_number):
-    """Return a checkpoint path fingerprinted by the chunk's MAST obsids."""
-    obsids = "\0".join(str(obsid) for obsid in observation_chunk["obsid"])
-    fingerprint = hashlib.sha256(obsids.encode("utf-8")).hexdigest()[:16]
-    checkpoint_dir = Path(PRODUCT_LIST_CHECKPOINT_DIR)
-    return checkpoint_dir / f"chunk_{chunk_number:04d}_{fingerprint}.ecsv"
-
-
-def write_product_checkpoint(products, checkpoint_path):
-    """Atomically save a completed product-list response."""
-    checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
-    temporary_path = checkpoint_path.with_suffix(".tmp.ecsv")
-    products.write(temporary_path, format="ascii.ecsv", overwrite=True)
-    temporary_path.replace(checkpoint_path)
-
-
 def format_duration(seconds):
     """Return an elapsed time that remains readable for multi-hour queries."""
     if seconds >= 3600:
@@ -251,119 +251,119 @@ def format_duration(seconds):
     return f"{seconds:.1f} seconds"
 
 
-def fetch_product_chunk(observation_chunk, checkpoint_path):
-    """Fetch and atomically checkpoint one product-list chunk."""
-    # Give each worker its own Astroquery client/session rather than sharing
-    # the module-level Observations singleton between threads.
-    client = ObservationsClass()
-    products = client.get_product_list(observation_chunk)
-    write_product_checkpoint(products, checkpoint_path)
-    return products
-
-
-def get_product_list_in_chunks(observations, workers=PRODUCT_QUERY_WORKERS):
-    """Retrieve missing product chunks concurrently and combine in order."""
-    if workers <= 0:
-        raise ValueError("Product-query worker count must be positive")
-
-    observation_chunks = list(chunks(
-        observations, PRODUCT_LIST_CHUNK_SIZE
-    ))
-    total_chunks = len(observation_chunks)
-    product_tables = [None] * total_chunks
-    pending = []
-    reused_chunks = 0
-
-    query_benchmark.update({
-        "queried_observations": len(observations),
-        "product_chunk_count": total_chunks,
-        "product_chunk_size": PRODUCT_LIST_CHUNK_SIZE,
-        "product_chunk_sizes": [len(chunk) for chunk in observation_chunks],
-        "query_workers": workers,
-    })
-
-    for index, observation_chunk in enumerate(observation_chunks):
-        checkpoint_path = product_checkpoint_path(
-            observation_chunk, index + 1
+def mission_query_criteria():
+    """Return JWST mission-search criteria for the configured selection."""
+    target_type = TARGET_TYPE.upper()
+    if target_type not in {"FIXED", "MOVING", "EITHER"}:
+        raise ValueError(
+            "TARGET_TYPE must be 'FIXED', 'MOVING', or 'EITHER'"
         )
-        if checkpoint_path.is_file():
-            product_tables[index] = Table.read(
-                checkpoint_path, format="ascii.ecsv"
-            )
-            reused_chunks += 1
-        else:
-            pending.append((index, observation_chunk, checkpoint_path))
-
-    log(
-        f"Retrieving products in {total_chunks:,} chunks of at most "
-        f"{PRODUCT_LIST_CHUNK_SIZE} observations with "
-        f"{workers} concurrent MAST queries"
-    )
-    log(
-        f"Product-list checkpoints: {reused_chunks:,} reused; "
-        f"{len(pending):,} pending"
-    )
-
-    completed = 0
-    executor = ThreadPoolExecutor(max_workers=workers)
-    futures = {
-        executor.submit(
-            fetch_product_chunk, observation_chunk, checkpoint_path
-        ): (index, len(observation_chunk))
-        for index, observation_chunk, checkpoint_path in pending
-    }
     try:
-        while futures:
-            done, _ = wait(
-                futures,
-                timeout=HEARTBEAT_SECONDS,
-                return_when=FIRST_COMPLETED,
-            )
-            if not done:
-                log(
-                    f"Still retrieving product lists: {len(futures):,} "
-                    "chunks in flight or queued"
-                )
-                continue
-            for future in done:
-                index, observation_count = futures.pop(future)
-                # Propagate the first MAST or checkpoint error immediately.
-                product_tables[index] = future.result()
-                completed += 1
-                log(
-                    f"Completed product chunk {index + 1:,}/{total_chunks:,} "
-                    f"({observation_count:,} observations); "
-                    f"{completed:,}/{len(pending):,} pending chunks finished"
-                )
-    except BaseException:
-        for future in futures:
-            future.cancel()
-        executor.shutdown(wait=False, cancel_futures=True)
-        raise
-    else:
-        executor.shutdown(wait=True)
+        filter_name, grating = myfilter_grating_combo.upper().split(";")
+    except ValueError:
+        raise ValueError(
+            "myfilter_grating_combo must have the form 'FILTER;GRATING'"
+        ) from None
+    criteria = {
+        "exp_type": list(JWST_EXPOSURE_TYPES),
+        "filter": filter_name,
+        "nirspec_grating": grating,
+        "productLevel": "1b",
+        "access": "PUBLIC",
+    }
+    if grating == "PRISM":
+        # Prism spectra fall on NRS1; NRS2 exposures are not selected.
+        criteria["detector"] = "NRS1"
+    if target_type != "EITHER":
+        # TARGTYPE comes from the FITS headers; it avoids the CAOM mtFlag
+        # misclassification described in docs/known_archive_issues.md.
+        criteria["targtype"] = target_type
+    return criteria
 
-    if not product_tables:
-        query_benchmark.update({
-            "product_chunks_reused": reused_chunks,
-            "product_chunks_fetched": completed,
-            "candidate_product_rows": 0,
-            "unique_candidate_products": 0,
-        })
-        return Table()
-    products = vstack(product_tables, metadata_conflicts="silent")
-    candidate_product_rows = len(products)
-    unique_key = (
-        "dataURI" if "dataURI" in products.colnames else "productFilename"
-    )
-    products = unique(products, keys=unique_key)
-    query_benchmark.update({
-        "product_chunks_reused": reused_chunks,
-        "product_chunks_fetched": completed,
-        "candidate_product_rows": candidate_product_rows,
-        "unique_candidate_products": len(products),
-    })
-    return products
+
+MISSION_COLUMNS = [
+    "fileSetName", "detector", "exp_type", "filter", "nirspec_grating",
+    "effexptm", "targ_ra", "targ_dec", "targtype", "publicReleaseDate",
+    "program", "observtn",
+]
+
+
+def query_jwst_exposures(criteria, client=None):
+    if "detector" not in criteria and "nirspec_grating" in criteria:
+        return discovery.query_detector_exposures(
+            criteria, discovery.INSTRUMENT_DETECTORS["NIRSPEC"], client=client,
+            columns=MISSION_COLUMNS, page_size=MISSION_QUERY_PAGE_SIZE)
+    return discovery.query_jwst_exposures(
+        criteria, client=client, columns=MISSION_COLUMNS, page_size=MISSION_QUERY_PAGE_SIZE)
+
+
+def _numeric(column):
+    """Return a float array with masked or blank values as NaN."""
+    values = np.ma.masked_invalid(np.ma.array(
+        [np.nan if np.ma.is_masked(v) or str(v).strip() in {"", "--"} else float(v)
+         for v in column], dtype=float))
+    return values.filled(np.nan)
+
+
+def select_exposures(exposures):
+    """Apply exposure-time, release-date, and Galactic-latitude cuts."""
+    if not len(exposures):
+        return exposures
+    effexptm = _numeric(exposures["effexptm"])
+    scope = EXPOSURE_TIME_SCOPE.upper()
+    if scope == "EXPOSURE":
+        exposure_time = effexptm
+    elif scope == "OBSERVATION":
+        keys = [(str(program), str(observation), str(detector).upper())
+                for program, observation, detector in zip(
+                    exposures["program"], exposures["observtn"],
+                    exposures["detector"])]
+        totals = {}
+        for key, value in zip(keys, np.nan_to_num(effexptm)):
+            totals[key] = totals.get(key, 0.0) + value
+        exposure_time = np.array([totals[key] for key in keys])
+    else:
+        raise ValueError("EXPOSURE_TIME_SCOPE must be 'OBSERVATION' or 'EXPOSURE'")
+    exposures = exposures[exposure_time > minexptime]
+    log_count(f"After exposure-time filter ({scope.lower()} total)", exposures)
+    if not len(exposures):
+        return exposures
+
+    release = Time([str(value).strip().replace(" ", "T")
+                    for value in exposures["publicReleaseDate"]],
+                   format="isot", scale="utc").decimalyear
+    exposures = exposures[release > earliest_release_time]
+    log_count("After release-date filter", exposures)
+    if not len(exposures):
+        return exposures
+
+    ra = _numeric(exposures["targ_ra"])
+    dec = _numeric(exposures["targ_dec"])
+    has_position = np.isfinite(ra) & np.isfinite(dec)
+    if not has_position.all():
+        log(f"Excluding {int((~has_position).sum()):,} exposures without "
+            "target coordinates")
+    latitude = np.full(len(exposures), np.nan)
+    latitude[has_position] = SkyCoord(
+        ra=ra[has_position] * u.deg, dec=dec[has_position] * u.deg
+    ).galactic.b.deg
+    exposures = exposures[has_position & (np.abs(np.nan_to_num(latitude)) > mingal_lat)]
+    log_count("After Galactic-latitude filter", exposures)
+    return exposures
+
+
+def exposures_to_products(exposures):
+    return discovery.exposures_to_products(exposures)
+
+
+def _head_size(url):
+    return discovery._head_size(url)
+
+
+def add_cloud_locations_and_sizes(products, workers=PRODUCT_QUERY_WORKERS):
+    return discovery.add_cloud_locations_and_sizes(
+        products, workers, path_lookup=get_cloud_paths, head_size=_head_size,
+        bucket=S3_PUBLIC_BUCKET, log=log)
 
 
 def query_and_select_products(workers=PRODUCT_QUERY_WORKERS):
@@ -378,24 +378,11 @@ def query_and_select_products(workers=PRODUCT_QUERY_WORKERS):
         "query_elapsed_human": format_duration(elapsed),
         "returned_files": returned_files,
     })
-
-    observations = query_benchmark.get("queried_observations", 0)
-    chunk_count = query_benchmark.get("product_chunk_count", 0)
-    chunk_limit = query_benchmark.get(
-        "product_chunk_size", PRODUCT_LIST_CHUNK_SIZE
-    )
-    raw_candidates = query_benchmark.get("candidate_product_rows", 0)
-    unique_candidates = query_benchmark.get("unique_candidate_products", 0)
-    reused = query_benchmark.get("product_chunks_reused", 0)
-    fetched = query_benchmark.get("product_chunks_fetched", 0)
     log(
-        f"Query benchmark: total time={format_duration(elapsed)}; "
-        f"queried {observations:,} observations in {chunk_count:,} product-list "
-        f"chunks of at most {chunk_limit:,} observations "
-        f"({fetched:,} fetched, {reused:,} reused); MAST returned "
-        f"{raw_candidates:,} candidate product rows "
-        f"({unique_candidates:,} unique); final selection returned "
-        f"{returned_files:,} files"
+        f"Query benchmark: total time={format_duration(elapsed)}; MAST JWST "
+        f"search returned {query_benchmark.get('queried_exposures', 0):,} "
+        f"exposures in {query_benchmark.get('mission_query_seconds', 0):.1f} s; "
+        f"final selection returned {returned_files:,} files"
     )
     return products
 
@@ -695,13 +682,6 @@ def download_products_in_chunks(products, download_dir, source,
     return vstack(manifests, metadata_conflicts="silent")
 
 
-def mjd_to_decimalyear(table, input_col, output_col="decimal_year"):
-    """Add a decimal-year column converted from an MJD column."""
-    converted_time = Time(table[input_col], format="mjd")
-    table[output_col] = converted_time.decimalyear
-    return table
-
-
 def exclude_mirror_products(products):
     """Exclude products whose case-insensitive MAST filter contains MIRROR."""
     if not EXCLUDE_MIRROR_GRATING:
@@ -764,9 +744,6 @@ def write_run_metrics(metrics, run_timestamp):
     """Atomically save one run's query and download performance metrics."""
     if metrics.get("run_mode") == "QUERY":
         metrics.update(query_benchmark)
-        metrics["product_chunk_sizes"] = ",".join(
-            str(size) for size in query_benchmark.get("product_chunk_sizes", [])
-        )
     run_stamp = run_timestamp.strftime("%Y%m%dT%H%M%S%z")
     metrics_dir = Path(RUN_METRICS_DIR) / run_stamp
     metrics_dir.mkdir(parents=True, exist_ok=True)
@@ -860,61 +837,36 @@ def read_final_product_manifest():
 
 def _query_and_select_products(workers):
     """Run the scientific selection and persist its final product table."""
-    target_type = TARGET_TYPE.upper()
-    if target_type not in {"FIXED", "MOVING", "EITHER"}:
-        raise ValueError(
-            "TARGET_TYPE must be 'FIXED', 'MOVING', or 'EITHER'"
-        )
-    criteria = {
-        "instrument_name": ["NIRSPEC/MSA", "NIRSPEC/IFU"],
-        "provenance_name": ["CALJWST"],
-        "filters": [myfilter_grating_combo.upper()],
-        "dataRights": "PUBLIC",
-    }
-    if target_type != "EITHER":
-        criteria["mtFlag"] = target_type == "MOVING"
+    criteria = mission_query_criteria()
+    log(f"MAST JWST search criteria: {criteria}")
+    start = time.monotonic()
+    with progress_monitor("query MAST JWST exposures"):
+        exposures = query_jwst_exposures(criteria)
+    query_benchmark.update({
+        "queried_exposures": len(exposures),
+        "mission_query_seconds": time.monotonic() - start,
+    })
+    log_count("MAST JWST search result", exposures)
 
-    with progress_monitor("query MAST observations"):
-        observations = Observations.query_criteria(**criteria)
-    log_count("MAST query result", observations)
-
-    observations = observations[observations["t_exptime"] > minexptime]
-    log_count("After exposure-time filter", observations)
-    observations = mjd_to_decimalyear(
-        observations, "t_obs_release", output_col="t_obs_release_decimal_year"
-    )
-    observations = observations[
-        observations["t_obs_release_decimal_year"] > earliest_release_time
-    ]
-    log_count("After release-date filter", observations)
-
-    coordinates = SkyCoord(
-        ra=observations["s_ra"] * u.deg,
-        dec=observations["s_dec"] * u.deg,
-        obstime=Time(observations["t_min"], format="mjd"),
-    )
-    observations = observations[np.abs(coordinates.galactic.b) > mingal_lat * u.deg]
-    log_count("After Galactic-latitude filter", observations)
-    if not len(observations):
-        log("No observations remain; no final product manifest created")
+    exposures = select_exposures(exposures)
+    if not len(exposures):
+        log("No exposures remain; no final product manifest created")
         return None
 
-    products = get_product_list_in_chunks(observations, workers)
-    log_count("Product-list result", products)
-    if "prism" in myfilter_grating_combo.lower():
-        target_detector = "nrs1"
-        products = products[
-            [target_detector in str(value).lower() for value in products["obs_id"]]
-        ]
-        log_count(f"After {target_detector.upper()} detector filter", products)
-    else:
-        log("Detector filter skipped for non-prism configuration")
-
+    products = exposures_to_products(exposures)
     products = filter_level1_uncal_products(products)
-    log_count("After product filters", products)
     if EXCLUDE_MIRROR_GRATING:
         products = exclude_mirror_products(products)
         log_count("After MIRROR grating exclusion", products)
+    if not len(products):
+        log("No products remain; no final product manifest created")
+        return None
+    if LOOKUP_FILE_SIZES:
+        start = time.monotonic()
+        products = add_cloud_locations_and_sizes(products, workers)
+        query_benchmark["size_lookup_seconds"] = time.monotonic() - start
+        log(f"Looked up S3 locations and sizes for {len(products):,} files in "
+            f"{query_benchmark['size_lookup_seconds']:.1f} s")
     write_final_product_manifest(products)
     return products
 

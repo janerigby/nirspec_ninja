@@ -8,10 +8,6 @@
       "sha256": "e0dafafc217952a287b1190cee6c8dfa0957d3ed7ed71f8c716aa0348f570bc0",
       "repository_path": "docs/nirspec_instrument/reference_data/nirspec_measured_R_prism_uniformillum_fromconvolution_allFS.pkl"
     },
-    "nirspec_R_allgratings_uniformillum_fromconvolution_polyfit.csv": {
-      "sha256": "86e0a3d0d7047d7f5ca7a407db9ed5f422a12a9d075a32f6e13e1dc7841454a5",
-      "repository_path": "docs/nirspec_instrument/reference_data/nirspec_R_allgratings_uniformillum_fromconvolution_polyfit.csv"
-    },
     "NIRSpec_LSF_from_ptsrc_to_uniform_illum.ipynb": {
       "sha256": "68e89843ea4217269841283395118f69942b05fc2f822ee11d79de06357f843d",
       "repository_path": "docs/nirspec_instrument/notebooks/NIRSpec_LSF_from_ptsrc_to_uniform_illum.ipynb"
@@ -38,12 +34,14 @@
     }
   },
   "derived": {
-    "prism_resolution.json": "MSA+FS coefficients from verified point-source pickle; slit-specific and uniform PRISM coefficients match pre-existing redshift.py; slit widths from uniform-illumination notebook."
+    "prism_resolution.json": "MSA+FS coefficients from verified point-source pickle; slit-specific and uniform PRISM coefficients match pre-existing redshift.py; slit widths from uniform-illumination notebook.",
+    "rigby2026_uniform_resolution.csv": "Definitive Appendix B TeX polynomial fits, Rigby et al. 2026, Ubiquitous Interstellar Neutral Helium Detected with JWST, ApJ in press; see spectral_resolution_provenance.json for source hashes.",
+    "ifu_uniform_lsf.csv": "Shajib point Gaussian convolved with full slice-edge apparent wavelength width from calibrated-exposure optical WCS; see ifu_uniform_provenance.json for source hashes and method."
   },
   "notes": [
     "Uniform-illumination R curves are Gaussian fits to convolved profiles, not variances to subtract.",
     "S200A2 uses the S200A1 slit-specific empirical polynomial when that legacy curve is selected.",
-    "No point-source IFU calibration is asserted.",
-    "Trusted original pickle files are retained for provenance only; runtime does not unpickle them."
+    "Trusted original pickle files are retained for provenance only; runtime does not unpickle them.",
+    "Grating point-source IFU calibrations use Shajib et al. 2025; definitive fixed-slit uniform fits use Rigby et al. 2026 Appendix B. See spectral_resolution_provenance.json."
   ]
 }

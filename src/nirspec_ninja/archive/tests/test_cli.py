@@ -31,13 +31,14 @@ class CLITests(unittest.TestCase):
                 patch.object(pid.Observations, "login", side_effect=lambda **kw: events.append("login")) as login, \
                 patch.object(pid.Observations, "authenticated", return_value=True), \
                 patch.object(pid, "configure_download_source", return_value="MAST") as configure, \
-                patch.object(pid, "download_pid", side_effect=lambda *a: events.append("query")) as download:
+                patch.object(pid, "download_pid", side_effect=lambda *a, **kw: events.append("query")) as download:
             self.assertEqual(pid.main(["4125", "3843", "--login"]), 0)
         configure.assert_called_once_with("MAST")
         prompt.assert_called_once_with("MAST API token: ")
         login.assert_called_once_with(token="example-token", store_token=False)
         self.assertEqual(events, ["login", "query", "query"])
         self.assertEqual(download.call_count, 2)
+        self.assertTrue(all(call.kwargs["authenticated"] for call in download.call_args_list))
 
     def test_login_failure_stops_before_queries_without_exposing_token(self):
         for token, error, authenticated in [("  ", None, False),

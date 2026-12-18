@@ -39,5 +39,5 @@ include = ["nirspec_ninja*"]
 "nirspec_ninja.subtract_background" = ["*.md", "report_figures/*.png"]
 "nirspec_ninja.diagnostics" = ["*.md"]
 
-"nirspec_ninja.nirspec_instrument" = ["*.md", "data/*.csv", "data/*.json", "data/*.fits"]
+"nirspec_ninja.nirspec_instrument" = ["*.md", "data/*.csv", "data/*.json", "data/*.fits", "data/*.txt"]
 "nirspec_ninja.line_fitting" = ["*.md", "data/*.csv", "data/*.json"]

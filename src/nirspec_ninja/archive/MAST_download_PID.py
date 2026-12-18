@@ -10,7 +10,7 @@ Run as, for example:
     python MAST_download_PID.py --source MAST
 """
 
-from nirspec_ninja.archive import common, transfers
+from nirspec_ninja.archive import common, discovery, transfers
 import argparse
 from getpass import getpass
 import re
@@ -335,7 +335,56 @@ def download_flat(products, pid_dir, source):
     return moved
 
 
-def download_pid(pid, source, instrument, output_root):
+def public_mission_products(pid, instrument, observations):
+    """Find public raw exposures, retaining CAOM target-directory names.
+
+    Return None when instrument syntax or target associations require the
+    original CAOM product lookup. Never guess a target directory.
+    """
+    name = instrument.strip().upper()
+    prefixes = {"NIRSPEC": "NRS", "MIRI": "MIR", "NIRCAM": "NRC",
+                "NIRISS": "NIS"}
+    if name != "ALL" and name not in prefixes:
+        return None
+    targets = {str(x).strip() for x in observations["target_name"]
+               if not np.ma.is_masked(x) and str(x).strip()}
+    if not targets or any(np.ma.is_masked(x) or not str(x).strip()
+                          for x in observations["target_name"]):
+        return None
+    targets_by_observation = {}
+    if len(targets) != 1:
+        for row in observations:
+            match = re.match(r"jw(\d{5})(?:-o)?(\d{3})", str(row["obs_id"]))
+            if not match:  # Cross-observation associations need the parent join.
+                return None
+            key = (int(match[1]), int(match[2]))
+            targets_by_observation.setdefault(key, set()).add(str(row["target_name"]).strip())
+        if any(len(names) != 1 for names in targets_by_observation.values()):
+            return None
+    exposures = discovery.query_program_exposures(pid, instrument)
+    if any(np.ma.is_masked(x) or not str(x).upper().startswith(tuple(prefixes.values()))
+           for x in exposures["exp_type"]):
+        # Guiding and unusual engineering products may not follow the ordinary
+        # exposure_detector_uncal.fits naming convention. Keep their CAOM path.
+        return None
+    if name != "ALL":
+        exposures = exposures[np.asarray([str(x).upper().startswith(prefixes[name])
+                                          for x in exposures["exp_type"]], dtype=bool)]
+    if len(targets) == 1:
+        target_names = [next(iter(targets))] * len(exposures)
+    else:
+        keys = [(int(p), int(o)) for p, o in zip(exposures["program"], exposures["observtn"])]
+        if any(key not in targets_by_observation for key in keys):
+            return None
+        target_names = [next(iter(targets_by_observation[key])) for key in keys]
+    products = discovery.exposures_to_products(exposures)
+    products["target_name"] = target_names
+    if len(products):
+        products = discovery.add_cloud_locations_and_sizes(products)
+    return products
+
+
+def download_pid(pid, source, instrument, output_root, *, authenticated=False):
     """Query and download one program into its own PID/target tree."""
     pid_dir = output_root / f"PID{pid:05d}"
     criteria = observation_query_criteria(pid, instrument)
@@ -351,7 +400,17 @@ def download_pid(pid, source, instrument, output_root):
         print(f"No observations matched PID {pid}; nothing to download.")
         return 0
 
-    products = get_products(observations)
+    products = (None if authenticated else
+                public_mission_products(pid, instrument, observations))
+    if products is None:
+        print("Using CAOM product lookup to preserve authenticated access or target/mode associations.", flush=True)
+        products = get_products(observations)
+        products = add_target_names(products, observations) if len(products) else products
+    else:
+        print("Selected public exposures through the JWST mission search.", flush=True)
+    if not len(products):
+        print("No matching files were found; nothing to download.")
+        return 0
     raw_fits = select_raw_fits(products)
     print(
         f"Selected {len(raw_fits)} raw level-1 FITS files from "
@@ -362,7 +421,6 @@ def download_pid(pid, source, instrument, output_root):
         print("No matching files were found; nothing to download.")
         return 0
 
-    raw_fits = add_target_names(raw_fits, observations)
     moved = download_flat(raw_fits, pid_dir, source)
     print(
         f"Finished. {moved} new files were placed by target beneath "
@@ -397,7 +455,8 @@ def main(argv=None):
         finally:
             del token
     for pid in pids:
-        download_pid(pid, source, args.instrument, args.output_root)
+        download_pid(pid, source, args.instrument, args.output_root,
+                     authenticated=args.login)
     return 0
 
 

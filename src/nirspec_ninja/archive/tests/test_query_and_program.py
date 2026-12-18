@@ -16,24 +16,23 @@ NAME = "jw01473016001_02101_00001_nrs1_uncal.fits"
 
 
 class QueryTests(unittest.TestCase):
-    def test_parallel_checkpoints_are_reused_without_network_calls(self):
-        observations = Table({"obsid": [101, 102, 103]})
+    def test_mission_query_pages_until_count_and_rejects_partial_results(self):
+        names = [f"jw0000{i}001001_02101_00001" for i in range(5)]
         class Client:
-            def get_product_list(self, chunk):
-                number = int(chunk["obsid"][0])
-                return Table({"dataURI": [str(number)], "productFilename": [f"{number}.fits"]})
-        with tempfile.TemporaryDirectory() as directory, \
-                patch.object(query, "PRODUCT_LIST_CHECKPOINT_DIR", directory), \
-                patch.object(query, "PRODUCT_LIST_CHUNK_SIZE", 1):
-            with patch.object(query, "ObservationsClass", side_effect=Client) as clients:
-                first = query.get_product_list_in_chunks(observations, workers=2)
-            self.assertEqual(clients.call_count, 3)
-            self.assertEqual(query.query_benchmark["product_chunks_fetched"], 3)
-            with patch.object(query, "ObservationsClass", side_effect=AssertionError("network used")):
-                resumed = query.get_product_list_in_chunks(observations, workers=2)
-            self.assertEqual(list(first["dataURI"]), list(resumed["dataURI"]))
-            self.assertEqual(query.query_benchmark["product_chunks_reused"], 3)
-            self.assertEqual(query.query_benchmark["product_chunks_fetched"], 0)
+            def __init__(self, count, rows):
+                self.count, self.rows, self.offsets = count, rows, []
+            def query_criteria(self, count_only=False, limit=None, offset=0, **criteria):
+                if count_only:
+                    return self.count
+                self.offsets.append(offset)
+                return Table({"fileSetName": self.rows[offset:offset + limit]})
+        with patch.object(query, "MISSION_QUERY_PAGE_SIZE", 2):
+            client = Client(5, names)
+            exposures = query.query_jwst_exposures({"access": "PUBLIC"}, client=client)
+            self.assertEqual(list(exposures["fileSetName"]), names)
+            self.assertEqual(client.offsets, [0, 2, 4])
+            with self.assertRaisesRegex(RuntimeError, "partial selection"):
+                query.query_jwst_exposures({"access": "PUBLIC"}, client=Client(6, names))
 
     def test_direct_mast_routes_to_actual_transfers(self):
         with patch.object(query, "DIRECT_MAST_DOWNLOADS", True), \

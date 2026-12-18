@@ -7,6 +7,86 @@ For evidence and limitations of measuring backgrounds within science IFU
 pointings, see the [IFU contamination investigation report](backgrounds_from_IFU_contam_investigation_report.md),
 including the G235M peripheral-strip diagnostic.
 
+## How background pools work
+
+We pool sky measurements to estimate the background that is subtracted from
+the science data. The three methods use different sets of measurements.
+
+For example, suppose observations contain science pointings **A, B, C, D** and
+a dedicated **sky pointing**, with matching grating/filter and observing episode:
+
+| Background method | Measurements in its pool |
+| --- | --- |
+| Peripheral IFU | Selected peripheral IFU regions from A + B + C + D |
+| Fixed slits (FS) | Selected fixed slits from A + B + C + D + the sky pointing |
+| Dedicated IFU sky | Only the IFU measurements from the sky pointing |
+
+The FS measurements from the dedicated pointing belong in the FS pool, and
+the resulting FS background is used for FS background subtraction. The sky
+pointing's IFU measurements supply the dedicated IFU method; they do not enter
+the peripheral IFU pool. Each method's background is used for its corresponding
+subtraction, rather than combining the three methods into one background.
+
+FS selections and source masks apply independently to every pointing/slit,
+including those in the sky pointing. Selected FS measurements have equal
+weight per pointing/slit, with smoothing after pooling. Different grating/filter
+configurations and separate observing episodes remain separate. Sunburst and
+J1241/WAZ sky FS inclusion and rerun commands are documented in the
+[reduction guide](../../../REDUCE_LEGGOS_NIRSPEC.md#add-dedicated-sky-fixed-slits-to-the-fs-background-pool).
+
+## FS_no1600 and science-only method comparisons
+
+Use `FS_no1600` to test or subtract a background from the usable fixed slits
+with **S1600A1 always omitted before pooling**. Other reviewed slit choices,
+source masks, per-slit medians, and pooling weights are unchanged. If no usable
+narrow slits remain, this method is unavailable; there is no FS fallback.
+
+Comparison PNGs now show FS (black), FS_no1600 (blue), peripheral IFU (green),
+and dedicated IFU (red), when available. Both comparison FS methods use science
+pointings only. Peripheral IFU comes from the science fields; dedicated IFU
+comes from Sky. Subtraction FS_no1600 pools can include the same eligible Sky
+slits used by the existing FS production workflow. These are distinct products:
+
+- `backgrounds/comparison_FS/<episode>/`: science-only FS for comparisons.
+- `backgrounds/comparison_FS_no1600/<episode>/`: science-only narrow-slit comparison.
+- `backgrounds/FS_no1600/pooled/<episode>/`: narrow-slit subtraction pool.
+- `backgrounds/fs_method_variants.json`: pool membership, fingerprints, and unavailable cases.
+
+Original FS fits and user-edited selections are preserved. Spectrum CSV column
+names, units, comparison CSV schema, and comparison PNG filenames are unchanged.
+The metric CSV gains rows for FS_no1600. PNG tables gain the new method column.
+Raw spectra and residuals are steps; smooth fits remain continuous curves.
+
+Regenerate all targets' comparisons from existing S2Ds and saved IFU spectra:
+
+```tcsh
+tcsh ~/AI_experiments/Coding/nirspec_ninja/scripts/regenerate_background_comparisons.tcsh ~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p --dry-run
+tcsh ~/AI_experiments/Coding/nirspec_ninja/scripts/regenerate_background_comparisons.tcsh ~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p
+```
+
+The script uses the existing JWSTDP Python environment. It runs every science
+target with saved background inputs, without a PID filter, including combined
+products. It re-extracts reviewed slit spectra and regenerates comparison PNGs;
+it does not rerun Detector1, Spec2, IFU measurements, cube building, or science
+subtraction. A failure is recorded while remaining targets continue; the command
+exits unsuccessfully if any target failed. Results are summarized in
+`Reduced_v3.0p/fs_no1600_comparison_summary.json`. Use `--targets NAME ...` to
+limit the run; `--reuse-variants` validates and reuses previously prepared pools.
+Newly added targets or changed selections should use the default rebuild.
+
+For one target, `python -m nirspec_ninja.subtract_background.compare_backgrounds
+/path/to/target` also prepares these pools before plotting. Explicit external
+spectra can be supplied with `--fs-dir` and `--fs-no1600-dir`; callers are then
+responsible for their science-only membership.
+
+To use the new subtraction method in LEGGOS, select
+`background_source='FS_no1600'` in `run_pipeline`, or pass
+`--background-source FS_no1600` to `leggos_targets` / `combined_cubes`.
+Corrected cubes use the additional `BGSUB_FS_no1600` tag and
+`BGSOURCE=FS_no1600`, preserving existing ordinary BGSUB products. Single-epoch
+cube and multi-epoch detector subtraction retain the existing application
+rules. Background-fit uncertainty is still not added to science ERR.
+
 ## Measure a dedicated IFU background
 
 For an already reduced background pointing, measure all existing unsubtracted
@@ -107,7 +187,8 @@ Only the pooled peripheral CSVs enter this comparison, not the spectra of
 individual candidate regions. A matching dedicated sky pointing's saved L3
 measurements are added when available. Missing dedicated sky is allowed;
 ambiguous associations require `--dedicated-ifu-dir`. Existing saved CSVs are
-required; this comparison does not rerun extraction or smoothing.
+required; this comparison reuses raw extractions and refits them with matched
+smoothing for diagnostics only.
 
 Explicit trees can also be supplied:
 
@@ -128,14 +209,21 @@ and `GRATING_FILTER_background_methods_noise_metrics.csv`, normally in
 The figure overlays raw spectra, smoothed spectral shapes in absolute MJy/sr,
 and raw-minus-smoothed residuals. Groups, cube scales and configurations retain
 separate labels and native wavelength grids. Smoothed estimates across missing
-coverage are dashed. The chart table shows FS, peripheral IFU, and dedicated
+coverage are dashed.
+Raw and smoothed panels share limits based on the 1st–99th percentiles of
+each measured curve, with 10% padding; SUNBURST uses 0–0.45 MJy/sr.
+Residual limits use the same percentile rule and are symmetric about zero.
+Out-of-range points remain in the saved spectra and all statistics.
+The chart table shows FS, peripheral IFU, and dedicated
 IFU in separate columns. It omits coverage and wavelength-bin columns and
-reports the median number of spatial pixels used over the same common measured
-wavelength coverage as the scatter statistics, excluding gaps and rounded to
-the nearest integer (half-integers rounded up).
-Pooled counts sum source spatial contributors, not independent samples.
-Missing counts are marked `not recorded`; they are never replaced by slit or
-wavelength-bin counts. Multiple spectra retain the legend's numbered labels.
+reports accepted sky area (arcsec²) and sky area × integration time (arcsec² s).
+These are wavelength medians over the same common measured coverage as the
+scatter, after summing source contributions. FS uses nominal slit widths and
+actual rectified WCS row lengths, with existing spatial masks; IFU uses accepted
+spaxels and the cube's `PIXAR_A2`. Each source contributes its own `EFFEXPTM`.
+Pooled areas sum across pointings; they are not unique footprint areas or
+independent-sample counts. Missing geometry/time is marked `not recorded`.
+Multiple spectra retain the legend's numbered labels.
 The chart shows robust residual scatter and, directly below it, its ratio to
 the smallest displayed scatter (minimum = 1). Ratios are undefined for a zero
 minimum. RMS and adjacent-bin statistics remain in the existing CSV but are
@@ -143,8 +231,17 @@ omitted from the chart table.
 
 The chart's statistics use the measured coverage common to all displayed
 spectra, excluding unmeasured bins, nonfinite fits, and interpolated estimates.
-The existing CSV retains its pairwise coverage, metrics, and ratios unchanged;
-its pairwise values can differ from the chart's shared-coverage values.
+Comparison fits use one smoothing scale in μm per grating/filter, computed as
+0.4 (H), 0.2 (M), or 0.02 (PRISM) times the outer span of common measured raw
+coverage. Interior gaps do not shorten the span; flagged raw gaps are excluded
+from fit constraints. Each full raw spectrum is refitted on its native grid.
+The command accepts `--Hsmoothing`, `--Msmoothing`, and `--prism-smoothing`.
+Matched fits and JSON provenance are saved under `comparisons/matched_smoothing/`;
+source subtraction fits are unchanged. The plot's smoothing-scale row, curves,
+residuals, and noise CSV all use the matched fits.
+The existing CSV schema is retained; its smoothed-spectrum paths identify the
+matched fits. CSV statistics retain pairwise coverage, so their values can
+differ from the chart's shared-coverage values.
 Metrics are:
 
 - Robust scatter: `1.4826 × median(abs(residual − median(residual)))`.
@@ -413,3 +510,83 @@ Python `run_pipeline` uses `peripheral_ifu_pixels`,
 Smoothing is controlled by the existing `--prism-smoothing`, `--Hsmoothing`,
 and `--Msmoothing` arguments. These affect fits and residual-noise comparisons,
 not the geometric region selection.
+
+## Experimental equal FS + dedicated IFU background
+
+This experiment tests whether combining the reviewed FS pool with dedicated IFU
+sky permits less smoothing and exposes differences between the methods. It
+reads existing raw measurements, writes separate products, and does not apply
+background subtraction or change selections.
+
+From the repository, using the JWST Python environment (tcsh):
+
+```tcsh
+set jwstpython = ~/AI_experiments/References_and_Tools/JWSTDP-3.0.0-10-py314-macos-arm64/bin/python
+setenv PYTHONPATH "$cwd/src"
+$jwstpython scripts/try_combined_backgrounds.py --output-root /path/to/Reduced_v3.0p
+```
+
+The runner selects the existing S1241/J1241+2219/WAZ directory and SUNBURST.
+Use `--targets J1241+2219 SUNBURST` to specify directory names explicitly.
+Saved, current FS pools (`backgrounds/pooling.json`) and dedicated IFU raw
+spectra are required. Missing or stale inputs raise an error. The dedicated
+spectrum (preferring 0.1 arcsec sampling) is shared across science pointings;
+existing FS groups remain separate.
+
+Each raw FS pool and raw dedicated IFU spectrum get half the weight where both
+are measured, before spline smoothing. Where only one is measured it gets all
+the weight; neither is extrapolated or interpolated across raw gaps for the
+combination. Alignment uses the existing coarsest-input union grid. There is no
+noise model, fitted offset, scaling correction, or inverse-variance weighting.
+
+Products are written beneath each science target:
+
+```text
+backgrounds/experimental_FS_dedicated/<FS-pool>/smoothing_<factor>x/
+    GRATING_FILTER_median_bkg.csv
+    GRATING_FILTER_smoothed_bkg.csv
+    GRATING_FILTER_components.csv
+    GRATING_FILTER_smoothed_bkg.json
+    GRATING_FILTER_diagnostics.png
+```
+
+The established raw/smoothed CSV schemas and MJy/sr units are preserved. The new
+components CSV records both aligned raw spectra and their actual weights; JSON
+records input hashes, weighting and smoothing. PNG panels show raw spectra,
+matched-scale fits, and raw FS minus dedicated IFU. FS is black, dedicated IFU
+red, and the blend blue. The blend label denotes the nominal equal weights;
+check the components CSV for single-method coverage.
+
+By default the runner tries smoothing factors 1, 0.5 and 0.25. The base scale is
+the standard grating fraction (PRISM 0.02, M 0.2, H 0.4) of the common measured
+wavelength span. Each panel uses that same absolute scale for both methods and
+the blend. Override with `--smoothing-factors 1 0.5`. Smaller scales are an
+experiment, not an established optimum. Shared systematics need not improve,
+and halving the smoothing scale is not a prediction of the SNR gain. Spline
+estimates through missing combined coverage retain the `interpolated` flag.
+
+## FS_200
+
+LEGGOS measures `FS_200` by default alongside the other background methods,
+using only S200A1 and S200A2. This also runs when IFU cubes are unavailable
+or comparison plotting is disabled.
+Reviewed usable measurements from these two slits are selected before the
+existing equal-weight pooling and smoothing. S200B1, S400A1 and S1600A1
+never contribute. If neither allowed slit is usable, the method is unavailable.
+
+Select `background_source='FS_200'` in `run_pipeline`, or
+`--background-source FS_200` with `leggos_targets` or `combined_cubes`.
+Corrected cubes use `BGSUB_FS_200` and `BGSOURCE=FS_200`.
+Preparing FS variants also adds this method to background comparisons:
+`backgrounds/comparison_FS_200/<episode>/` contains science-only estimates;
+`backgrounds/FS_200/pooled/<episode>/` contains subtraction estimates,
+including eligible dedicated-sky measurements from the same two slits.
+Existing reviewed slit selections still apply.
+
+Comparison PNGs show FS_200, peripheral IFU and dedicated IFU by default,
+where available. Add `--include-other-fs` to `background_diagnostics`,
+`regenerate_background_comparisons`, `compare_backgrounds`, `leggos_fs`, or
+`leggos_targets` to also show FS and FS_no1600 curves and table columns.
+Python callers can pass `include_other_fs=True` to `compare_methods`,
+`refresh_background_diagnostics`, or `run_pipeline`.
+All measured methods remain in the saved comparison fits and noise-metric CSVs.

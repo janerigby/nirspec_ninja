@@ -9,7 +9,6 @@ from unittest.mock import patch
 import numpy as np
 from astropy.coordinates import SkyCoord
 from astropy.table import Table, MaskedColumn
-from astropy.time import Time
 import astropy.units as u
 
 from nirspec_ninja.archive import MAST_download_PID as pid
@@ -21,76 +20,101 @@ class SelectionTests(unittest.TestCase):
     def setUp(self):
         stack = contextlib.ExitStack()
         self.addCleanup(stack.close)
-        for key, value in dict(minexptime=2000, earliest_release_time=2022.5,
-                               TARGET_TYPE="EITHER", EXCLUDE_MIRROR_GRATING=True).items():
+        for key, value in dict(minexptime=500, earliest_release_time=2022.5, mingal_lat=20,
+                               myfilter_grating_combo="CLEAR;prism", TARGET_TYPE="EITHER",
+                               EXPOSURE_TIME_SCOPE="OBSERVATION", EXCLUDE_MIRROR_GRATING=True,
+                               LOOKUP_FILE_SIZES=False).items():
             stack.enter_context(patch.object(query, key, value))
 
-    def observations(self):
-        coords = SkyCoord(l=[0, 0, 0, 0, 0, 0] * u.deg,
-                          b=[60, 60, 60, 60, 10, -60] * u.deg, frame="galactic").icrs
+    @staticmethod
+    def exposures(latitudes=(60, 60, 60, 60, 10, -60)):
+        coords = SkyCoord(l=[0] * len(latitudes) * u.deg, b=list(latitudes) * u.deg,
+                          frame="galactic").icrs
+        rows = len(latitudes)
         return Table({
-            "obsid": [1, 2, 3, 4, 5, 6],
-            "t_exptime": [2001, 2000, 1999, 2001, 2001, 2001],
-            "t_obs_release": Time([2023, 2023, 2023, 2022.5, 2023, 2023], format="decimalyear").mjd,
-            "s_ra": coords.ra.deg, "s_dec": coords.dec.deg,
-            "t_min": [60000] * 6,
+            "fileSetName": [f"jw0000{p}001001_02101_0000{e}" for p, e in
+                            [(1, 1), (1, 2), (2, 1), (3, 1), (4, 1), (5, 1)]][:rows],
+            "detector": ["NRS1"] * rows,
+            "exp_type": ["NRS_MSASPEC"] * rows,
+            "filter": ["CLEAR"] * rows,
+            "nirspec_grating": ["PRISM"] * rows,
+            # Program 1 has two 300 s exposures: 600 s per observation.
+            "effexptm": [300.0, 300.0, 2001.0, 2001.0, 2001.0, 2001.0][:rows],
+            "targ_ra": coords.ra.deg, "targ_dec": coords.dec.deg,
+            "targtype": ["FIXED"] * rows,
+            "publicReleaseDate": ["2023-01-01T00:00:00", "2023-01-01T00:00:00",
+                                  "2023-01-01T00:00:00", "2022-06-01T00:00:00",
+                                  "2023-01-01T00:00:00", "2023-01-01T00:00:00"][:rows],
+            "program": [1, 1, 2, 3, 4, 5][:rows],
+            "observtn": [1] * rows,
         })
 
-    def products(self):
-        return Table({
-            "productFilename": ["nrs1_uncal", "nrs2_uncal", "mirror", "cal", "other"],
-            "obs_id": ["obs_nrs1", "obs_nrs2", "obs_nrs1", "obs_nrs1", "obs_nrs1"],
-            "calib_level": ["1", "1.0", "1", "2", "1"],
-            "productSubGroupDescription": ["uncal", " UNCAL ", "UNCAL", "UNCAL", "CAL"],
-            "filters": ["CLEAR;PRISM", "CLEAR;PRISM", "clear;mirror", "CLEAR", "CLEAR"],
-        })
+    def test_mission_criteria_follow_settings(self):
+        criteria = query.mission_query_criteria()
+        self.assertEqual(criteria, {"exp_type": ["NRS_MSASPEC", "NRS_IFU"], "filter": "CLEAR",
+                                    "nirspec_grating": "PRISM", "productLevel": "1b",
+                                    "access": "PUBLIC", "detector": "NRS1"})
+        with patch.object(query, "myfilter_grating_combo", "F070LP;G140M"):
+            criteria = query.mission_query_criteria()
+            self.assertEqual((criteria["filter"], criteria["nirspec_grating"]), ("F070LP", "G140M"))
+            self.assertNotIn("detector", criteria)
+        for target in ("FIXED", "MOVING"):
+            with self.subTest(target=target), patch.object(query, "TARGET_TYPE", target):
+                self.assertEqual(query.mission_query_criteria()["targtype"], target)
+        with patch.object(query, "TARGET_TYPE", "SOMETIMES"), self.assertRaises(ValueError):
+            query.mission_query_criteria()
 
-    def test_scientific_boundaries_and_prism_detector(self):
-        observations = self.observations()
-        for grating, expected in [("CLEAR;prism", ["nrs1_uncal"]),
-                                  ("F070LP;G140M", ["nrs1_uncal", "nrs2_uncal"])]:
-            with self.subTest(grating=grating), tempfile.TemporaryDirectory() as directory, \
-                    contextlib.ExitStack() as stack:
-                for key, value in dict(myfilter_grating_combo=grating, minexptime=2000,
-                                       earliest_release_time=2022.5, mingal_lat=20,
-                                       TARGET_TYPE="EITHER", EXCLUDE_MIRROR_GRATING=True,
-                                       FINAL_PRODUCT_MANIFEST=str(Path(directory) / "final.ecsv")).items():
-                    stack.enter_context(patch.object(query, key, value))
-                stack.enter_context(patch.object(query.Observations, "query_criteria", return_value=observations.copy()))
-                products = stack.enter_context(patch.object(query, "get_product_list_in_chunks", return_value=self.products()))
+    def test_scientific_boundaries_and_exposure_time_scope(self):
+        expected = {
+            "OBSERVATION": ["jw00001001001_02101_00001_nrs1_uncal.fits",
+                            "jw00001001001_02101_00002_nrs1_uncal.fits",
+                            "jw00002001001_02101_00001_nrs1_uncal.fits",
+                            "jw00005001001_02101_00001_nrs1_uncal.fits"],
+            "EXPOSURE": ["jw00002001001_02101_00001_nrs1_uncal.fits",
+                         "jw00005001001_02101_00001_nrs1_uncal.fits"],
+        }
+        for scope, names in expected.items():
+            with self.subTest(scope=scope), tempfile.TemporaryDirectory() as directory, \
+                    patch.object(query, "EXPOSURE_TIME_SCOPE", scope), \
+                    patch.object(query, "FINAL_PRODUCT_MANIFEST", str(Path(directory) / "final.ecsv")), \
+                    patch.object(query, "query_jwst_exposures", return_value=self.exposures()) as archive:
                 selected = query.query_and_select_products(workers=2)
-                self.assertEqual(list(products.call_args.args[0]["obsid"]), [1, 6])
-                self.assertEqual(list(selected["productFilename"]), expected)
+                self.assertEqual(archive.call_args.args[0]["detector"], "NRS1")
+                self.assertEqual(list(selected["productFilename"]), names)
+                self.assertEqual(list(selected["dataURI"]), [f"mast:JWST/product/{n}" for n in names])
+                self.assertTrue(all(selected["obs_collection"] == "JWST"))
                 saved = query.read_final_product_manifest()
-                self.assertEqual(list(saved["productFilename"]), expected)
-                self.assertEqual(saved.meta["filter_grating"], grating)
+                self.assertEqual(list(saved["productFilename"]), names)
+                self.assertEqual(saved.meta["filter_grating"], "CLEAR;prism")
 
     def test_latitude_boundary_is_strict(self):
-        observations = self.observations()[:1]
-        # Use the exact same computed coordinate to avoid floating-point threshold ambiguity.
-        boundary = abs(SkyCoord(ra=observations["s_ra"] * u.deg,
-                                dec=observations["s_dec"] * u.deg,
-                                obstime=Time(observations["t_min"], format="mjd")).galactic.b[0].deg)
+        exposures = self.exposures(latitudes=(60,))[:1]
+        exposures["effexptm"] = [2001.0]
+        boundary = abs(SkyCoord(ra=exposures["targ_ra"] * u.deg,
+                                dec=exposures["targ_dec"] * u.deg).galactic.b[0].deg)
         with patch.object(query, "mingal_lat", boundary), \
-                patch.object(query.Observations, "query_criteria", return_value=observations), \
-                patch.object(query, "get_product_list_in_chunks") as products, \
+                patch.object(query, "query_jwst_exposures", return_value=exposures), \
                 patch.object(query, "write_final_product_manifest") as manifest:
             self.assertIsNone(query.query_and_select_products())
-            products.assert_not_called()
             manifest.assert_not_called()
 
-    def test_target_type_criteria_and_empty_selection(self):
-        empty = self.observations()[:0]
-        for target, flag in [("FIXED", False), ("MOVING", True), ("EITHER", None)]:
-            with self.subTest(target=target), patch.object(query, "TARGET_TYPE", target), \
-                    patch.object(query.Observations, "query_criteria", return_value=empty.copy()) as archive:
-                self.assertIsNone(query.query_and_select_products())
-                criteria = archive.call_args.kwargs
-                self.assertEqual(criteria["dataRights"], "PUBLIC")
-                if flag is None:
-                    self.assertNotIn("mtFlag", criteria)
-                else:
-                    self.assertIs(criteria["mtFlag"], flag)
+    def test_empty_selection_writes_no_manifest(self):
+        with patch.object(query, "query_jwst_exposures", return_value=self.exposures()[:0]), \
+                patch.object(query, "write_final_product_manifest") as manifest:
+            self.assertIsNone(query.query_and_select_products())
+            manifest.assert_not_called()
+
+    def test_cloud_locations_and_sizes(self):
+        products = query.exposures_to_products(self.exposures()[:3])
+        paths = ["jwst/public/a.fits", None, "jwst/public/c.fits"]
+        with patch.object(query, "get_cloud_paths", return_value=paths), \
+                patch.object(query, "_head_size", side_effect=lambda url: 6 if url.endswith("a.fits") else None):
+            products = query.add_cloud_locations_and_sizes(products, workers=2)
+        self.assertEqual(list(products["s3_uri"]), ["s3://stpubdata/jwst/public/a.fits", "",
+                                                    "s3://stpubdata/jwst/public/c.fits"])
+        self.assertEqual(int(products["size"][0]), 6)
+        self.assertEqual(list(np.ma.getmaskarray(products["size"])), [False, True, True])
+        self.assertIsNone(query.product_expected_size(products[1:2]))
 
     def test_missing_product_metadata_fails_clearly(self):
         with self.assertRaisesRegex(RuntimeError, "productSubGroupDescription"):

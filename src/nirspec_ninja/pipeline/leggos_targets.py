@@ -3,6 +3,7 @@
 
 import time
 import argparse
+import re
 from pathlib import Path
 
 from nirspec_ninja.pipeline import leggos as pipeline
@@ -31,14 +32,35 @@ def program_id(value):
     return value.zfill(5)
 
 
+def discover_programs(input_root, pids=None):
+    """Accept a single PID directory or discover PID directories below a parent."""
+    root = Path(input_root)
+    if re.fullmatch(r'PID\d{5}', root.name):
+        programs = [(root.name[3:], root)]
+    else:
+        programs = [(entry.name[3:], entry) for entry in sorted(root.iterdir())
+                    if entry.is_dir() and re.fullmatch(r'PID\d{5}', entry.name)]
+    if pids:
+        available = dict(programs)
+        missing = set(pids) - available.keys()
+        if missing:
+            raise ValueError(f'PID directories not found under {root}: {sorted(missing)}')
+        programs = [(pid, available[pid]) for pid in dict.fromkeys(pids)]
+    if not programs:
+        raise ValueError(f'No PID directories found in {root}')
+    return programs
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Reduce existing LEGGOS raw directories into flat target/position output directories.')
     parser.add_argument('--input-root', type=Path, default=Path('/Volumes/Rawdata/Raw_LEGGOS'))
     parser.add_argument('--output-root', type=Path, default=Path(pipeline.dir_outputdata))
-    parser.add_argument('--pids', nargs='+', default=['03843', '04125'], type=program_id)
-    parser.add_argument('--prepare-only', action='store_true',
-                        help='Calibrate and prepare sky selections without applying subtraction')
-    parser.add_argument('--background-source', choices=['auto', 'FS', 'IFU', 'expected'], default='auto',
+    parser.add_argument('--pids', nargs='+', type=program_id,
+                        help='Optional program filter; default: all PID directories in --input-root')
+    parser.add_argument('--skip-background-subtraction', '--prepare-only',
+                        dest='skip_background_subtraction', action='store_true',
+                        help='Run calibration, cubes and fixed-slit diagnostics without applying background subtraction (--prepare-only is a legacy alias)')
+    parser.add_argument('--background-source', choices=['auto', 'FS', 'FS_no1600', 'FS_200', 'IFU', 'expected'], default='auto',
                         help='auto uses dedicated IFU sky for WAZ/J1241+2219 and SUNBURST, FS otherwise')
     parser.add_argument('--dedicated-background-dir', type=Path)
     parser.add_argument('--combine-pointings', action=argparse.BooleanOptionalAction, default=True,
@@ -57,14 +79,20 @@ def main(argv=None):
     add_smoothing_arguments(parser)
     from nirspec_ninja.subtract_background.peripheral_ifu import add_peripheral_arguments, peripheral_settings
     add_peripheral_arguments(parser)
+    from nirspec_ninja.subtract_background.compare_backgrounds import add_plot_arguments
+    add_plot_arguments(parser)
     args = parser.parse_args(argv)
     if args.cores < 1:
         parser.error('--cores must be positive')
     if not 0 < args.pointing_separation < float('inf'):
         parser.error('--pointing-separation must be positive and finite')
     start_time = time.monotonic()
-    jobs = [(pid, output_target, target, roots) for pid in dict.fromkeys(args.pids)
-            for output_target, (target, roots) in discover_targets(args.input_root / f'PID{pid}').items()]
+    try:
+        programs = discover_programs(args.input_root, args.pids)
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
+    jobs = [(pid, output_target, target, roots) for pid, pid_root in programs
+            for output_target, (target, roots) in discover_targets(pid_root).items()]
     if args.targets:
         missing = set(args.targets) - {name for _, name, _, _ in jobs}
         if missing:
@@ -81,15 +109,16 @@ def main(argv=None):
         print(f'PID{pid} {output_target}: {", ".join(map(str, roots))} -> {output / output_target}', flush=True)
         print('Stages: extended-source calibration; dedicated backgrounds ' +
               ('skipped' if args.no_dedicated_backgrounds else 'calibrated separately') +
-              ('; sky preparation only' if args.prepare_only else f'; background source {args.background_source}'), flush=True)
+              ('; background subtraction skipped' if args.skip_background_subtraction else f'; background source {args.background_source}'), flush=True)
         if args.dry_run:
             continue
         pipeline.run_pipeline(
             target,
+            include_other_fs=args.include_other_fs,
             peripheral_ifu_pixels=args.peripheral_pixels,
             peripheral_ifu_regions_per_pointing=args.peripheral_regions,
             peripheral_ifu_min_distance_arcsec=args.peripheral_min_distance,
-            run_bgsub=not args.prepare_only,
+            run_bgsub=not args.skip_background_subtraction,
             background_source=args.background_source,
             dedicated_background_dir=args.dedicated_background_dir,
             reduce_dedicated_backgrounds=not args.no_dedicated_backgrounds,
@@ -113,13 +142,15 @@ def main(argv=None):
 
     if args.dry_run:
         return
-    if args.combine_pointings and not args.prepare_only and args.background_source != 'expected':
+    if args.combine_pointings and not args.skip_background_subtraction and args.background_source != 'expected':
         from nirspec_ninja.pipeline.combined_cubes import main as combine, discover_combined_jobs
         members = [(name, target) for _, name, target, _ in jobs]
         if discover_combined_jobs(args.output_root, members):
             combine_args = ['--output-root', str(args.output_root), '--targets',
                             *[name for name, _ in members],
                             '--background-source', args.background_source]
+            if args.include_other_fs:
+                combine_args += ['--include-other-fs']
             if args.dedicated_background_dir:
                 combine_args += ['--dedicated-background-dir', str(args.dedicated_background_dir)]
             combine_args += ['--peripheral-pixels', str(args.peripheral_pixels),

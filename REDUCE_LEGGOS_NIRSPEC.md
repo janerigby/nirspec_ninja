@@ -15,7 +15,10 @@ The basic sequence is **download data → reduce and calibrate it → inspect fi
 You need to install the JWST pipeline.  Start at the
 [STScI JWST pipeline documentation](https://jwst-pipeline.readthedocs.io/) and its
 installation instructions. You will need a terminal and Git; the environment
-creation example below also requires a working Conda installation.
+creation example below also requires a working Conda installation. The shell
+commands throughout this guide assume csh (or tcsh). If Conda is not already
+initialized for your shell, run `conda init tcsh`, then open a new terminal
+before continuing.
 
 Jane recommends this approach to install.  The pipeline has official release "builds", currently twice a year.
 Select the build you want (usually the latest stable build).  Then, get the appropriate yaml configuration file  [from this directory](https://ssb.stsci.edu/stasis/releases/jwst/), by clicking the release you want, then delivery/, then the  YAML file that's appropriate for your computer.   You can download the YAML file, or just copy its URL. 
@@ -26,7 +29,7 @@ its patch tools are specific to the tested 3.0.0 code; do not assume another v3
 release is interchangeable. See the [patch documentation](src/nirspec_ninja/pipeline/patches/README.md).
 
 Here's an example, for version 3 of the pipeline, and an Apple Silicon mac:
-```bash
+```csh
 conda env create --name leggos-jwst3 --file \
   https://ssb.stsci.edu/stasis/releases/jwst/JWSTDP-3.0.0/delivery/latest-py314-macos-arm64.yml
 conda activate leggos-jwst3
@@ -35,7 +38,7 @@ conda activate leggos-jwst3
 
 Check the interpreter and pipeline version:
 
-```bash
+```csh
 python -c "import sys, jwst; print(sys.executable); print(jwst.__version__)"
 ```
 
@@ -46,7 +49,7 @@ same environment in every new terminal before running the commands below.
 
 nirspec_ninja is a python repo of useful tools for reducing LEGGOS and other datasets.  You'll need it.   Clone the repository into a directory where you keep software:
 
-```bash
+```csh
 mkdir -p "$HOME/software"
 cd "$HOME/software"
 git clone https://github.com/janerigby/nirspec_ninja.git
@@ -61,7 +64,7 @@ reports missing dependencies, resolve those in this environment before reducing;
 this command intentionally does not install missing dependencies for you. The
 package requirements are listed in [pyproject.toml](pyproject.toml).
 
-```bash
+```csh
 python -c "import nirspec_ninja; print(nirspec_ninja.__file__)"
 ```
 
@@ -70,7 +73,7 @@ This should point into your checkout.
 For optional JBT predicted-background overlays, install the optional package if
 it is not already present:
 
-```bash
+```csh
 python -m pip install jwst-backgrounds
 ```
 
@@ -80,13 +83,13 @@ the measured fixed-slit spectrum used for subtraction. You can instead use
 
 ## 3. Choose your data directories and configure the reference cache
 
-The shell examples below use **bash or zsh**. Set these variables to real paths
+The shell examples below use **csh (or tcsh)**. Set these variables to real paths
 on your computer; these are examples, not required locations:
 
-```bash
-RAW_ROOT="$HOME/SCIENCE/JWST_Data/LEGGOS/Raw_LEGGOS"
-REDUCED_ROOT="$HOME/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p"
-FINDER_ROOT="$HOME/SCIENCE/JWST_Data/LEGGOS/Aperture_placement"
+```csh
+setenv RAW_ROOT "$HOME/SCIENCE/JWST_Data/LEGGOS/Raw_LEGGOS"
+setenv REDUCED_ROOT "$HOME/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p"
+setenv FINDER_ROOT "$HOME/SCIENCE/JWST_Data/LEGGOS/Aperture_placement"
 mkdir -p "$RAW_ROOT" "$REDUCED_ROOT" "$FINDER_ROOT"
 ```
 
@@ -131,7 +134,7 @@ Setting `CRDS_PATH` in your shell alone does not override the driver's setting.
 LEGGOS uses programs **03843 and 04125**. Use the package downloader to retrieve
 level-1 `*_uncal.fits` ramps from MAST:
 
-```bash
+```csh
 python -m nirspec_ninja.archive.MAST_download_PID 03843 04125 \
   --source MAST --instrument nirspec --output-root "$RAW_ROOT"
 ```
@@ -164,25 +167,84 @@ just to make a command run.
 
 ## 5. Check the full-reduction jobs before starting
 
-```bash
+```csh
 python -m nirspec_ninja.pipeline.leggos_targets \
   --input-root "$RAW_ROOT" --output-root "$REDUCED_ROOT" --dry-run
 ```
 
 Check every input-to-output mapping. Output target/position directories are flat
-under `REDUCED_ROOT`, without an intervening PID directory. Both PIDs are selected
-by default; for one program, add `--pids 03843` or `--pids 04125`. Every selected
+under `REDUCED_ROOT`, without an intervening PID directory. All PID directories
+under `RAW_ROOT` are selected by default; use `--pids 03843 04125` to restrict
+the run to the original LEGGOS programs. Every selected
 PID directory must exist and contain target directories with UNCAL files.
 
 This dry run checks target discovery and prints jobs; it is not a complete
 calibration-reference or scientific-quality check.
 
-## 6. Run the initial IFU and fixed-slit reductions
+## 6. Calibrate the data and build cubes before background subtraction
 
-```bash
+**This is a real reduction, not a dry run.** `--skip-background-subtraction` runs Detector1,
+Spec2, Spec3, and fixed-slit extraction/diagnostics, but skips applying the
+background subtraction. You get calibrated exposures, unsubtracted IFU cubes,
+fixed-slit spectra, and candidate background fits to inspect. Review the sky-slit
+choices in steps 7–9, then apply the reviewed backgrounds in step 10 without
+repeating Detector1 or Spec2. Only `--dry-run` previews jobs without running them.
+
+For all programs under `RAW_ROOT` (optionally filter with `--pids 03843 04125`):
+
+```csh
 python -u -m nirspec_ninja.pipeline.leggos_targets \
-  --input-root "$RAW_ROOT" --output-root "$REDUCED_ROOT" --cores 6 --prepare-only
+  --input-root "$RAW_ROOT" --output-root "$REDUCED_ROOT" --cores 6 --skip-background-subtraction
 ```
+
+### Example: both pointings in PID09359
+
+**No PID argument is needed when the input path identifies the program.**
+Point `--input-root` directly to `PID09359`. Alternatively, supply the parent
+directory and use `--pids 09359` to select only that program.
+
+After completing the environment and reference-cache setup in steps 1–3,
+use your existing raw data (skip the download in step 4):
+
+```csh
+setenv RAW_ROOT "/Volumes/Rawdata/Raw_LEGGOS/PID09359"
+# Choose a writable destination for this program's calibrated products:
+setenv REDUCED_ROOT "$HOME/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p_PID09359"
+mkdir -p "$REDUCED_ROOT"
+
+# Preview the inputs and output destinations:
+python -m nirspec_ninja.pipeline.leggos_targets \
+  --input-root "$RAW_ROOT" --output-root "$REDUCED_ROOT" \
+  --skip-background-subtraction --dry-run
+
+# Run the initial reduction:
+python -u -m nirspec_ninja.pipeline.leggos_targets \
+  --input-root "$RAW_ROOT" --output-root "$REDUCED_ROOT" \
+  --cores 6 --skip-background-subtraction
+```
+
+With no `--targets` filter, this selects every immediate subdirectory of
+`PID09359` containing `*_uncal.fits` files (searched recursively). If the two
+pointings occupy separate raw directories, both are reduced separately, with
+their existing directory names directly under `REDUCED_ROOT`. Check that the
+preview lists the two expected directories. If both pointings are inside one
+raw target directory, it is one target job; fixed-slit placement grouping happens
+within that reduction. New target names do not require a code change.
+
+Follow steps 7–9 using the same `REDUCED_ROOT` to inspect the slit selections
+and refit the backgrounds. Then preview and run step 10 for this program:
+
+```csh
+python -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
+  --output-root "$REDUCED_ROOT" --pids 09359 --dry-run
+python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
+  --output-root "$REDUCED_ROOT" --pids 09359
+```
+
+The cube launcher reads existing calibrated products; it does not need
+`--input-root` or `--skip-background-subtraction`.
+
+### What the initial reduction runs
 
 `-u` makes Python print progress without output buffering. Six Detector1/Spec2
 workers are the default; lower `--cores` if memory is limited. Targets are
@@ -207,10 +269,11 @@ The initial run does the following:
    Use `--no-fs-sources` with the full-target launcher to skip this stage, or
    `runfs_sources=False` when calling `leggos.run_pipeline` in Python.
 
-The `--prepare-only` option makes these first IFU cubes **not background-subtracted**.
-Without that option, the driver defaults to fixed-slit subtraction, which uses
-saved sky selections and can stop for review after preparation. They provide the
-unsubtracted reference products needed later. The code contains LEGGOS-specific
+Keep `--skip-background-subtraction` for the first pass on a new target. Without it, the driver
+requests background subtraction (fixed slits by default for ordinary new targets),
+using saved sky selections, and can stop for review after preparation. The first
+pass provides unsubtracted reference products for checking the later subtraction.
+The code contains LEGGOS-specific
 astrometric offsets and cube geometry in `dataset_settings.py`; new targets
 use pipeline astrometry and automatic footprints. Dedicated backgrounds are
 calibrated separately into `L2b/bkg` by default. Sky-only directories also
@@ -310,7 +373,7 @@ well as the final products before using the data for science.
 
 Use the LEGGOS FS launcher from your JWST Python environment:
 
-```bash
+```csh
 python -u -m nirspec_ninja.pipeline.leggos_fs
 ```
 
@@ -325,16 +388,16 @@ PROGRAM headers. Run with `--dry-run` first to list inputs and stages.
 
 To remake downstream products using original FS CALs without repeating Spec2:
 
-```bash
+```csh
 python -u -m nirspec_ninja.pipeline.leggos_fs --reuse-calibrated
 ```
 
 The launcher prints job counts and progress, rejects an empty input selection,
 and writes `leggos_fs_summary.json` in the reduction root. Failed targets are
 reported while other targets continue, and any failure makes the command exit
-unsuccessfully. In tcsh, capture both output streams with:
+unsuccessfully. In csh, capture both output streams with:
 
-```tcsh
+```csh
 python -u -m nirspec_ninja.pipeline.leggos_fs |& tee leggos_fs.log
 ```
 
@@ -360,7 +423,7 @@ The authoritative locations, relative to the target/position directory, are:
 To migrate and refit from the existing pointing S2Ds without rerunning calibration,
 S2D creation, or source extraction:
 
-```tcsh
+```csh
 python -u -m nirspec_ninja.pipeline.leggos_fs --backgrounds-only |& tee leggos_fs_backgrounds.log
 ```
 
@@ -368,14 +431,14 @@ Edit the selected file using `1` to use a slit with source masking, `0` to
 exclude it, or `-1` to use the whole valid slit without source masking. Rerun
 the diagnostics to apply edits and regenerate the fitted background curves:
 
-```tcsh
+```csh
 python -u -m nirspec_ninja.diagnostics.rerun_leggos_gradients
 ```
 
 To rebuild S2Ds, background diagnostics and spectra, and discrete-source
 detections/extractions from existing FS CALs instead:
 
-```tcsh
+```csh
 python -u -m nirspec_ninja.pipeline.leggos_fs --reuse-calibrated |& tee leggos_fs_retry.log
 ```
 
@@ -387,13 +450,13 @@ Editing a table alone does not update an existing background curve or IFU cube.
 To process all targets with existing `FS/L2b/*_cal.fits`, without repeating
 the reduction or background diagnostics:
 
-```bash
+```csh
 python -u -m nirspec_ninja.pipeline.leggos_extract_fs_sources --root "$REDUCED_ROOT"
 ```
 
 For one target/position:
 
-```bash
+```csh
 python -u -m nirspec_ninja.pipeline.leggos_extract_fs_sources \
   --root "$REDUCED_ROOT" --targets SGAS1110-IFU-POS1
 ```
@@ -447,7 +510,7 @@ slit can contain a galaxy or star instead of clean sky.
 Use an actual NIRSpec exposure for pointing information and, when available, a
 NIRCam image with celestial WCS as the background. Adapted from Jane's diary:
 
-```bash
+```csh
 python -m nirspec_ninja.finder.nirspec_finder \
   "$REDUCED_ROOT/COSMIC.EYE/L2a/sci/jw04125018001_02101_00001_nrs1_rate.fits" \
   --image /path/to/cosmiceye-jw04125-o017_t039_nircam_clear-f150w_i2d_sci.fits \
@@ -508,7 +571,7 @@ value or by a small spatial non-flatness score.
 After editing the tables, regenerate plots and background CSVs from existing
 fixed-slit L3 products:
 
-```bash
+```csh
 python -m nirspec_ninja.diagnostics.rerun_leggos_gradients \
   --root "$REDUCED_ROOT" --use-bkg-overrides
 ```
@@ -525,7 +588,7 @@ options take **fractions of the measured wavelength span**, not microns:
 | `--Hsmoothing` | `0.4` | 40% of an H-grating span |
 | `--Msmoothing` | `0.2` | 20% of an M-grating span |
 
-```tcsh
+```csh
 python -u -m nirspec_ninja.diagnostics.rerun_leggos_gradients --prism-smoothing 0.02 --Hsmoothing 0.4 --Msmoothing 0.2
 ```
 
@@ -567,25 +630,151 @@ Examples are `PRISM_CLEAR_smoothed_bkg.csv` and
 `G235H_F170LP_smoothed_bkg.csv`. Editing the selection table alone does not change
 these curves: rerun this step and review the updated plots before subtracting.
 
+### Add dedicated sky fixed slits to the FS background pool
+
+For science pointings A, B, C, D plus a dedicated sky pointing, the peripheral
+IFU pool uses A+B+C+D; the FS pool uses selected fixed slits from A+B+C+D+sky;
+the dedicated IFU background uses only the sky pointing's IFU measurements.
+Each background is used for its corresponding subtraction. See
+[how background pools work](src/nirspec_ninja/subtract_background/README.md#how-background-pools-work)
+for the example and selection rules.
+
+We include fixed slits from dedicated sky observations to increase the measured
+sky available for FS background subtraction and comparison. Sunburst uses `SUNBURST1SKY`;
+J1241+2219/WAZ uses its unambiguous same-family SKY/BKG/BACKGROUND sibling.
+Each sky pointing gets its own FS calibration, pointing S2Ds, background fits,
+and `backgrounds/FS/<group>/FS_bkg_override.txt` selection table.
+Existing selection tables are preserved; new tables default to source masking
+(`1`), rather than assuming the entire slit is free of sources.
+
+To update existing reductions for PID02555 and PID02566, activate the usual
+JWST Python environment, then run from this repository (csh syntax):
+
+```csh
+setenv REDUCED_ROOT /Users/jrrigby1/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p
+python -m nirspec_ninja.pipeline.leggos_fs \
+  --output-root "$REDUCED_ROOT" --pids 02555 02566 --sky-only --dry-run
+python -u -m nirspec_ninja.pipeline.leggos_fs \
+  --output-root "$REDUCED_ROOT" --pids 02555 02566 --sky-only
+```
+
+This uses existing sky Detector1 RATEs; it does not rerun Detector1. Review the
+sky FS plots and selection tables before the next step. If the sky FS CALs and
+pointing S2Ds already exist, use `--backgrounds-only` on the sky command to
+refit without repeating Spec2/Spec3 or source extraction.
+
+```csh
+python -u -m nirspec_ninja.pipeline.leggos_fs \
+  --output-root "$REDUCED_ROOT" --pids 02555 02566 --backgrounds-only
+python -m nirspec_ninja.pipeline.background_diagnostics \
+  --output-root "$REDUCED_ROOT" --targets SUNBURST J1241+2219 --comparison-only
+```
+
+Use the actual science/combined directory names if they differ. The first
+command refits existing science and sky S2Ds, preserving CALs and source
+extractions. The second refreshes the final pools and comparison plots,
+including combined targets that have no FS CAL directory of their own.
+Use the same smoothing options as your previous fits if you changed defaults.
+
+Sky contributions use the same grating/filter and must overlap, or lie within
+two days of, a science episode. Science episodes are established first; a sky
+pointing cannot bridge separate episodes. Each selected pointing/slit has equal
+weight, with smoothing after pooling. Sky selections and trace settings are
+read from the sky's own fitted background group. Missing sky FS products cause
+an explicit error. Inputs and sky member names are recorded in the pooled JSON
+under `backgrounds/FS/pooled/`; the four-column slit selection format is unchanged.
+This also works for a single science pointing without a combined manifest.
+
+For these objects, FS subtraction now resolves each science background group
+to its validated science + sky pool under `backgrounds/FS/pooled/`. A missing or
+stale pool is an error; it does not fall back to a science-only curve. The local
+science-only fits are retained as inputs. Dedicated IFU subtraction remains a
+separate method.
+
+After refitting, regenerate the FS-subtracted cubes:
+
+```csh
+python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
+  --output-root "$REDUCED_ROOT" --pids 02555 02566 --rebuild-nobg
+```
+
+This uses the FS pool for individual and combined FS-subtracted cubes. The
+rebuild flag permits the changed background paths in combined `inputs.json`;
+it also rebuilds the NOBG reference cubes from existing CALs. Detector1 and
+Spec2 are not rerun by this cube command.
+
+### Re-run the background comparison plots
+
+To refresh the plots from saved background spectra (for example, to show the
+new sky-area and area × integration-time table), run:
+
+```csh
+python -m nirspec_ninja.pipeline.background_diagnostics \
+  --output-root "$REDUCED_ROOT" --comparison-only
+```
+
+This processes all science targets with saved `NOBG` cubes, across all PIDs.
+To restrict it to particular reduced-directory names, add, for example,
+`--targets J1241+2219 SUNBURST`. Use the actual directory names under
+`$REDUCED_ROOT`. Add `--dry-run` to list the selected targets.
+
+Outputs are written to each target's
+`backgrounds/comparisons/<GRATING>_<FILTER>_background_methods_comparison.png`;
+the batch status is saved in `$REDUCED_ROOT/background_methods_summary.json`.
+The plots compare FS, peripheral IFU, and dedicated IFU backgrounds where
+available; at least two measured methods are needed. The table reports
+accepted sky area (arcsec²), sky area × integration time (arcsec² s), and
+residual scatter over common measured wavelength coverage.
+
+Comparisons refit every raw spectrum with the same smoothing scale in μm per
+grating/filter: 0.4 (H), 0.2 (M), or 0.02 (PRISM) times the outer span of their
+common measured wavelength coverage. Interior gaps are excluded from the fit
+constraints but do not shorten that span. Native wavelength sampling is retained.
+Comparison fits and their scale metadata are saved under
+`backgrounds/comparisons/matched_smoothing/`; subtraction-background fits are
+unchanged. The plot and comparison CSV statistics use these matched fits.
+The comparison command accepts `--Hsmoothing`, `--Msmoothing`, and
+`--prism-smoothing` to change those fractions.
+
+`--comparison-only` reuses the saved source spectra and refreshes combined-target
+pools; it does not remeasure the peripheral IFU or rebuild science cubes.
+After changing FS selections or smoothing, first refit them with step 9 above.
+Omit `--comparison-only` to also measure peripheral IFU backgrounds from the
+existing `NOBG` cubes and extract missing dedicated-IFU spectra.
+
+For a single target, to redraw directly from its saved spectra and existing
+pools without refreshing measurements or pools:
+
+```csh
+python -m nirspec_ninja.subtract_background.compare_backgrounds \
+  "$REDUCED_ROOT/J1241+2219"
+```
+
+From inside `Reduced_v3.0p`, the SUNBURST equivalent is:
+
+```csh
+python -m nirspec_ninja.subtract_background.compare_backgrounds SUNBURST
+```
+
 ## 10. Build the FS-background-subtracted IFU cubes
 
 Preflight the existing CALs and background curves:
 
-```bash
+```csh
 python -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
   --output-root "$REDUCED_ROOT" --dry-run
 ```
 
 Then build the cubes:
 
-```bash
+```csh
 python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
   --output-root "$REDUCED_ROOT"
 ```
 
 For one target/position or different spatial pixel scales:
 
-```bash
+```csh
 python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
   --output-root "$REDUCED_ROOT" --targets SGAS1110-IFU-POS1 \
   --cube-resolutions 0.1 0.05

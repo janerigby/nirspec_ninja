@@ -6,19 +6,25 @@ filename lists.
 
 ## Choose a download tool
 
-- `MAST_query_large_nirspec_datasets.py` selects large NIRSpec samples (for example, all the NIRSpec spectra taken with the prism as the disperser) and  downloads data or prepares MAST curl scripts.
-- `MAST_download_PID.py` downloads raw data for specified JWST programs.
+- `MAST_query_large_nirspec_datasets.py` selects public MSA and IFU exposures through the JWST mission search and downloads UNCAL files or prepares MAST curl scripts.
+- `MAST_download_PID.py` downloads raw data for specified JWST programs, using mission-search discovery where target associations are unambiguous and retaining CAOM for authenticated data and other unsupported cases.
 - `MAST_download_rawfilelist.py` recovers raw files from filename lists.  This is useful for large datasets, if you let the archive be your backup.
 
-```sh
+```tcsh
 python -m nirspec_ninja.archive.MAST_download_PID 04125 AWS --instrument nirspec
 python -m nirspec_ninja.archive.MAST_download_rawfilelist filenames.txt --source AUTO -o downloads/recovered
-python -m nirspec_ninja.archive.MAST_query_large_nirspec_datasets AWS --query-workers 2 --workers 3
+python -m nirspec_ninja.archive.MAST_query_large_nirspec_datasets AWS --query-workers 8 --workers 3
 ```
 
 See [tool options and examples](TOOLS.md) for source selection, output layouts,
 and restarting downloads. Retry and restart behavior differs between tools;
 program-ID downloads stop after a failed transfer.
+
+The previous CAOM implementation is preserved as
+`MAST_query_large_nirspec_datasets_obsolete.py` for reference; it is obsolete.
+For the current tool, `--query-workers` controls file-size lookups, while
+`--workers` controls transfers. See [selection settings](TOOLS.md) for the
+exposure-time definition and metadata limitations.
 
 For proprietary program data, use MAST with `--login`:
 

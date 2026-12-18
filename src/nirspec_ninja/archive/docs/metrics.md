@@ -5,6 +5,10 @@ under timestamped `transfer_metrics/` directories (beneath the output directory
 for program/file-list downloads; beneath the working directory for
 the science query). Existing science-query run metrics remain available.
 
+The large-dataset run summary now records `queried_exposures` and
+`mission_query_seconds`, plus `size_lookup_seconds` when S3 size lookups run.
+The previous CAOM product-batch counts and sizes are no longer written.
+
 The summary separates source and operation and reports attempts, successes,
 failures, retries, skipped files, timeouts, timeout fraction, bytes, elapsed
 wall time, and MB/s. Per-attempt rows include filename, duration, error, worker

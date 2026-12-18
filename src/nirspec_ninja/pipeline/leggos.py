@@ -662,9 +662,9 @@ targetlist = list(LEGGOS_TARGETS)
 
 def resolve_background_selection(run_bgsub, runfs_background, background_source):
     source = str(background_source).casefold()
-    if source not in ('expected', 'fs'):
-        raise ValueError('background_source must be expected or FS')
-    fs_enabled = bool(runfs_background or (run_bgsub and source == 'fs'))
+    if source not in ('expected', 'fs', 'fs_no1600', 'fs_200'):
+        raise ValueError('background_source must be expected, FS, FS_no1600 or FS_200')
+    fs_enabled = bool(runfs_background or (run_bgsub and source in ('fs', 'fs_no1600', 'fs_200')))
     return bool(run_bgsub and not fs_enabled), fs_enabled
 
 
@@ -681,7 +681,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
                  pointing_grouping='auto', pointing_separation=1.,
                  prism_smoothing_fraction=.02, high_smoothing_fraction=.4, medium_smoothing_fraction=.2,
                  reduce_dedicated_backgrounds=True, dedicated_background_dir=None,
-                 run_background_diagnostics=True, peripheral_ifu_pixels=50,
+                 run_background_diagnostics=True, include_other_fs=False, peripheral_ifu_pixels=50,
                  peripheral_ifu_regions_per_pointing=2, peripheral_ifu_min_distance_arcsec=0.):
     '''
     runspec3_PRISM == use non-linear wavelength solution for prism observations
@@ -754,6 +754,8 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
     selected_background_source = (default_background_source(output_target)
                                   if str(background_source).lower() == 'auto' else background_source)
     use_dedicated_background = str(selected_background_source).upper() == 'IFU'
+    fs_background_method = {'fs_no1600': 'FS_no1600', 'fs_200': 'FS_200'}.get(
+        str(selected_background_source).casefold(), 'FS')
     expected_bgsub, fs_bgsub = resolve_background_selection(
         run_bgsub, runfs_background, 'FS' if use_dedicated_background else selected_background_source)
     if background_provider is not None:
@@ -986,7 +988,11 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
         if background_provider is None:
             from nirspec_ninja.pipeline.fs_background_groups import assign_background_groups
             epoch_rows = assign_background_groups(epoch_rows, Path(output_path) / 'FS')
-            validate_backgrounds(epoch_rows, Path(output_path) / 'FS')
+            if fs_background_method in ('FS_no1600', 'FS_200'):
+                from nirspec_ninja.subtract_background.fs_variants import prepare_fs_variants
+                prepare_fs_variants(Path(output_path), prism_smoothing_fraction=prism_smoothing_fraction,
+                    high_smoothing_fraction=high_smoothing_fraction, medium_smoothing_fraction=medium_smoothing_fraction)
+            validate_backgrounds(epoch_rows, Path(output_path) / 'FS', method=fs_background_method)
         write_epoch_table(epoch_rows, Path(output_path) / 'background_epochs.csv')
         background_dir = (Path(output_path) / 'background' if background_provider is not None
                           else Path(output_path) / 'FS' / 'background')
@@ -994,9 +1000,9 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
             s2d_files=[], trace_records=None, diagnostic_spectra_dir=diagnostic_dir,
             background_dir=background_dir, target=target,
             gap_policy=fs_background_gap_policy,
-            epoch_rows=epoch_rows, fs_root=Path(output_path) / 'FS',
+            epoch_rows=epoch_rows, fs_root=Path(output_path) / 'FS', background_method=fs_background_method,
             rebuild_nobg=rebuild_nobg, background_provider=background_provider,
-            output_tag='BGSUB',
+            output_tag=f'BGSUB_{fs_background_method}' if fs_background_method in ('FS_no1600', 'FS_200') else 'BGSUB',
         )
 
 
@@ -1134,6 +1140,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
     if run_background_diagnostics and not dedicated_ifu_background:
         from nirspec_ninja.pipeline.background_diagnostics import refresh_background_diagnostics
         refresh_background_diagnostics(output_path, dedicated_dir=dedicated_background_dir,
+            include_other_fs=include_other_fs,
             pixels=peripheral_ifu_pixels, per_pointing=peripheral_ifu_regions_per_pointing,
             min_distance_arcsec=peripheral_ifu_min_distance_arcsec,
             prism_smoothing_fraction=prism_smoothing_fraction,

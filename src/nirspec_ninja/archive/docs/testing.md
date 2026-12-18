@@ -1,8 +1,11 @@
 # Regression testing
 
+These checks protect scientific selection and download recovery while archive
+queries and transfers change.
+
 Run the default suite from the repository root:
 
-```sh
+```tcsh
 python -m nirspec_ninja.archive.tests.run_offline
 ```
 
@@ -14,8 +17,9 @@ also works from the package root:
 
 ## Protection now implemented
 
-The archive suite contains 44 tests and passed at migration in the local
-Python 3.14 environment. This count is separate from the package suite.
+The archive suite covers mission pagination and duplicate-page rejection,
+public PID mode/detector coverage, target routing, and the authenticated CAOM
+path, alongside the transfer checks below. It is separate from the package suite.
 
 | Component | Approximate line coverage | Protected behavior |
 | --- | ---: | --- |
@@ -24,7 +28,8 @@ Python 3.14 environment. This count is separate from the package suite.
 | Program downloader | 89% | Single/multiple PID selection, confirmed LEGGOS defaults, instrument selection, calibration masks, target joins and missing metadata, cached files, complete workflows, manifest failures, and persisted timeout metrics. |
 | File-list downloader | 86% | Inventory/path validation, dry-run, HEAD retries and size checks, interrupted/resumed transfers, ignored Range, exhaustion, fallback, existing-file retention, real FITS date recovery, final gap pass, reports, and exit status. |
 
-Figures were measured with Python's standard-library `trace`, including
+Coverage figures above are historical, from before mission-search discovery
+was introduced; they have not been remeasured. They were measured with Python's standard-library `trace`, including
 worker threads. They are approximate line coverage, include module initialization,
 and do not measure branches or CLI subprocess coverage. Maintain observable
 behavior and useful failure scenarios rather than pursuing 100% coverage.
@@ -53,3 +58,25 @@ Remaining gaps include interruption during atomic writes, unusual corrupted
 checkpoint schemas, and archive/library changes. Live AWS/MAST smoke checks
 should remain optional and separate from CI. Offline tests do not establish
 current server compatibility, real performance, or timeout probability.
+
+## Online discovery checks
+
+From the repository root, run:
+
+```tcsh
+python scripts/test_archive_discovery_online.py
+```
+
+This checks the active large-sample query and public PID discovery for programs
+4125 and 3843. It compares a small CAOM filename sample and target-directory
+assignments, then checks sampled AWS paths and sizes using HEAD requests.
+No science files are downloaded. Reports are saved under a new
+`run_metrics/online_discovery_*` directory, including failures and timeouts.
+The overall limit is 50 minutes; each case has a 12-minute limit.
+
+Use repeated `--case PID:instrument` arguments to replace the PID cases, for
+example `--case 4125:nirspec --case 3843:all`. Other supported instrument names
+are `miri`, `nircam`, and `niriss`; select programs with public data in those
+instruments. Empty samples are marked untested. Authenticated proprietary access
+and transfer integrity require separate tests. CAOM fallback cases do not
+validate the production mission fast path; the report identifies that route.
