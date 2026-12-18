@@ -1,0 +1,11 @@
+{
+  "case": "science",
+  "status": "pass",
+  "python": "/Users/jrrigby1/AI_experiments/References_and_Tools/JWSTDP-3.0.0-10-py314-macos-arm64/bin/python",
+  "astroquery": "0.4.13.dev1+g77ee07db8",
+  "elapsed_seconds": 28.194238333962858,
+  "query_seconds": 27.598846166860312,
+  "exposures": 4782,
+  "selected_files": 3749,
+  "description": "4782 exposures retrieved; 3749 selected files."
+}

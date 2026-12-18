@@ -1,0 +1,1209 @@
+# %ECSV 1.0
+# ---
+# datatype:
+# - {name: batch, datatype: int64}
+# - {name: reason, datatype: string}
+# - {name: obsid, datatype: string}
+# - {name: obs_id, datatype: string}
+# schema: astropy-2.0
+batch reason obsid obs_id
+395 "seeded random" 232655378 jw01211-o013_s000000129_nirspec_clear-prism
+395 "seeded random" 369604222 jw08060-o009_s000145133_nirspec_clear-prism
+395 "seeded random" 232655632 jw01211-o018_b000000177_nirspec_clear-prism
+395 "seeded random" 369600637 jw08060-o009_s000151363_nirspec_clear-prism
+395 "seeded random" 232627002 jw01211-o021_b000000195_nirspec_clear-prism
+395 "seeded random" 232689120 jw01211-o014_s000004559_nirspec_clear-prism
+395 "seeded random" 232625937 jw01211-o017_b000000176_nirspec_clear-prism
+395 "seeded random" 232632542 jw01211-o015_b000000171_nirspec_clear-prism
+395 "seeded random" 232625719 jw01211-o066_s000005132_nirspec_clear-prism
+395 "seeded random" 232633549 jw01211-o066_s000005112_nirspec_clear-prism
+395 "seeded random" 252476945 jw04598-o002_s007104203_nirspec_clear-prism
+395 "seeded random" 230122068 jw02756-o001_s000040020_nirspec_clear-prism
+395 "seeded random" 252477325 jw04598-o002_s007111059_nirspec_clear-prism
+395 "seeded random" 232627529 jw01211-o018_b000000156_nirspec_clear-prism
+395 "seeded random" 232655649 jw01211-o018_s000005242_nirspec_clear-prism
+395 "seeded random" 232629264 jw01211-o017_s000001041_nirspec_clear-prism
+395 "seeded random" 369610791 jw08060-o009_s000118266_nirspec_clear-prism
+395 "seeded random" 369601438 jw08060-o009_s000285962_nirspec_clear-prism
+395 "seeded random" 232630566 jw01211-o016_b000000089_nirspec_clear-prism
+395 "seeded random" 252376466 jw04598-o002_s007101220_nirspec_clear-prism
+395 "seeded random" 230167654 jw03073-o011_s000023518_nirspec_clear-prism
+395 "seeded random" 377012216 jw08060-o010_b000000096_nirspec_clear-prism
+395 "seeded random" 232629348 jw01211-o017_s000000787_nirspec_clear-prism
+395 "seeded random" 230167614 jw03073-o011_s000023913_nirspec_clear-prism
+395 "seeded random" 232657361 jw01211-o018_s000000870_nirspec_clear-prism
+395 "seeded random" 369606591 jw08060-o009_s000444182_nirspec_clear-prism
+395 "seeded random" 232625742 jw01211-o066_s000003479_nirspec_clear-prism
+395 "seeded random" 252376832 jw04598-o002_s007110054_nirspec_clear-prism
+395 "seeded random" 232634294 jw01211-o018_b000000101_nirspec_clear-prism
+395 "seeded random" 232628913 jw01211-o066_s000005098_nirspec_clear-prism
+395 "seeded random" 369606430 jw08060-o009_s000146039_nirspec_clear-prism
+395 "seeded random" 252477427 jw04598-o002_s007110259_nirspec_clear-prism
+395 "seeded random" 232634292 jw01211-o018_b000000023_nirspec_clear-prism
+395 "seeded random" 232625823 jw01211-o013_s000004833_nirspec_clear-prism
+395 "seeded random" 232625725 jw01211-o066_s000002279_nirspec_clear-prism
+395 "seeded random" 232637330 jw01211-o066_b000000105_nirspec_clear-prism
+395 "seeded random" 232633848 jw01211-o017_s000005060_nirspec_clear-prism
+395 "seeded random" 232633832 jw01211-o017_s000001648_nirspec_clear-prism
+395 "seeded random" 232634112 jw01211-o021_b000000096_nirspec_clear-prism
+395 "seeded random" 377012238 jw08060-o010_s000118395_nirspec_clear-prism
+395 "seeded random" 368903920 jw08060-o009_s000504528_nirspec_clear-prism
+395 "seeded random" 232657765 jw01211-o021_b000000020_nirspec_clear-prism
+395 "seeded random" 232630682 jw01211-o018_b000000171_nirspec_clear-prism
+395 "seeded random" 232657298 jw01211-o016_s000004118_nirspec_clear-prism
+395 "seeded random" 232633718 jw01211-o013_s000001504_nirspec_clear-prism
+395 "seeded random" 232625923 jw01211-o017_s000005220_nirspec_clear-prism
+395 "seeded random" 368903901 jw08060-o009_s000127338_nirspec_clear-prism
+395 "seeded random" 232658766 jw01211-o015_s000006123_nirspec_clear-prism
+395 "seeded random" 232634447 jw01211-o020_b000000004_nirspec_clear-prism
+395 "seeded random" 232630602 jw01211-o016_s000003944_nirspec_clear-prism
+395 "seeded random" 232633492 jw01211-o019_s000004038_nirspec_clear-prism
+395 "seeded random" 230168342 jw03073-o011_s000021188_nirspec_clear-prism
+395 "seeded random" 232629267 jw01211-o017_s000004067_nirspec_clear-prism
+395 "seeded random" 232725078 jw01211-o019_b000000088_nirspec_clear-prism
+395 "seeded random" 232633511 jw01211-o019_s000006069_nirspec_clear-prism
+395 "seeded random" 252477552 jw04598-o002_s007107346_nirspec_clear-prism
+395 "seeded random" 232636084 jw01211-o015_b000000085_nirspec_clear-prism
+395 "seeded random" 232694130 jw01211-o018_b000000083_nirspec_clear-prism
+395 "seeded random" 369609765 jw08060-o009_b000000174_nirspec_clear-prism
+395 "seeded random" 232637416 jw01211-o013_s000005199_nirspec_clear-prism
+395 "seeded random" 252502192 jw04598-o002_s007101470_nirspec_clear-prism
+395 "seeded random" 232725841 jw01211-o021_s000005021_nirspec_clear-prism
+395 "seeded random" 252376002 jw04598-o002_s007110686_nirspec_clear-prism
+395 "seeded random" 232634366 jw01211-o020_s000006609_nirspec_clear-prism
+395 "seeded random" 369608468 jw08060-o009_s000217446_nirspec_clear-prism
+395 "seeded random" 232631507 jw01211-o014_b000000088_nirspec_clear-prism
+395 "seeded random" 232628854 jw01211-o019_s000004040_nirspec_clear-prism
+395 "seeded random" 232634407 jw01211-o018_s000004908_nirspec_clear-prism
+395 "seeded random" 232633426 jw01211-o019_s000000943_nirspec_clear-prism
+395 "seeded random" 232655953 jw01211-o015_b000000093_nirspec_clear-prism
+395 "seeded random" 232628972 jw01211-o066_b000000081_nirspec_clear-prism
+395 "seeded random" 369607259 jw08060-o009_s000412296_nirspec_clear-prism
+395 "seeded random" 230168118 jw03073-o008_s000071764_nirspec_clear-prism
+395 "seeded random" 232625940 jw01211-o017_s000004218_nirspec_clear-prism
+395 "seeded random" 377012058 jw08060-o010_s000307971_nirspec_clear-prism
+395 "seeded random" 232656678 jw01211-o019_s000004487_nirspec_clear-prism
+395 "seeded random" 232634417 jw01211-o020_s000004145_nirspec_clear-prism
+395 "seeded random" 232747148 jw01211-o019_s000003161_nirspec_clear-prism
+395 "seeded random" 232634327 jw01211-o018_b000000110_nirspec_clear-prism
+395 "seeded random" 232657441 jw01211-o014_s000003913_nirspec_clear-prism
+395 "seeded random" 232693357 jw01211-o018_s000000825_nirspec_clear-prism
+395 "seeded random" 232630799 jw01211-o020_s000004578_nirspec_clear-prism
+395 "seeded random" 232633495 jw01211-o019_b000000009_nirspec_clear-prism
+395 "seeded random" 368903890 jw08060-o009_s000126178_nirspec_clear-prism
+395 "seeded random" 369609359 jw08060-o009_s000133780_nirspec_clear-prism
+395 "seeded random" 232637560 jw01211-o017_s000002948_nirspec_clear-prism
+395 "seeded random" 232634295 jw01211-o018_s000005362_nirspec_clear-prism
+395 "seeded random" 230122055 jw02756-o001_s000410067_nirspec_clear-prism
+395 "seeded random" 377011916 jw08060-o010_b000000506_nirspec_clear-prism
+395 "seeded random" 368903891 jw08060-o009_s000431332_nirspec_clear-prism
+395 "seeded random" 230167763 jw03073-o011_s000016511_nirspec_clear-prism
+395 "seeded random" 252377301 jw04598-o002_s007111142_nirspec_clear-prism
+395 "seeded random" 368903898 jw08060-o009_s000129310_nirspec_clear-prism
+395 "seeded random" 232625916 jw01211-o017_s000005131_nirspec_clear-prism
+395 "seeded random" 232657366 jw01211-o018_s000006417_nirspec_clear-prism
+395 "seeded random" 232637162 jw01211-o019_b000000084_nirspec_clear-prism
+395 "seeded random" 252378344 jw04598-o002_s007190011_nirspec_clear-prism
+395 "seeded random" 369609116 jw08060-o009_s000215894_nirspec_clear-prism
+395 "seeded random" 232628431 jw01211-o015_s000000076_nirspec_clear-prism
+395 "seeded random" 232653249 jw01211-o018_s000004265_nirspec_clear-prism
+15 "seeded random" 230223712 jw01345-o063_v000000021_nirspec_clear-prism
+15 "seeded random" 230223687 jw01345-o063_v000000058_nirspec_clear-prism
+15 "seeded random" 230223601 jw01345-o063_b000000233_nirspec_clear-prism
+15 "seeded random" 230231345 jw01345-o063_v000000142_nirspec_clear-prism
+15 "seeded random" 230223703 jw01345-o063_b000000032_nirspec_clear-prism
+15 "seeded random" 230231349 jw01345-o063_s000012323_nirspec_clear-prism
+15 "seeded random" 230231351 jw01345-o063_v000000055_nirspec_clear-prism
+15 "seeded random" 230223604 jw01345-o063_s000012025_nirspec_clear-prism
+15 "seeded random" 230223605 jw01345-o063_s000030787_nirspec_clear-prism
+15 "seeded random" 230231357 jw01345-o063_b000000165_nirspec_clear-prism
+15 "seeded random" 230231359 jw01345-o063_b000000054_nirspec_clear-prism
+15 "seeded random" 230231361 jw01345-o063_s000009950_nirspec_clear-prism
+15 "seeded random" 230231362 jw01345-o063_b000000301_nirspec_clear-prism
+15 "seeded random" 230231367 jw01345-o063_s000000717_nirspec_clear-prism
+15 "seeded random" 230231372 jw01345-o063_v000000110_nirspec_clear-prism
+15 "seeded random" 230223613 jw01345-o063_s000009162_nirspec_clear-prism
+15 "seeded random" 230231383 jw01345-o063_s000001565_nirspec_clear-prism
+15 "seeded random" 230231385 jw01345-o063_b000000244_nirspec_clear-prism
+15 "seeded random" 230231386 jw01345-o063_v000000113_nirspec_clear-prism
+15 "seeded random" 230223658 jw01345-o063_s000038794_nirspec_clear-prism
+15 "seeded random" 230223615 jw01345-o063_v000000042_nirspec_clear-prism
+15 "seeded random" 230223679 jw01345-o063_b000000185_nirspec_clear-prism
+15 "seeded random" 230229109 jw01345-o063_s000011753_nirspec_clear-prism
+15 "seeded random" 230223654 jw01345-o063_v000000031_nirspec_clear-prism
+15 "seeded random" 230223622 jw01345-o063_v000000067_nirspec_clear-prism
+15 "seeded random" 230233510 jw01345-o063_s000013656_nirspec_clear-prism
+15 "seeded random" 230231409 jw01345-o063_s000000099_nirspec_clear-prism
+15 "seeded random" 230229144 jw01345-o063_v000000048_nirspec_clear-prism
+15 "seeded random" 230223681 jw01345-o063_s000009567_nirspec_clear-prism
+15 "seeded random" 230223693 jw01345-o063_v000000068_nirspec_clear-prism
+15 "seeded random" 230223660 jw01345-o063_v000000017_nirspec_clear-prism
+15 "seeded random" 230231416 jw01345-o063_v000000152_nirspec_clear-prism
+15 "seeded random" 230223632 jw01345-o063_v000000030_nirspec_clear-prism
+15 "seeded random" 230223684 jw01345-o063_s000003585_nirspec_clear-prism
+15 "seeded random" 230223634 jw01345-o063_s000020406_nirspec_clear-prism
+15 "seeded random" 230231422 jw01345-o063_b000000177_nirspec_clear-prism
+15 "seeded random" 230231424 jw01345-o063_b000000310_nirspec_clear-prism
+15 "seeded random" 230231430 jw01345-o063_b000000232_nirspec_clear-prism
+15 "seeded random" 230223641 jw01345-o063_s000043450_nirspec_clear-prism
+15 "seeded random" 230223707 jw01345-o063_b000000132_nirspec_clear-prism
+15 "seeded random" 230231433 jw01345-o063_v000000080_nirspec_clear-prism
+15 "seeded random" 230223666 jw01345-o063_b000000156_nirspec_clear-prism
+15 "seeded random" 230229184 jw01345-o063_b000000216_nirspec_clear-prism
+15 "seeded random" 230231438 jw01345-o063_v000000161_nirspec_clear-prism
+15 "seeded random" 230231440 jw01345-o063_v000000119_nirspec_clear-prism
+15 "seeded random" 230223644 jw01345-o063_v000000015_nirspec_clear-prism
+15 "seeded random" 230231472 jw01345-o063_b000000034_nirspec_clear-prism
+15 "seeded random" 230223645 jw01345-o063_s000006162_nirspec_clear-prism
+15 "seeded random" 230231447 jw01345-o063_s000014777_nirspec_clear-prism
+15 "seeded random" 230229116 jw01345-o063_v000000009_nirspec_clear-prism
+15 "seeded random" 230229145 jw01345-o063_s000043262_nirspec_clear-prism
+15 "seeded random" 230231455 jw01345-o063_v000000073_nirspec_clear-prism
+15 "seeded random" 230231457 jw01345-o063_s000018111_nirspec_clear-prism
+15 "seeded random" 230231458 jw01345-o063_s000005117_nirspec_clear-prism
+15 "seeded random" 230231462 jw01345-o063_v000000102_nirspec_clear-prism
+15 "seeded random" 230229195 jw01345-o063_s000003584_nirspec_clear-prism
+15 "seeded random" 230231483 jw01345-o063_s000012422_nirspec_clear-prism
+15 "seeded random" 230223722 jw01345-o063_b000000308_nirspec_clear-prism
+15 "seeded random" 230231478 jw01345-o063_s000007668_nirspec_clear-prism
+15 "seeded random" 230223663 jw01345-o063_s000001518_nirspec_clear-prism
+15 "seeded random" 230223696 jw01345-o063_v000000071_nirspec_clear-prism
+15 "seeded random" 230231481 jw01345-o063_b000000204_nirspec_clear-prism
+15 "seeded random" 230229149 jw01345-o063_s000018495_nirspec_clear-prism
+15 "seeded random" 230231486 jw01345-o063_v000000056_nirspec_clear-prism
+15 "seeded random" 230229129 jw01345-o063_v000000154_nirspec_clear-prism
+15 "seeded random" 230223673 jw01345-o063_v000000115_nirspec_clear-prism
+15 "seeded random" 230229146 jw01345-o063_s000021234_nirspec_clear-prism
+15 "seeded random" 230223701 jw01345-o063_v000000104_nirspec_clear-prism
+15 "seeded random" 230233536 jw01345-o063_b000000128_nirspec_clear-prism
+15 "seeded random" 230223697 jw01345-o063_b000000292_nirspec_clear-prism
+15 "seeded random" 230231496 jw01345-o063_v000000079_nirspec_clear-prism
+15 "seeded random" 230223691 jw01345-o063_b000000262_nirspec_clear-prism
+15 "seeded random" 230231502 jw01345-o063_s000034103_nirspec_clear-prism
+15 "seeded random" 230231504 jw01345-o063_v000000162_nirspec_clear-prism
+15 "seeded random" 230231506 jw01345-o063_b000000205_nirspec_clear-prism
+15 "seeded random" 368375470 jw05105-o007_s000008402_nirspec_clear-prism
+15 "seeded random" 368375602 jw05105-o007_s000022227_nirspec_clear-prism
+15 "seeded random" 368375603 jw05105-o007_s000012017_nirspec_clear-prism
+15 "seeded random" 368376116 jw05105-o007_s000009447_nirspec_clear-prism
+15 "seeded random" 368376251 jw05105-o007_s000009077_nirspec_clear-prism
+15 "seeded random" 365764771 jw05105-o007_s000005602_nirspec_clear-prism
+15 "seeded random" 365765101 jw05105-o007_s000017764_nirspec_clear-prism
+15 "seeded random" 368593542 jw05105-o007_s000018525_nirspec_clear-prism
+15 "seeded random" 368593543 jw05105-o007_s000006916_nirspec_clear-prism
+15 "seeded random" 368594931 jw05105-o007_s000023710_nirspec_clear-prism
+15 "seeded random" 368378347 jw05105-o007_s000020000_nirspec_clear-prism
+15 "seeded random" 368389409 jw05105-o007_s000010635_nirspec_clear-prism
+15 "seeded random" 365764792 jw05105-o007_s000022431_nirspec_clear-prism
+15 "seeded random" 365764793 jw05105-o007_s000031430_nirspec_clear-prism
+15 "seeded random" 368594937 jw05105-o007_s000026999_nirspec_clear-prism
+15 "seeded random" 365764798 jw05105-o007_s000023465_nirspec_clear-prism
+15 "seeded random" 365764810 jw05105-o007_s000027915_nirspec_clear-prism
+15 "seeded random" 368380403 jw05105-o007_s000015209_nirspec_clear-prism
+15 "seeded random" 368380928 jw05105-o007_s000021645_nirspec_clear-prism
+15 "seeded random" 368593586 jw05105-o007_s000025202_nirspec_clear-prism
+15 "seeded random" 368409910 jw05105-o007_s000011438_nirspec_clear-prism
+15 "seeded random" 368593589 jw05105-o007_s000005016_nirspec_clear-prism
+15 "seeded random" 365765058 jw05105-o007_s000018752_nirspec_clear-prism
+15 "seeded random" 368383622 jw05105-o007_s000021715_nirspec_clear-prism
+15 "seeded random" 368383767 jw05105-o007_s000014466_nirspec_clear-prism
+591 "seeded random" 376985232 jw06368-o040_b000000642_nirspec_clear-prism
+591 "seeded random" 376969460 jw06368-o040_b000000269_nirspec_clear-prism
+591 "seeded random" 377010259 jw06368-o040_b000000527_nirspec_clear-prism
+591 "seeded random" 377010735 jw06368-o040_b000000524_nirspec_clear-prism
+591 "seeded random" 377010390 jw06368-o040_b000000468_nirspec_clear-prism
+591 "seeded random" 377010730 jw06368-o040_b000000484_nirspec_clear-prism
+591 "seeded random" 377010366 jw06368-o040_b000000584_nirspec_clear-prism
+591 "seeded random" 377010780 jw06368-o040_b000000475_nirspec_clear-prism
+591 "seeded random" 376968320 jw06368-o040_b000000531_nirspec_clear-prism
+591 "seeded random" 376979629 jw06368-o040_b000000575_nirspec_clear-prism
+591 "seeded random" 377010320 jw06368-o040_b000000499_nirspec_clear-prism
+591 "seeded random" 377010647 jw06368-o040_s000038233_nirspec_clear-prism
+591 "seeded random" 377010230 jw06368-o040_s000037970_nirspec_clear-prism
+591 "seeded random" 377010216 jw06368-o040_b000000648_nirspec_clear-prism
+591 "seeded random" 376958597 jw06368-o040_s000037283_nirspec_clear-prism
+591 "seeded random" 377010760 jw06368-o040_s000035656_nirspec_clear-prism
+591 "seeded random" 377010737 jw06368-o040_s000036701_nirspec_clear-prism
+591 "seeded random" 377010306 jw06368-o040_s000035164_nirspec_clear-prism
+591 "seeded random" 376975249 jw06368-o040_s000037564_nirspec_clear-prism
+591 "seeded random" 377010185 jw06368-o040_b000000675_nirspec_clear-prism
+591 "seeded random" 377010246 jw06368-o040_s000038049_nirspec_clear-prism
+591 "seeded random" 377010833 jw06368-o040_s000037914_nirspec_clear-prism
+591 "seeded random" 377010220 jw06368-o040_s000036351_nirspec_clear-prism
+591 "seeded random" 377010294 jw06368-o040_s000037210_nirspec_clear-prism
+591 "seeded random" 377010546 jw06368-o040_s000036249_nirspec_clear-prism
+591 "seeded random" 377010838 jw06368-o040_s000035272_nirspec_clear-prism
+591 "seeded random" 377010727 jw06368-o040_s000038324_nirspec_clear-prism
+591 "seeded random" 376969916 jw06368-o040_s000038349_nirspec_clear-prism
+591 "seeded random" 377010177 jw06368-o040_s000038693_nirspec_clear-prism
+591 "seeded random" 377010490 jw06368-o040_s000038565_nirspec_clear-prism
+591 "seeded random" 376987317 jw06368-o040_s000038826_nirspec_clear-prism
+591 "seeded random" 377010340 jw06368-o040_s000039925_nirspec_clear-prism
+591 "seeded random" 377010543 jw06368-o040_s000039532_nirspec_clear-prism
+591 "seeded random" 376997519 jw06368-o040_s000040230_nirspec_clear-prism
+591 "seeded random" 377010189 jw06368-o040_s000039408_nirspec_clear-prism
+591 "seeded random" 377010351 jw06368-o040_s000040926_nirspec_clear-prism
+591 "seeded random" 377010527 jw06368-o040_s000042824_nirspec_clear-prism
+591 "seeded random" 377010215 jw06368-o040_s000040978_nirspec_clear-prism
+591 "seeded random" 377010180 jw06368-o040_s000041729_nirspec_clear-prism
+591 "seeded random" 377001431 jw06368-o040_s000040757_nirspec_clear-prism
+591 "seeded random" 377010548 jw06368-o040_s000043418_nirspec_clear-prism
+591 "seeded random" 377010724 jw06368-o040_s000043547_nirspec_clear-prism
+591 "seeded random" 377010234 jw06368-o040_s000043923_nirspec_clear-prism
+591 "seeded random" 377010398 jw06368-o040_s000043619_nirspec_clear-prism
+591 "seeded random" 377010645 jw06368-o040_s000044006_nirspec_clear-prism
+591 "seeded random" 377010497 jw06368-o040_s000042408_nirspec_clear-prism
+591 "seeded random" 377010484 jw06368-o040_s000043575_nirspec_clear-prism
+591 "seeded random" 377010777 jw06368-o040_s000055154_nirspec_clear-prism
+591 "seeded random" 377010406 jw06368-o040_s000045237_nirspec_clear-prism
+591 "seeded random" 377010743 jw06368-o040_s000046044_nirspec_clear-prism
+591 "seeded random" 377010318 jw06368-o040_s000046765_nirspec_clear-prism
+591 "seeded random" 376993797 jw06368-o040_s000046203_nirspec_clear-prism
+591 "seeded random" 376985781 jw06368-o040_s000044859_nirspec_clear-prism
+591 "seeded random" 377010845 jw06368-o040_s000054284_nirspec_clear-prism
+591 "seeded random" 377010528 jw06368-o040_s000046393_nirspec_clear-prism
+591 "seeded random" 376960023 jw06368-o040_s000046799_nirspec_clear-prism
+591 "seeded random" 377010488 jw06368-o040_s000056055_nirspec_clear-prism
+591 "seeded random" 377010745 jw06368-o040_s000046853_nirspec_clear-prism
+591 "seeded random" 377010762 jw06368-o040_s000047035_nirspec_clear-prism
+591 "seeded random" 377010607 jw06368-o040_s000059064_nirspec_clear-prism
+591 "seeded random" 377010297 jw06368-o040_s000056286_nirspec_clear-prism
+591 "seeded random" 376997222 jw06368-o040_s000058453_nirspec_clear-prism
+591 "seeded random" 377010377 jw06368-o040_s000045681_nirspec_clear-prism
+591 "seeded random" 376992280 jw06368-o040_s000056903_nirspec_clear-prism
+591 "seeded random" 377010365 jw06368-o040_s000056235_nirspec_clear-prism
+591 "seeded random" 377010237 jw06368-o040_s000045336_nirspec_clear-prism
+591 "seeded random" 377010176 jw06368-o040_s000058135_nirspec_clear-prism
+591 "seeded random" 377010553 jw06368-o040_s000066083_nirspec_clear-prism
+591 "seeded random" 377010807 jw06368-o040_s000061752_nirspec_clear-prism
+591 "seeded random" 376999627 jw06368-o040_s000060120_nirspec_clear-prism
+591 "seeded random" 377010226 jw06368-o040_s000064923_nirspec_clear-prism
+591 "seeded random" 377010196 jw06368-o040_s000054635_nirspec_clear-prism
+591 "seeded random" 376999905 jw06368-o040_s000063242_nirspec_clear-prism
+591 "seeded random" 376962934 jw06368-o040_s000059472_nirspec_clear-prism
+591 "seeded random" 376998066 jw06368-o040_s000060318_nirspec_clear-prism
+591 "seeded random" 377010373 jw06368-o040_s000059580_nirspec_clear-prism
+591 "seeded random" 377010312 jw06368-o040_s000061676_nirspec_clear-prism
+591 "seeded random" 377010774 jw06368-o040_s000065424_nirspec_clear-prism
+591 "seeded random" 377010209 jw06368-o040_s000061120_nirspec_clear-prism
+591 "seeded random" 377010738 jw06368-o040_s000071524_nirspec_clear-prism
+591 "seeded random" 377010430 jw06368-o040_s000072848_nirspec_clear-prism
+591 "seeded random" 377010374 jw06368-o040_s000073452_nirspec_clear-prism
+591 "seeded random" 377010843 jw06368-o040_s000067527_nirspec_clear-prism
+591 "seeded random" 376999030 jw06368-o040_s000070879_nirspec_clear-prism
+591 "seeded random" 377010437 jw06368-o040_s000067280_nirspec_clear-prism
+591 "seeded random" 377010399 jw06368-o040_s000073592_nirspec_clear-prism
+591 "seeded random" 377010691 jw06368-o040_s000058162_nirspec_clear-prism
+591 "seeded random" 377010277 jw06368-o040_s000074093_nirspec_clear-prism
+591 "seeded random" 376999757 jw06368-o040_s000072970_nirspec_clear-prism
+591 "seeded random" 377010441 jw06368-o040_s000067308_nirspec_clear-prism
+591 "seeded random" 377010363 jw06368-o040_s000075149_nirspec_clear-prism
+591 "seeded random" 377010739 jw06368-o040_s000075480_nirspec_clear-prism
+591 "seeded random" 376958196 jw06368-o040_s000075215_nirspec_clear-prism
+591 "seeded random" 377010250 jw06368-o040_s000079088_nirspec_clear-prism
+591 "seeded random" 252501455 jw06368-o044_b000000015_nirspec_clear-prism
+591 "seeded random" 252501732 jw06368-o044_b000000005_nirspec_clear-prism
+591 "seeded random" 377010161 jw06368-o040_s000074906_nirspec_clear-prism
+591 "seeded random" 252573480 jw06368-o044_b000000007_nirspec_clear-prism
+591 "seeded random" 252576284 jw06368-o044_b000000004_nirspec_clear-prism
+591 "seeded random" 377010474 jw06368-o040_s000082944_nirspec_clear-prism
+275 "seeded random" 230215221 jw03215-o001_s000131390_nirspec_clear-prism
+275 "seeded random" 378063019 jw05324-o025_s000107926_nirspec_clear-prism
+275 "seeded random" 378063029 jw05324-o025_s000196219_nirspec_clear-prism
+275 "seeded random" 378063102 jw05324-o025_s000126562_nirspec_clear-prism
+275 "seeded random" 378063147 jw05324-o025_s000199067_nirspec_clear-prism
+275 "seeded random" 230214267 jw03215-o001_s000132213_nirspec_clear-prism
+275 "seeded random" 378063166 jw05324-o025_s000099785_nirspec_clear-prism
+275 "seeded random" 378063109 jw05324-o025_s000129035_nirspec_clear-prism
+275 "seeded random" 378063106 jw05324-o025_b000000126_nirspec_clear-prism
+275 "seeded random" 230215295 jw03215-o001_s000114573_nirspec_clear-prism
+275 "seeded random" 252477107 jw03215-o001_b000000175_nirspec_clear-prism
+275 "seeded random" 230214751 jw03215-o001_b000000178_nirspec_clear-prism
+275 "seeded random" 252427189 jw03215-o001_b000000177_nirspec_clear-prism
+275 "seeded random" 230214917 jw03215-o001_b000000161_nirspec_clear-prism
+275 "seeded random" 230215320 jw03215-o001_s000134898_nirspec_clear-prism
+275 "seeded random" 230214769 jw03215-o001_s000096248_nirspec_clear-prism
+275 "seeded random" 230215484 jw03215-o001_s000132723_nirspec_clear-prism
+275 "seeded random" 230214796 jw03215-o001_b000000189_nirspec_clear-prism
+275 "seeded random" 230214749 jw03215-o001_b000000193_nirspec_clear-prism
+275 "seeded random" 230214336 jw03215-o001_s000127557_nirspec_clear-prism
+275 "seeded random" 230215193 jw03215-o001_s020213084_nirspec_clear-prism
+275 "seeded random" 230214521 jw03215-o001_s000096540_nirspec_clear-prism
+275 "seeded random" 230215288 jw03215-o001_s000202500_nirspec_clear-prism
+275 "seeded random" 230214899 jw03215-o001_b000000136_nirspec_clear-prism
+275 "seeded random" 230214927 jw03215-o001_s000110254_nirspec_clear-prism
+275 "seeded random" 230215294 jw03215-o001_s000113719_nirspec_clear-prism
+275 "seeded random" 230214882 jw03215-o001_s000108841_nirspec_clear-prism
+275 "seeded random" 230214862 jw03215-o001_s000130328_nirspec_clear-prism
+275 "seeded random" 230215184 jw03215-o001_b000000173_nirspec_clear-prism
+275 "seeded random" 230215251 jw03215-o001_s000109798_nirspec_clear-prism
+275 "seeded random" 230215196 jw03215-o001_b000000145_nirspec_clear-prism
+275 "seeded random" 378063111 jw05324-o025_s000130673_nirspec_clear-prism
+275 "seeded random" 378063141 jw05324-o025_s000129190_nirspec_clear-prism
+275 "seeded random" 378063144 jw05324-o025_s000202909_nirspec_clear-prism
+275 "seeded random" 230215322 jw03215-o001_s000135207_nirspec_clear-prism
+275 "seeded random" 230214767 jw03215-o001_s000103897_nirspec_clear-prism
+275 "seeded random" 230214768 jw03215-o001_s000132458_nirspec_clear-prism
+275 "seeded random" 230214911 jw03215-o001_s000129731_nirspec_clear-prism
+275 "seeded random" 230215169 jw03215-o001_s000129843_nirspec_clear-prism
+275 "seeded random" 230215164 jw03215-o001_s000111547_nirspec_clear-prism
+275 "seeded random" 230215328 jw03215-o001_s000139659_nirspec_clear-prism
+275 "seeded random" 230214824 jw03215-o001_b000000209_nirspec_clear-prism
+275 "seeded random" 252377210 jw03215-o001_b000000192_nirspec_clear-prism
+275 "seeded random" 230214875 jw03215-o001_b000000152_nirspec_clear-prism
+275 "seeded random" 230214772 jw03215-o001_s000112848_nirspec_clear-prism
+275 "seeded random" 230214785 jw03215-o001_s000130712_nirspec_clear-prism
+275 "seeded random" 252501593 jw03215-o001_b000000214_nirspec_clear-prism
+275 "seeded random" 230215482 jw03215-o001_s000254854_nirspec_clear-prism
+275 "seeded random" 230214896 jw03215-o001_s000212506_nirspec_clear-prism
+275 "seeded random" 230215181 jw03215-o001_s020095279_nirspec_clear-prism
+275 "seeded random" 230214735 jw03215-o001_s000127079_nirspec_clear-prism
+275 "seeded random" 230215292 jw03215-o001_b000000208_nirspec_clear-prism
+275 "seeded random" 230215282 jw03215-o001_s000210003_nirspec_clear-prism
+275 "seeded random" 230214905 jw03215-o001_s000133789_nirspec_clear-prism
+275 "seeded random" 230214717 jw03215-o001_b000000162_nirspec_clear-prism
+275 "seeded random" 230214914 jw03215-o001_s000110545_nirspec_clear-prism
+275 "seeded random" 355633312 jw07677002001_02101_00007_nrs2
+275 "seeded random" 230214239 jw03215-o001_s000109893_nirspec_clear-prism
+275 "seeded random" 355633299 jw07677002001_02101_00008_nrs2
+275 "seeded random" 230214846 jw03215-o001_s000280664_nirspec_clear-prism
+275 "seeded random" 230214498 jw03215-o001_s020107038_nirspec_clear-prism
+275 "seeded random" 230215487 jw03215-o001_s000128072_nirspec_clear-prism
+275 "seeded random" 230214915 jw03215-o001_s010011990_nirspec_clear-prism
+275 "seeded random" 230214888 jw03215-o001_s000100726_nirspec_clear-prism
+275 "seeded random" 230214244 jw03215-o001_s020198852_nirspec_clear-prism
+275 "seeded random" 230215236 jw03215-o001_s010000929_nirspec_clear-prism
+275 "seeded random" 230214903 jw03215-o001_s000100227_nirspec_clear-prism
+275 "seeded random" 230214408 jw03215-o001_s030080873_nirspec_clear-prism
+275 "seeded random" 230215300 jw03215-o001_s000210195_nirspec_clear-prism
+275 "seeded random" 355633309 jw07677002001_02101_00006_nrs2
+275 "seeded random" 230215275 jw03215-o001_s020130158_nirspec_clear-prism
+275 "seeded random" 252376753 jw03215-o001_b000000185_nirspec_clear-prism
+275 "seeded random" 230214868 jw03215-o001_b000000191_nirspec_clear-prism
+275 "seeded random" 230215172 jw03215-o001_s000100803_nirspec_clear-prism
+275 "seeded random" 230214932 jw03215-o001_s000109784_nirspec_clear-prism
+275 "seeded random" 230215171 jw03215-o001_s010004809_nirspec_clear-prism
+275 "seeded random" 230215186 jw03215-o001_s000111306_nirspec_clear-prism
+275 "seeded random" 355633314 jw07677002001_02101_00004_nrs2
+275 "seeded random" 355633306 jw07677002001_02101_00005_nrs2
+275 "seeded random" 355633342 jw07677-o002_t002_nirspec_prism-clear
+275 "seeded random" 230214951 jw03215-o001_s000200733_nirspec_clear-prism
+275 "seeded random" 230215182 jw03215-o001_b000000194_nirspec_clear-prism
+275 "seeded random" 230214424 jw03215-o001_s000199856_nirspec_clear-prism
+275 "seeded random" 355633313 jw07677002001_02101_00003_nrs2
+275 "seeded random" 230215185 jw03215-o001_s000108494_nirspec_clear-prism
+275 "seeded random" 230214890 jw03215-o001_s000266784_nirspec_clear-prism
+275 "seeded random" 230214851 jw03215-o001_s020100293_nirspec_clear-prism
+275 "seeded random" 230215325 jw03215-o001_s000093275_nirspec_clear-prism
+275 "seeded random" 230214922 jw03215-o001_s000201941_nirspec_clear-prism
+275 "seeded random" 230214402 jw03215-o001_s000208918_nirspec_clear-prism
+275 "seeded random" 230214848 jw03215-o001_s030080593_nirspec_clear-prism
+275 "seeded random" 230214841 jw03215-o001_s000108190_nirspec_clear-prism
+275 "seeded random" 230214812 jw03215-o001_b000000122_nirspec_clear-prism
+275 "seeded random" 230215204 jw03215-o001_s000099671_nirspec_clear-prism
+275 "seeded random" 230215329 jw03215-o001_s000198654_nirspec_clear-prism
+275 "seeded random" 355633307 jw07677002001_02101_00001_nrs2
+275 "seeded random" 355633311 jw07677002001_02101_00002_nrs2
+275 "seeded random" 230215335 jw03215-o001_s010106343_nirspec_clear-prism
+275 "seeded random" 230214262 jw03215-o001_b000000217_nirspec_clear-prism
+275 "seeded random" 230214318 jw03215-o001_s000140521_nirspec_clear-prism
+286 "seeded random" 389714387 jw08317-o001_s000127700_nirspec_clear-prism
+286 "seeded random" 389714431 jw08317-o001_b000000070_nirspec_clear-prism
+286 "seeded random" 389714370 jw08317-o001_b000000244_nirspec_clear-prism
+286 "seeded random" 389714366 jw08317-o001_b000000086_nirspec_clear-prism
+286 "seeded random" 389714793 jw08317-o001_b000000269_nirspec_clear-prism
+286 "seeded random" 389714712 jw08317-o001_s000129197_nirspec_clear-prism
+286 "seeded random" 389714765 jw08317-o001_b000000109_nirspec_clear-prism
+286 "seeded random" 389714417 jw08317-o001_s000128452_nirspec_clear-prism
+286 "seeded random" 389714824 jw08317-o001_b000000084_nirspec_clear-prism
+286 "seeded random" 389714713 jw08317-o001_b000000158_nirspec_clear-prism
+286 "seeded random" 389714424 jw08317-o001_b000000256_nirspec_clear-prism
+286 "seeded random" 389714670 jw08317-o001_b000000111_nirspec_clear-prism
+286 "seeded random" 389714757 jw08317-o001_b000000134_nirspec_clear-prism
+286 "seeded random" 389714697 jw08317-o001_b000000055_nirspec_clear-prism
+286 "seeded random" 389714769 jw08317-o001_b000000045_nirspec_clear-prism
+286 "seeded random" 389714420 jw08317-o001_b000000033_nirspec_clear-prism
+286 "seeded random" 389714716 jw08317-o001_b000000022_nirspec_clear-prism
+286 "seeded random" 389714358 jw08317-o001_b000000141_nirspec_clear-prism
+286 "seeded random" 262819432 jw04106-o008_s000079468_nirspec_clear-prism
+286 "seeded random" 389714674 jw08317-o001_b000000142_nirspec_clear-prism
+286 "seeded random" 389714384 jw08317-o001_b000000265_nirspec_clear-prism
+286 "seeded random" 389714818 jw08317-o001_b000000171_nirspec_clear-prism
+286 "seeded random" 389714827 jw08317-o001_b000000263_nirspec_clear-prism
+286 "seeded random" 389714830 jw08317-o001_b000000220_nirspec_clear-prism
+286 "seeded random" 389714820 jw08317-o001_b000000197_nirspec_clear-prism
+286 "seeded random" 389714853 jw08317-o001_b000000102_nirspec_clear-prism
+286 "seeded random" 389714799 jw08317-o001_b000000273_nirspec_clear-prism
+286 "seeded random" 389714780 jw08317-o001_b000000152_nirspec_clear-prism
+286 "seeded random" 389714672 jw08317-o001_b000000049_nirspec_clear-prism
+286 "seeded random" 389714762 jw08317-o001_b000000146_nirspec_clear-prism
+286 "seeded random" 389714819 jw08317-o001_b000000009_nirspec_clear-prism
+286 "seeded random" 389714373 jw08317-o001_b000000065_nirspec_clear-prism
+286 "seeded random" 389714435 jw08317-o001_b000000270_nirspec_clear-prism
+286 "seeded random" 389714419 jw08317-o001_b000000016_nirspec_clear-prism
+286 "seeded random" 389714798 jw08317-o001_b000000235_nirspec_clear-prism
+286 "seeded random" 262819443 jw04106-o008_b000000100_nirspec_clear-prism
+286 "seeded random" 389714763 jw08317-o001_b000000010_nirspec_clear-prism
+286 "seeded random" 389714786 jw08317-o001_b000000110_nirspec_clear-prism
+286 "seeded random" 389714388 jw08317-o001_b000000192_nirspec_clear-prism
+286 "seeded random" 389714378 jw08317-o001_b000000068_nirspec_clear-prism
+286 "seeded random" 389714770 jw08317-o001_s000130040_nirspec_clear-prism
+286 "seeded random" 389714382 jw08317-o001_b000000164_nirspec_clear-prism
+286 "seeded random" 389714729 jw08317-o001_b000000201_nirspec_clear-prism
+286 "seeded random" 389714728 jw08317-o001_b000000252_nirspec_clear-prism
+286 "seeded random" 389714805 jw08317-o001_b000000050_nirspec_clear-prism
+286 "seeded random" 389714701 jw08317-o001_b000000261_nirspec_clear-prism
+286 "seeded random" 389714773 jw08317-o001_b000000080_nirspec_clear-prism
+286 "seeded random" 389714732 jw08317-o001_b000000242_nirspec_clear-prism
+286 "seeded random" 389714821 jw08317-o001_b000000213_nirspec_clear-prism
+286 "seeded random" 389714680 jw08317-o001_b000000173_nirspec_clear-prism
+286 "seeded random" 389714714 jw08317-o001_b000000204_nirspec_clear-prism
+286 "seeded random" 389714733 jw08317-o001_b000000095_nirspec_clear-prism
+286 "seeded random" 389714794 jw08317-o001_b000000025_nirspec_clear-prism
+286 "seeded random" 389714720 jw08317-o001_b000000079_nirspec_clear-prism
+286 "seeded random" 389714707 jw08317-o001_b000000035_nirspec_clear-prism
+286 "seeded random" 389714353 jw08317-o001_b000000272_nirspec_clear-prism
+286 "seeded random" 389714841 jw08317-o001_b000000163_nirspec_clear-prism
+286 "seeded random" 389714792 jw08317-o001_b000000259_nirspec_clear-prism
+286 "seeded random" 389714721 jw08317-o001_s000129966_nirspec_clear-prism
+286 "seeded random" 262819255 jw04106-o008_s000057805_nirspec_clear-prism
+286 "seeded random" 262819441 jw04106-o008_b000000137_nirspec_clear-prism
+286 "seeded random" 262819269 jw04106-o008_b000000075_nirspec_clear-prism
+286 "seeded random" 232888385 jw04106-o007_b000000123_nirspec_clear-prism
+286 "seeded random" 262819334 jw04106-o008_b000000096_nirspec_clear-prism
+286 "seeded random" 254746905 jw05545-o002_s000054767_nirspec_clear-prism
+286 "seeded random" 262819191 jw04106-o008_b000000027_nirspec_clear-prism
+286 "seeded random" 262819250 jw04106-o008_b000000014_nirspec_clear-prism
+286 "seeded random" 262819142 jw04106-o008_s000084709_nirspec_clear-prism
+286 "seeded random" 254686630 jw05545-o002_b000000043_nirspec_clear-prism
+286 "seeded random" 262819213 jw04106-o008_s000068042_nirspec_clear-prism
+286 "seeded random" 254748534 jw05545-o002_s000032178_nirspec_clear-prism
+286 "seeded random" 262877943 jw05545-o001_s000089355_nirspec_clear-prism
+286 "seeded random" 262819241 jw04106-o008_s000067457_nirspec_clear-prism
+286 "seeded random" 262877930 jw05545-o001_b000000100_nirspec_clear-prism
+286 "seeded random" 254748052 jw05545-o002_b000000048_nirspec_clear-prism
+286 "seeded random" 262819258 jw04106-o008_b000000025_nirspec_clear-prism
+286 "seeded random" 262819209 jw04106-o008_b000000065_nirspec_clear-prism
+286 "seeded random" 254687099 jw05545-o002_s000042329_nirspec_clear-prism
+286 "seeded random" 254686856 jw05545-o002_s000075468_nirspec_clear-prism
+286 "seeded random" 262877939 jw05545-o001_s000085701_nirspec_clear-prism
+286 "seeded random" 262819180 jw04106-o008_s000089199_nirspec_clear-prism
+286 "seeded random" 254686920 jw05545-o002_b000000050_nirspec_clear-prism
+286 "seeded random" 262878306 jw05545-o001_s000079217_nirspec_clear-prism
+286 "seeded random" 262819225 jw04106-o008_s000055676_nirspec_clear-prism
+286 "seeded random" 254687287 jw05545-o002_s000066236_nirspec_clear-prism
+286 "seeded random" 262877975 jw05545-o001_b000000013_nirspec_clear-prism
+286 "seeded random" 262819446 jw04106-o008_b000000059_nirspec_clear-prism
+286 "seeded random" 254687062 jw05545-o002_s000080813_nirspec_clear-prism
+286 "seeded random" 262819234 jw04106-o008_s000088625_nirspec_clear-prism
+286 "seeded random" 262878330 jw05545-o001_s000075131_nirspec_clear-prism
+286 "seeded random" 262878305 jw05545-o001_b000000011_nirspec_clear-prism
+286 "seeded random" 262819265 jw04106-o008_s000070497_nirspec_clear-prism
+286 "seeded random" 262819239 jw04106-o008_s000070551_nirspec_clear-prism
+286 "seeded random" 262819444 jw04106-o008_b000000058_nirspec_clear-prism
+286 "seeded random" 254687213 jw05545-o002_s000020621_nirspec_clear-prism
+286 "seeded random" 262878299 jw05545-o001_s000092625_nirspec_clear-prism
+286 "seeded random" 262819286 jw04106-o008_b000000095_nirspec_clear-prism
+286 "seeded random" 254746031 jw05545-o002_s000031586_nirspec_clear-prism
+286 "seeded random" 262819284 jw04106-o008_s000068456_nirspec_clear-prism
+286 "seeded random" 262878329 jw05545-o001_b000000017_nirspec_clear-prism
+35 "seeded random" 214680535 jw02957008001_03101_00003_nrs2
+35 "seeded random" 214704663 jw02957008001_03101_00010_nrs2
+35 "seeded random" 214745422 jw02957008001_03101_00001_nrs2
+35 "seeded random" 214809394 jw02957008001_03101_00005_nrs2
+35 "seeded random" 212761760 jw02957007001_02101_00011_nrs2
+35 "seeded random" 212761762 jw02957007001_02101_00005_nrs2
+35 "seeded random" 212761765 jw02957007001_02101_00008_nrs2
+35 "seeded random" 212761766 jw02957007001_02101_00007_nrs2
+35 "seeded random" 212761415 jw02957007001_02101_00010_nrs2
+35 "seeded random" 212761768 jw02957007001_02101_00009_nrs2
+35 "seeded random" 212761770 jw02957007001_02101_00012_nrs2
+35 "seeded random" 212761772 jw02957007001_02101_00001_nrs2
+35 "seeded random" 212761773 jw02957007001_02101_00002_nrs2
+35 "seeded random" 212761296 jw02957007001_02101_00004_nrs2
+35 "seeded random" 212761775 jw02957007001_02101_00003_nrs2
+35 "seeded random" 212761776 jw02957007001_02101_00006_nrs2
+35 "seeded random" 193111376 jw02957-o003_t003_nirspec_prism-clear
+35 "seeded random" 225986297 jw02957-o005_t005_nirspec_prism-clear
+35 "seeded random" 183791865 jw02957002001_02101_00005_nrs2
+35 "seeded random" 184181915 jw02957004001_02101_00007_nrs2
+35 "seeded random" 183791891 jw02957002001_02101_00009_nrs2
+35 "seeded random" 183791903 jw02957002001_02101_00004_nrs2
+35 "seeded random" 193104090 jw02957003001_03101_00012_nrs2
+35 "seeded random" 193091095 jw02957003001_03101_00008_nrs2
+35 "seeded random" 193104116 jw02957003001_03101_00010_nrs2
+35 "seeded random" 183791933 jw02957002001_02101_00001_nrs2
+35 "seeded random" 184181970 jw02957004001_02101_00003_nrs2
+35 "seeded random" 183791968 jw02957002001_02101_00002_nrs2
+35 "seeded random" 184181983 jw02957004001_02101_00002_nrs2
+35 "seeded random" 184182001 jw02957004001_02101_00005_nrs2
+35 "seeded random" 193116953 jw02957003001_03101_00001_nrs2
+35 "seeded random" 193104187 jw02957003001_03101_00005_nrs2
+35 "seeded random" 183792014 jw02957002001_02101_00010_nrs2
+35 "seeded random" 184182009 jw02957004001_02101_00012_nrs2
+35 "seeded random" 193104213 jw02957003001_03101_00004_nrs2
+35 "seeded random" 183792026 jw02957002001_02101_00003_nrs2
+35 "seeded random" 184182036 jw02957004001_02101_00008_nrs2
+35 "seeded random" 193117049 jw02957003001_03101_00006_nrs2
+35 "seeded random" 184182047 jw02957004001_02101_00004_nrs2
+35 "seeded random" 184182067 jw02957004001_02101_00009_nrs2
+35 "seeded random" 183792067 jw02957002001_02101_00006_nrs2
+35 "seeded random" 193117075 jw02957003001_03101_00002_nrs2
+35 "seeded random" 184182082 jw02957004001_02101_00011_nrs2
+35 "seeded random" 183792076 jw02957002001_02101_00008_nrs2
+35 "seeded random" 184182105 jw02957004001_02101_00001_nrs2
+35 "seeded random" 193117104 jw02957003001_03101_00003_nrs2
+35 "seeded random" 183792095 jw02957002001_02101_00012_nrs2
+35 "seeded random" 193117115 jw02957003001_03101_00011_nrs2
+35 "seeded random" 183792103 jw02957002001_02101_00007_nrs2
+35 "seeded random" 193117126 jw02957003001_03101_00007_nrs2
+35 "seeded random" 184182115 jw02957004001_02101_00010_nrs2
+35 "seeded random" 183792116 jw02957002001_02101_00011_nrs2
+35 "seeded random" 193117140 jw02957003001_03101_00009_nrs2
+35 "seeded random" 184182156 jw02957004001_02101_00006_nrs2
+35 "seeded random" 226985579 jw02957-o001_t001_nirspec_prism-clear
+35 "seeded random" 226985887 jw02957001001_02101_00004_nrs2
+35 "seeded random" 226985888 jw02957001001_02101_00006_nrs2
+35 "seeded random" 226985904 jw02957001001_02101_00005_nrs2
+35 "seeded random" 226985624 jw02957001001_02101_00002_nrs2
+35 "seeded random" 226985889 jw02957001001_02101_00010_nrs2
+35 "seeded random" 226985905 jw02957001001_02101_00007_nrs2
+35 "seeded random" 226985369 jw02957001001_02101_00001_nrs2
+35 "seeded random" 226985892 jw02957001001_02101_00012_nrs2
+35 "seeded random" 226985627 jw02957001001_02101_00008_nrs2
+35 "seeded random" 226985896 jw02957001001_02101_00009_nrs2
+35 "seeded random" 226985370 jw02957001001_02101_00003_nrs2
+35 "seeded random" 226985371 jw02957001001_02101_00011_nrs2
+35 "seeded random" 241398070 jw02750-o002_b000000064_nirspec_clear-prism
+35 "seeded random" 240960002 jw02750-o002_b000000042_nirspec_clear-prism
+35 "seeded random" 241398379 jw02750-o002_s000040849_nirspec_clear-prism
+35 "seeded random" 241398437 jw02750-o002_s000001598_nirspec_clear-prism
+35 "seeded random" 240959087 jw02750-o002_b000000021_nirspec_clear-prism
+35 "seeded random" 241403246 jw02750-o002_s000008734_nirspec_clear-prism
+35 "seeded random" 241398566 jw02750-o002_b000000129_nirspec_clear-prism
+35 "seeded random" 241398770 jw02750-o002_b000000081_nirspec_clear-prism
+35 "seeded random" 241403881 jw02750-o002_b000000315_nirspec_clear-prism
+35 "seeded random" 241405730 jw02750-o002_s000094936_nirspec_clear-prism
+35 "seeded random" 241398871 jw02750-o002_s000001796_nirspec_clear-prism
+35 "seeded random" 241408396 jw02750-o002_b000000293_nirspec_clear-prism
+35 "seeded random" 241399081 jw02750-o002_b000000008_nirspec_clear-prism
+35 "seeded random" 241399187 jw02750-o002_s000031266_nirspec_clear-prism
+35 "seeded random" 240959149 jw02750-o002_s000029928_nirspec_clear-prism
+35 "seeded random" 240959193 jw02750-o002_s000029955_nirspec_clear-prism
+35 "seeded random" 241399392 jw02750-o002_b000000303_nirspec_clear-prism
+35 "seeded random" 241400673 jw02750-o002_b000000261_nirspec_clear-prism
+35 "seeded random" 241399526 jw02750-o002_b000000214_nirspec_clear-prism
+35 "seeded random" 241407958 jw02750-o002_b000000061_nirspec_clear-prism
+35 "seeded random" 241399632 jw02750-o002_s000010863_nirspec_clear-prism
+35 "seeded random" 241399674 jw02750-o002_b000000219_nirspec_clear-prism
+35 "seeded random" 241399806 jw02750-o002_b000000324_nirspec_clear-prism
+35 "seeded random" 241399845 jw02750-o002_s000002015_nirspec_clear-prism
+35 "seeded random" 241399939 jw02750-o002_b000000074_nirspec_clear-prism
+35 "seeded random" 241399981 jw02750-o002_s000091050_nirspec_clear-prism
+35 "seeded random" 240959438 jw02750-o002_b000000260_nirspec_clear-prism
+35 "seeded random" 240959261 jw02750-o002_b000000012_nirspec_clear-prism
+35 "seeded random" 241400388 jw02750-o002_s000000010_nirspec_clear-prism
+35 "seeded random" 241402776 jw02750-o002_s000019017_nirspec_clear-prism
+35 "seeded random" 241400461 jw02750-o002_s000000813_nirspec_clear-prism
+35 "seeded random" 241406117 jw02750-o002_b000000318_nirspec_clear-prism
+35 "seeded random" 241400754 jw02750-o002_b000000032_nirspec_clear-prism
+282 "IFU coverage" 197669477 jw02659003001_02101_00001_nrs2
+282 "IFU coverage" 197676442 jw02659001001_02101_00002_nrs2
+282 "IFU coverage" 200421905 jw02659-o002_t002_nirspec_prism-clear
+282 "IFU coverage" 197662235 jw02659004001_02101_00002_nrs2
+282 "IFU coverage" 197660977 jw02659-o005_t005_nirspec_prism-clear
+282 "IFU coverage" 230234546 jw04125027001_02101_00007_nrs2
+282 "IFU coverage" 219394796 jw04125021001_02101_00008_nrs2
+282 "IFU coverage" 230234986 jw04125-o027_t039_nirspec_prism-clear
+282 "IFU coverage" 230234541 jw04125027001_02101_00004_nrs2
+282 "IFU coverage" 230234548 jw04125027001_02101_00005_nrs2
+282 "IFU coverage" 219394783 jw04125-o021_t030_nirspec_prism-clear
+282 "IFU coverage" 230234542 jw04125027001_02101_00006_nrs2
+282 "IFU coverage" 219394704 jw04125021001_02101_00001_nrs2
+282 "IFU coverage" 230234545 jw04125027001_02101_00002_nrs2
+282 "IFU coverage" 216639160 jw04125020001_02101_00002_nrs2
+282 "IFU coverage" 230234544 jw04125027001_02101_00003_nrs2
+282 "IFU coverage" 219394793 jw04125021001_02101_00002_nrs2
+282 "IFU coverage" 216641424 jw04125022001_03101_00005_nrs2
+282 "IFU coverage" 230234547 jw04125027001_02101_00001_nrs2
+282 "IFU coverage" 219394794 jw04125021001_02101_00006_nrs2
+282 "IFU coverage" 216641404 jw04125022001_05101_00003_nrs2
+282 "IFU coverage" 219394703 jw04125021001_02101_00003_nrs2
+282 "IFU coverage" 216641411 jw04125022001_03101_00003_nrs2
+282 "IFU coverage" 230234543 jw04125027001_02101_00008_nrs2
+282 "IFU coverage" 219394705 jw04125021001_02101_00005_nrs2
+282 "IFU coverage" 216639164 jw04125020001_02101_00001_nrs2
+282 "IFU coverage" 216641416 jw04125022001_05101_00006_nrs2
+282 "IFU coverage" 215483482 jw04125025001_04101_00001_nrs2
+282 "IFU coverage" 212528252 jw04125019001_02101_00004_nrs2
+282 "IFU coverage" 216641418 jw04125022001_05101_00005_nrs2
+282 "IFU coverage" 216641426 jw04125022001_03101_00008_nrs2
+282 "IFU coverage" 216639341 jw04125-o020_t027_nirspec_prism-clear
+282 "IFU coverage" 216639162 jw04125020001_02101_00007_nrs2
+282 "IFU coverage" 216641417 jw04125022001_05101_00007_nrs2
+282 "IFU coverage" 219394797 jw04125021001_02101_00007_nrs2
+282 "IFU coverage" 216639167 jw04125020001_02101_00006_nrs2
+282 "IFU coverage" 216641405 jw04125022001_05101_00008_nrs2
+282 "IFU coverage" 212531314 jw04125019001_04101_00002_nrs2
+282 "IFU coverage" 219394787 jw04125021001_02101_00004_nrs2
+282 "IFU coverage" 216641410 jw04125022001_03101_00001_nrs2
+282 "IFU coverage" 216641425 jw04125022001_03101_00004_nrs2
+282 "IFU coverage" 215563910 jw04125025001_02101_00001_nrs2
+282 "IFU coverage" 216641467 jw04125-o022_t033_nirspec_prism-clear
+282 "IFU coverage" 215483467 jw04125025001_02101_00007_nrs2
+282 "IFU coverage" 215483566 jw04125025001_04101_00007_nrs2
+282 "IFU coverage" 215483462 jw04125025001_02101_00004_nrs2
+282 "IFU coverage" 216640851 jw04125022001_05101_00001_nrs2
+282 "IFU coverage" 216641402 jw04125022001_03101_00006_nrs2
+282 "IFU coverage" 215483461 jw04125025001_04101_00004_nrs2
+282 "IFU coverage" 216641413 jw04125022001_05101_00004_nrs2
+282 "IFU coverage" 212531325 jw04125019001_04101_00003_nrs2
+282 "IFU coverage" 216641412 jw04125022001_03101_00007_nrs2
+282 "IFU coverage" 216639161 jw04125020001_02101_00004_nrs2
+282 "IFU coverage" 212531321 jw04125019001_02101_00007_nrs2
+282 "IFU coverage" 215483475 jw04125025001_02101_00003_nrs2
+282 "IFU coverage" 215516680 jw04125025001_04101_00005_nrs2
+282 "IFU coverage" 212562508 jw04125-o019_t023_nirspec_prism-clear
+282 "IFU coverage" 212531328 jw04125019001_04101_00006_nrs2
+282 "IFU coverage" 216641466 jw04125-o022_t034_nirspec_prism-clear
+282 "IFU coverage" 216641423 jw04125022001_03101_00002_nrs2
+282 "IFU coverage" 215553276 jw04125-o025_t061_nirspec_prism-clear
+282 "IFU coverage" 215483474 jw04125025001_04101_00003_nrs2
+282 "IFU coverage" 212531315 jw04125019001_04101_00004_nrs2
+282 "IFU coverage" 215483473 jw04125025001_04101_00006_nrs2
+282 "IFU coverage" 216639168 jw04125020001_02101_00003_nrs2
+282 "IFU coverage" 215483471 jw04125025001_02101_00002_nrs2
+282 "IFU coverage" 216639165 jw04125020001_02101_00008_nrs2
+282 "IFU coverage" 212528265 jw04125019001_02101_00003_nrs2
+282 "IFU coverage" 215483564 jw04125025001_04101_00008_nrs2
+282 "IFU coverage" 212528251 jw04125019001_02101_00005_nrs2
+282 "IFU coverage" 212528298 jw04125019001_02101_00006_nrs2
+282 "IFU coverage" 212531329 jw04125019001_04101_00007_nrs2
+282 "IFU coverage" 212531320 jw04125019001_04101_00001_nrs2
+282 "IFU coverage" 212562510 jw04125-o019_t024_nirspec_prism-clear
+282 "IFU coverage" 216639158 jw04125020001_02101_00005_nrs2
+282 "IFU coverage" 212527412 jw04125019001_02101_00001_nrs2
+282 "IFU coverage" 215548724 jw04125-o025_t062_nirspec_prism-clear
+282 "IFU coverage" 212531317 jw04125019001_04101_00005_nrs2
+282 "IFU coverage" 216641408 jw04125022001_05101_00002_nrs2
+282 "IFU coverage" 215483465 jw04125025001_02101_00006_nrs2
+282 "IFU coverage" 212528291 jw04125019001_02101_00002_nrs2
+282 "IFU coverage" 215483469 jw04125025001_02101_00005_nrs2
+282 "IFU coverage" 215483470 jw04125025001_02101_00008_nrs2
+282 "IFU coverage" 215483472 jw04125025001_04101_00002_nrs2
+282 "IFU coverage" 212531318 jw04125019001_04101_00008_nrs2
+282 "IFU coverage" 212531322 jw04125019001_02101_00008_nrs2
+282 "IFU coverage" 158304177 jw02249-o001_t001_nirspec_prism-clear
+282 "IFU coverage" 225983036 jw01893006001_02101_00001_nrs2
+282 "IFU coverage" 225983035 jw01893006001_02101_00001_nrs1
+282 "IFU coverage" 224912188 jw01893003001_02103_00001_nrs2
+282 "IFU coverage" 224912176 jw01893003001_02103_00001_nrs1
+282 "IFU coverage" 224886842 jw01893005001_02103_00001_nrs2
+282 "IFU coverage" 224886775 jw01893005001_02103_00001_nrs1
+282 "IFU coverage" 101296200 jw01893001001_05101_00001_nrs2
+282 "IFU coverage" 224912175 jw01893001001_05101_00001_nrs1
+282 "IFU coverage" 225984358 jw01893-o004_t005_nirspec_prism-clear
+282 "IFU coverage" 225983296 jw01893004001_02101_00001_nrs2
+282 "IFU coverage" 224912180 jw01893003001_02101_00004_nrs2
+282 "IFU coverage" 99355306 jw01893-o006_t006_nirspec_prism-clear
+282 "IFU coverage" 225983666 jw01893002001_02101_00001_nrs2
+495 "CAOM moving targets" 233115391 jw06642-o008_s000007442_nirspec_clear-prism
+495 "CAOM moving targets" 233117602 jw06642-o007_s000006424_nirspec_clear-prism
+495 "CAOM moving targets" 233115379 jw06642-o008_s000008052_nirspec_clear-prism
+495 "CAOM moving targets" 233115340 jw06642-o008_s000008144_nirspec_clear-prism
+495 "CAOM moving targets" 233115381 jw06642-o008_s000007346_nirspec_clear-prism
+495 "CAOM moving targets" 233115388 jw06642-o008_s000006783_nirspec_clear-prism
+495 "CAOM moving targets" 233117617 jw06642-o007_s000005857_nirspec_clear-prism
+495 "CAOM moving targets" 233117601 jw06642-o007_s000008097_nirspec_clear-prism
+495 "CAOM moving targets" 230218641 jw06541-o001_v000000087_nirspec_clear-prism
+495 "CAOM moving targets" 233115263 jw06642-o008_s000004155_nirspec_clear-prism
+495 "CAOM moving targets" 233115266 jw06642-o008_s000003485_nirspec_clear-prism
+495 "CAOM moving targets" 230219506 jw06541-o001_s000093268_nirspec_clear-prism
+495 "CAOM moving targets" 230220040 jw06541-o001_v000000038_nirspec_clear-prism
+495 "CAOM moving targets" 230218722 jw06541-o001_v000000147_nirspec_clear-prism
+495 "CAOM moving targets" 233117644 jw06642-o007_s000004782_nirspec_clear-prism
+495 "CAOM moving targets" 233117618 jw06642-o007_s000003982_nirspec_clear-prism
+495 "CAOM moving targets" 233115360 jw06642-o008_s000002539_nirspec_clear-prism
+495 "CAOM moving targets" 233117584 jw06642-o007_s000007442_nirspec_clear-prism
+495 "CAOM moving targets" 233117642 jw06642-o007_s000004819_nirspec_clear-prism
+495 "CAOM moving targets" 233117640 jw06642-o007_s000006881_nirspec_clear-prism
+495 "CAOM moving targets" 230218751 jw06541-o001_v000000152_nirspec_clear-prism
+495 "CAOM moving targets" 233115349 jw06642-o008_s000003566_nirspec_clear-prism
+495 "CAOM moving targets" 233115366 jw06642-o008_s000004095_nirspec_clear-prism
+495 "CAOM moving targets" 233115256 jw06642-o008_s000003959_nirspec_clear-prism
+495 "CAOM moving targets" 233115357 jw06642-o008_s000004591_nirspec_clear-prism
+495 "CAOM moving targets" 230218738 jw06541-o001_s000123903_nirspec_clear-prism
+495 "CAOM moving targets" 230218634 jw06541-o001_s000198754_nirspec_clear-prism
+495 "CAOM moving targets" 230218821 jw06541-o001_v000000193_nirspec_clear-prism
+495 "CAOM moving targets" 230219511 jw06541-o001_s000202445_nirspec_clear-prism
+495 "CAOM moving targets" 234687394 jw04645002001_03101_00001_nrs2
+495 "CAOM moving targets" 234687384 jw04645002001_03101_00002_nrs2
+495 "CAOM moving targets" 234687386 jw04645002001_03101_00003_nrs2
+495 "CAOM moving targets" 234687388 jw04645002001_03101_00004_nrs2
+495 "CAOM moving targets" 234687397 jw04645002001_03101_00005_nrs2
+495 "CAOM moving targets" 234687398 jw04645002001_03101_00006_nrs2
+495 "CAOM moving targets" 234687395 jw04645002001_03101_00007_nrs2
+495 "CAOM moving targets" 229687538 jw04645004001_02101_00001_nrs2
+495 "CAOM moving targets" 229732356 jw04645005001_02101_00001_nrs2
+495 "CAOM moving targets" 229732363 jw04645005001_02101_00002_nrs2
+495 "CAOM moving targets" 229732365 jw04645005001_02101_00003_nrs2
+495 "CAOM moving targets" 229732362 jw04645005001_02101_00004_nrs2
+495 "CAOM moving targets" 229732354 jw04645005001_02101_00005_nrs2
+495 "CAOM moving targets" 229732368 jw04645005001_02101_00006_nrs2
+495 "CAOM moving targets" 229732367 jw04645005001_02101_00007_nrs2
+495 "CAOM moving targets" 229732360 jw04645005001_02101_00008_nrs2
+495 "CAOM moving targets" 233666577 jw04645006001_03101_00001_nrs2
+495 "CAOM moving targets" 233666937 jw04645006001_03101_00002_nrs2
+495 "CAOM moving targets" 233666576 jw04645006001_03101_00003_nrs2
+495 "CAOM moving targets" 233666935 jw04645006001_03101_00004_nrs2
+495 "CAOM moving targets" 233856010 jw04645007001_03101_00001_nrs2
+495 "CAOM moving targets" 233856014 jw04645007001_03101_00002_nrs2
+495 "CAOM moving targets" 233802311 jw04645007001_03101_00003_nrs2
+495 "CAOM moving targets" 233802280 jw04645007001_03101_00004_nrs2
+495 "CAOM moving targets" 233644353 jw04645008001_03101_00001_nrs2
+495 "CAOM moving targets" 233647432 jw04645008001_03101_00002_nrs2
+495 "CAOM moving targets" 233638012 jw04645008001_03101_00003_nrs2
+495 "CAOM moving targets" 234100957 jw04645009001_03101_00001_nrs2
+495 "CAOM moving targets" 234111571 jw04645009001_03101_00002_nrs2
+495 "CAOM moving targets" 234090139 jw04645009001_03101_00003_nrs2
+495 "CAOM moving targets" 230218807 jw06541-o001_s000193200_nirspec_clear-prism
+495 "CAOM moving targets" 230232842 jw04645013001_03101_00001_nrs2
+495 "CAOM moving targets" 230232848 jw04645013001_03101_00002_nrs2
+495 "CAOM moving targets" 230232847 jw04645013001_03101_00003_nrs2
+495 "CAOM moving targets" 230232845 jw04645013001_03101_00004_nrs2
+495 "CAOM moving targets" 229826650 jw04645-o004_t004_nirspec_prism-clear
+495 "CAOM moving targets" 229732460 jw04645-o005_t005_nirspec_prism-clear
+495 "CAOM moving targets" 233667024 jw04645-o006_t006_nirspec_prism-clear
+495 "CAOM moving targets" 233798553 jw04645-o007_t006_nirspec_prism-clear
+495 "CAOM moving targets" 234073733 jw04645-o009_t007_nirspec_prism-clear
+495 "CAOM moving targets" 233645955 jw04645-o010_t008_nirspec_prism-clear
+495 "CAOM moving targets" 233637838 jw04645-o011_t008_nirspec_prism-clear
+495 "CAOM moving targets" 233115488 jw04645-o012_t009_nirspec_prism-clear
+495 "CAOM moving targets" 230232394 jw04645-o013_t004_nirspec_prism-clear
+495 "CAOM moving targets" 236872742 jw04665001001_02101_00001_nrs2
+495 "CAOM moving targets" 236872743 jw04665001001_02101_00002_nrs2
+495 "CAOM moving targets" 236872876 jw04665001001_02101_00003_nrs2
+495 "CAOM moving targets" 236872744 jw04665001001_02101_00004_nrs2
+495 "CAOM moving targets" 238240308 jw04665002001_03101_00001_nrs2
+495 "CAOM moving targets" 238240307 jw04665002001_03101_00002_nrs2
+495 "CAOM moving targets" 238240306 jw04665002001_03101_00003_nrs2
+495 "CAOM moving targets" 238240305 jw04665002001_03101_00004_nrs2
+495 "CAOM moving targets" 238308985 jw04665003001_02101_00001_nrs2
+495 "CAOM moving targets" 238308986 jw04665003001_02101_00002_nrs2
+495 "CAOM moving targets" 233115380 jw06642-o008_s000005941_nirspec_clear-prism
+495 "CAOM moving targets" 238304521 jw04665003001_02101_00003_nrs2
+495 "CAOM moving targets" 238304523 jw04665003001_02101_00004_nrs2
+495 "CAOM moving targets" 236587168 jw04665004001_02101_00001_nrs2
+495 "CAOM moving targets" 236587043 jw04665004001_02101_00002_nrs2
+495 "CAOM moving targets" 236587041 jw04665004001_02101_00003_nrs2
+495 "CAOM moving targets" 236587040 jw04665004001_02101_00004_nrs2
+495 "CAOM moving targets" 239223220 jw04665005001_02101_00001_nrs2
+495 "CAOM moving targets" 239223405 jw04665005001_02101_00002_nrs2
+495 "CAOM moving targets" 239223145 jw04665005001_02101_00003_nrs2
+495 "CAOM moving targets" 239223431 jw04665005001_02101_00004_nrs2
+495 "CAOM moving targets" 236587221 jw04665006001_02101_00001_nrs2
+495 "CAOM moving targets" 236587048 jw04665006001_02101_00002_nrs2
+495 "CAOM moving targets" 236587225 jw04665006001_02101_00003_nrs2
+495 "CAOM moving targets" 236587230 jw04665006001_02101_00004_nrs2
+495 "CAOM moving targets" 236872869 jw04665-o001_t001_nirspec_prism-clear
+495 "CAOM moving targets" 238240435 jw04665-o002_t002_nirspec_prism-clear
+16 "near exposure-time boundary" 365764846 jw05105-o007_s000004792_nirspec_clear-prism
+16 "near exposure-time boundary" 368593694 jw05105-o007_s000018144_nirspec_clear-prism
+16 "near exposure-time boundary" 368593638 jw05105-o007_s000021071_nirspec_clear-prism
+16 "near exposure-time boundary" 368386889 jw05105-o007_s000018354_nirspec_clear-prism
+16 "near exposure-time boundary" 365764872 jw05105-o007_s000019447_nirspec_clear-prism
+16 "near exposure-time boundary" 365765093 jw05105-o007_s000004887_nirspec_clear-prism
+16 "near exposure-time boundary" 368388084 jw05105-o007_s000006626_nirspec_clear-prism
+16 "near exposure-time boundary" 365764975 jw05105-o007_s000022720_nirspec_clear-prism
+16 "near exposure-time boundary" 365764889 jw05105-o007_s000007537_nirspec_clear-prism
+16 "near exposure-time boundary" 368389508 jw05105-o007_s000006185_nirspec_clear-prism
+16 "near exposure-time boundary" 365764896 jw05105-o007_s000025282_nirspec_clear-prism
+16 "near exposure-time boundary" 368593673 jw05105-o007_s000018912_nirspec_clear-prism
+16 "near exposure-time boundary" 365764924 jw05105-o007_s000024441_nirspec_clear-prism
+16 "near exposure-time boundary" 365764950 jw05105-o007_s000019080_nirspec_clear-prism
+16 "near exposure-time boundary" 368395474 jw05105-o007_s000000612_nirspec_clear-prism
+16 "near exposure-time boundary" 368594996 jw05105-o007_s000018166_nirspec_clear-prism
+16 "near exposure-time boundary" 368593786 jw05105-o007_s000034086_nirspec_clear-prism
+16 "near exposure-time boundary" 368398976 jw05105-o007_s000015251_nirspec_clear-prism
+16 "near exposure-time boundary" 368399413 jw05105-o007_s000022149_nirspec_clear-prism
+16 "near exposure-time boundary" 368399528 jw05105-o007_s000018004_nirspec_clear-prism
+16 "near exposure-time boundary" 365765001 jw05105-o007_s000014415_nirspec_clear-prism
+16 "near exposure-time boundary" 368402892 jw05105-o007_s000008160_nirspec_clear-prism
+16 "near exposure-time boundary" 368403233 jw05105-o007_s000022960_nirspec_clear-prism
+16 "near exposure-time boundary" 368403527 jw05105-o007_s000007157_nirspec_clear-prism
+16 "near exposure-time boundary" 365765050 jw05105-o007_s000008742_nirspec_clear-prism
+16 "near exposure-time boundary" 365765110 jw05105-o007_s000008547_nirspec_clear-prism
+16 "near exposure-time boundary" 365765051 jw05105-o007_s000035930_nirspec_clear-prism
+16 "near exposure-time boundary" 368404960 jw05105-o007_s000019906_nirspec_clear-prism
+16 "near exposure-time boundary" 365765066 jw05105-o007_s000022230_nirspec_clear-prism
+16 "near exposure-time boundary" 377615828 jw05105-o011_s000021434_nirspec_clear-prism
+16 "near exposure-time boundary" 377615834 jw05105-o011_s000022503_nirspec_clear-prism
+16 "near exposure-time boundary" 377615949 jw05105-o011_s000017347_nirspec_clear-prism
+16 "near exposure-time boundary" 377615709 jw05105-o011_s000017521_nirspec_clear-prism
+16 "near exposure-time boundary" 377615510 jw05105-o011_s000009689_nirspec_clear-prism
+16 "near exposure-time boundary" 377615906 jw05105-o011_s000011853_nirspec_clear-prism
+16 "near exposure-time boundary" 377615966 jw05105-o011_s000004240_nirspec_clear-prism
+16 "near exposure-time boundary" 377615976 jw05105-o011_s000020985_nirspec_clear-prism
+16 "near exposure-time boundary" 377615979 jw05105-o011_s000006253_nirspec_clear-prism
+16 "near exposure-time boundary" 377616024 jw05105-o011_s000032113_nirspec_clear-prism
+16 "near exposure-time boundary" 377616090 jw05105-o011_s000017091_nirspec_clear-prism
+16 "near exposure-time boundary" 377616383 jw05105-o011_s000003248_nirspec_clear-prism
+16 "near exposure-time boundary" 377616142 jw05105-o011_s000015639_nirspec_clear-prism
+16 "near exposure-time boundary" 377615597 jw05105-o011_s000027367_nirspec_clear-prism
+16 "near exposure-time boundary" 215419811 jw06595001001_02101_00005_nrs2
+16 "near exposure-time boundary" 215408967 jw06595001001_02101_00003_nrs2
+16 "near exposure-time boundary" 215439692 jw06595001001_02101_00002_nrs2
+16 "near exposure-time boundary" 215411508 jw06595001001_02101_00004_nrs2
+16 "near exposure-time boundary" 215406531 jw06595001001_02101_00001_nrs2
+16 "near exposure-time boundary" 233090274 jw05940001001_02101_00002_nrs2
+16 "near exposure-time boundary" 233097356 jw05940001001_02101_00004_nrs2
+16 "near exposure-time boundary" 233031230 jw05940001001_02101_00001_nrs2
+16 "near exposure-time boundary" 233090314 jw05940001001_02101_00003_nrs2
+16 "near exposure-time boundary" 241746671 jw05940003001_02101_00001_nrs2
+16 "near exposure-time boundary" 242036628 jw05940003001_02101_00003_nrs2
+16 "near exposure-time boundary" 241746711 jw05940003001_02101_00002_nrs2
+16 "near exposure-time boundary" 242036630 jw05940003001_02101_00004_nrs2
+16 "near exposure-time boundary" 193346030 jw01176421001_05101_00001_nrs1
+16 "near exposure-time boundary" 193346050 jw01176421001_07101_00001_nrs2
+16 "near exposure-time boundary" 193337707 jw01176421001_05101_00004_nrs2
+16 "near exposure-time boundary" 193346070 jw01176421001_05101_00003_nrs1
+16 "near exposure-time boundary" 193337731 jw01176421001_05101_00001_nrs2
+16 "near exposure-time boundary" 193337742 jw01176421001_07101_00003_nrs2
+16 "near exposure-time boundary" 193337758 jw01176421001_05101_00002_nrs2
+16 "near exposure-time boundary" 193346135 jw01176421001_05101_00004_nrs1
+16 "near exposure-time boundary" 193337767 jw01176421001_05101_00003_nrs2
+16 "near exposure-time boundary" 193346213 jw01176421001_05101_00002_nrs1
+16 "near exposure-time boundary" 193337801 jw01176421001_07101_00004_nrs2
+16 "near exposure-time boundary" 193337792 jw01176421001_07101_00002_nrs2
+16 "near exposure-time boundary" 230233911 jw01345-o070_v000000155_nirspec_clear-prism
+16 "near exposure-time boundary" 230233606 jw01345-o070_v000000368_nirspec_clear-prism
+16 "near exposure-time boundary" 230229578 jw01345-o070_s000046362_nirspec_clear-prism
+16 "near exposure-time boundary" 230233607 jw01345-o070_v000000013_nirspec_clear-prism
+16 "near exposure-time boundary" 230233608 jw01345-o070_v000000121_nirspec_clear-prism
+16 "near exposure-time boundary" 230233609 jw01345-o070_v000000384_nirspec_clear-prism
+16 "near exposure-time boundary" 230229530 jw01345-o070_s000017599_nirspec_clear-prism
+16 "near exposure-time boundary" 230233611 jw01345-o070_s000027859_nirspec_clear-prism
+16 "near exposure-time boundary" 230234586 jw01345-o070_s000042589_nirspec_clear-prism
+16 "near exposure-time boundary" 230231794 jw01345-o070_v000000371_nirspec_clear-prism
+16 "near exposure-time boundary" 230233613 jw01345-o070_v000000249_nirspec_clear-prism
+16 "near exposure-time boundary" 230231805 jw01345-o070_v000000231_nirspec_clear-prism
+16 "near exposure-time boundary" 230229486 jw01345-o070_v000000363_nirspec_clear-prism
+16 "near exposure-time boundary" 230233614 jw01345-o070_s000008515_nirspec_clear-prism
+16 "near exposure-time boundary" 230233616 jw01345-o070_s000045016_nirspec_clear-prism
+16 "near exposure-time boundary" 230233617 jw01345-o070_v000000256_nirspec_clear-prism
+16 "near exposure-time boundary" 230229532 jw01345-o070_s000027084_nirspec_clear-prism
+16 "near exposure-time boundary" 230229490 jw01345-o070_v000000284_nirspec_clear-prism
+16 "near exposure-time boundary" 230234588 jw01345-o070_v000000172_nirspec_clear-prism
+16 "near exposure-time boundary" 230233619 jw01345-o070_s000029877_nirspec_clear-prism
+16 "near exposure-time boundary" 230229487 jw01345-o070_v000000262_nirspec_clear-prism
+16 "near exposure-time boundary" 230233620 jw01345-o070_v000000174_nirspec_clear-prism
+16 "near exposure-time boundary" 230231675 jw01345-o070_b000000158_nirspec_clear-prism
+16 "near exposure-time boundary" 230231718 jw01345-o070_v000000261_nirspec_clear-prism
+16 "near exposure-time boundary" 230231678 jw01345-o070_v000000166_nirspec_clear-prism
+16 "near exposure-time boundary" 252831044 jw01345-o070_v000000376_nirspec_clear-prism
+16 "near exposure-time boundary" 230231873 jw01345-o070_b000000080_nirspec_clear-prism
+16 "near exposure-time boundary" 230229491 jw01345-o070_v000000129_nirspec_clear-prism
+16 "near exposure-time boundary" 230231877 jw01345-o070_b000000055_nirspec_clear-prism
+16 "near exposure-time boundary" 230233624 jw01345-o070_v000000027_nirspec_clear-prism
+16 "near exposure-time boundary" 230233628 jw01345-o070_v000000299_nirspec_clear-prism
+16 "near exposure-time boundary" 230231783 jw01345-o070_v000000309_nirspec_clear-prism
+1 "dense MSA" 232846877 jw01747-o017_s000000902_nirspec_clear-prism
+1 "dense MSA" 232836709 jw01747-o017_s000000375_nirspec_clear-prism
+1 "dense MSA" 232836649 jw01747-o017_b000000023_nirspec_clear-prism
+1 "dense MSA" 232836744 jw01747-o017_b000000036_nirspec_clear-prism
+1 "dense MSA" 232836651 jw01747-o017_s000000999_nirspec_clear-prism
+1 "dense MSA" 232836653 jw01747-o017_s000000780_nirspec_clear-prism
+1 "dense MSA" 232836654 jw01747-o017_b000000015_nirspec_clear-prism
+1 "dense MSA" 232836656 jw01747-o017_s000000343_nirspec_clear-prism
+1 "dense MSA" 232836689 jw01747-o017_s000000544_nirspec_clear-prism
+1 "dense MSA" 232836732 jw01747-o017_s000000291_nirspec_clear-prism
+1 "dense MSA" 232847110 jw01747-o017_b000000054_nirspec_clear-prism
+1 "dense MSA" 232836658 jw01747-o017_s000000381_nirspec_clear-prism
+1 "dense MSA" 232836660 jw01747-o017_s000000486_nirspec_clear-prism
+1 "dense MSA" 232847168 jw01747-o017_s000000833_nirspec_clear-prism
+1 "dense MSA" 232836725 jw01747-o017_b000000038_nirspec_clear-prism
+1 "dense MSA" 232836715 jw01747-o017_v000000001_nirspec_clear-prism
+1 "dense MSA" 232836662 jw01747-o017_s000000445_nirspec_clear-prism
+1 "dense MSA" 232836664 jw01747-o017_s000000948_nirspec_clear-prism
+1 "dense MSA" 232836665 jw01747-o017_v000000009_nirspec_clear-prism
+1 "dense MSA" 232836668 jw01747-o017_s000000675_nirspec_clear-prism
+1 "dense MSA" 232836670 jw01747-o017_s000000301_nirspec_clear-prism
+1 "dense MSA" 232836754 jw01747-o017_s000000321_nirspec_clear-prism
+1 "dense MSA" 232836672 jw01747-o017_s000000396_nirspec_clear-prism
+1 "dense MSA" 232836674 jw01747-o017_s000000807_nirspec_clear-prism
+1 "dense MSA" 232847395 jw01747-o017_s000000939_nirspec_clear-prism
+1 "dense MSA" 232836675 jw01747-o017_s000000609_nirspec_clear-prism
+1 "dense MSA" 232836677 jw01747-o017_s000000549_nirspec_clear-prism
+1 "dense MSA" 232847458 jw01747-o017_s000000392_nirspec_clear-prism
+1 "dense MSA" 232836679 jw01747-o017_b000000022_nirspec_clear-prism
+1 "dense MSA" 232836681 jw01747-o017_v000000005_nirspec_clear-prism
+1 "dense MSA" 232847530 jw01747-o017_b000000002_nirspec_clear-prism
+1 "dense MSA" 232836688 jw01747-o017_b000000011_nirspec_clear-prism
+1 "dense MSA" 232836682 jw01747-o017_s000000943_nirspec_clear-prism
+1 "dense MSA" 232836685 jw01747-o017_b000000019_nirspec_clear-prism
+1 "dense MSA" 232836697 jw01747-o017_s000000494_nirspec_clear-prism
+1 "dense MSA" 232847646 jw01747-o017_v000000003_nirspec_clear-prism
+1 "dense MSA" 232836693 jw01747-o017_b000000042_nirspec_clear-prism
+1 "dense MSA" 232836686 jw01747-o017_s000000309_nirspec_clear-prism
+1 "dense MSA" 232836750 jw01747-o017_s000000233_nirspec_clear-prism
+1 "dense MSA" 232836719 jw01747-o017_s000000395_nirspec_clear-prism
+1 "dense MSA" 232836711 jw01747-o017_s000000589_nirspec_clear-prism
+1 "dense MSA" 232836707 jw01747-o017_s000000789_nirspec_clear-prism
+1 "dense MSA" 232836736 jw01747-o017_b000000012_nirspec_clear-prism
+1 "dense MSA" 232847840 jw01747-o017_b000000049_nirspec_clear-prism
+1 "dense MSA" 232836691 jw01747-o017_b000000053_nirspec_clear-prism
+1 "dense MSA" 232836737 jw01747-o017_s000000878_nirspec_clear-prism
+1 "dense MSA" 232836695 jw01747-o017_s000001139_nirspec_clear-prism
+1 "dense MSA" 232836751 jw01747-o017_b000000020_nirspec_clear-prism
+1 "dense MSA" 232836699 jw01747-o017_s000001183_nirspec_clear-prism
+1 "dense MSA" 232836701 jw01747-o017_s000000437_nirspec_clear-prism
+1 "dense MSA" 232836702 jw01747-o017_b000000008_nirspec_clear-prism
+1 "dense MSA" 232836704 jw01747-o017_s000000200_nirspec_clear-prism
+1 "dense MSA" 232836731 jw01747-o017_s000000626_nirspec_clear-prism
+1 "dense MSA" 232836745 jw01747-o017_s000000700_nirspec_clear-prism
+1 "dense MSA" 232836706 jw01747-o017_v000000002_nirspec_clear-prism
+1 "dense MSA" 232848007 jw01747-o017_v000000004_nirspec_clear-prism
+1 "dense MSA" 232836734 jw01747-o017_s000000832_nirspec_clear-prism
+1 "dense MSA" 232836752 jw01747-o017_s000000855_nirspec_clear-prism
+1 "dense MSA" 232848043 jw01747-o017_s000000169_nirspec_clear-prism
+1 "dense MSA" 232848060 jw01747-o017_s000000830_nirspec_clear-prism
+1 "dense MSA" 232836713 jw01747-o017_s000000405_nirspec_clear-prism
+1 "dense MSA" 232836717 jw01747-o017_b000000005_nirspec_clear-prism
+1 "dense MSA" 232848105 jw01747-o017_v000000007_nirspec_clear-prism
+1 "dense MSA" 232848127 jw01747-o017_s000000917_nirspec_clear-prism
+1 "dense MSA" 232836753 jw01747-o017_b000000030_nirspec_clear-prism
+1 "dense MSA" 232836721 jw01747-o017_s000000419_nirspec_clear-prism
+1 "dense MSA" 232836738 jw01747-o017_s000000527_nirspec_clear-prism
+1 "dense MSA" 232836723 jw01747-o017_s000001026_nirspec_clear-prism
+1 "dense MSA" 232836727 jw01747-o017_s000000961_nirspec_clear-prism
+1 "dense MSA" 232836729 jw01747-o017_v000000008_nirspec_clear-prism
+1 "dense MSA" 232836733 jw01747-o017_s000000125_nirspec_clear-prism
+1 "dense MSA" 232836735 jw01747-o017_s000000761_nirspec_clear-prism
+1 "dense MSA" 232836739 jw01747-o017_s000000840_nirspec_clear-prism
+1 "dense MSA" 232836743 jw01747-o017_v000000006_nirspec_clear-prism
+1 "dense MSA" 232836740 jw01747-o017_b000000046_nirspec_clear-prism
+1 "dense MSA" 232836741 jw01747-o017_s000000620_nirspec_clear-prism
+1 "dense MSA" 232836742 jw01747-o017_s000000556_nirspec_clear-prism
+1 "dense MSA" 399927114 jw09263-o003_s000023113_nirspec_clear-prism
+1 "dense MSA" 399844556 jw09263-o003_s000012741_nirspec_clear-prism
+1 "dense MSA" 399834361 jw09263-o003_s000003234_nirspec_clear-prism
+1 "dense MSA" 399910694 jw09263-o003_s000003075_nirspec_clear-prism
+1 "dense MSA" 399906328 jw09263-o003_s000003308_nirspec_clear-prism
+1 "dense MSA" 399781227 jw09263-o003_s000020021_nirspec_clear-prism
+1 "dense MSA" 400008073 jw09263-o003_s000031630_nirspec_clear-prism
+1 "dense MSA" 399919963 jw09263-o003_s000004229_nirspec_clear-prism
+1 "dense MSA" 399907146 jw09263-o003_s000021558_nirspec_clear-prism
+1 "dense MSA" 400001429 jw09263-o003_s000022799_nirspec_clear-prism
+1 "dense MSA" 399846347 jw09263-o003_s000024102_nirspec_clear-prism
+1 "dense MSA" 399907150 jw09263-o003_s000001799_nirspec_clear-prism
+1 "dense MSA" 399907227 jw09263-o003_s000003334_nirspec_clear-prism
+1 "dense MSA" 399999078 jw09263-o003_s000005187_nirspec_clear-prism
+1 "dense MSA" 399780950 jw09263-o003_s000011223_nirspec_clear-prism
+1 "dense MSA" 400085861 jw09263-o003_s000005324_nirspec_clear-prism
+1 "dense MSA" 399993590 jw09263-o003_s000005225_nirspec_clear-prism
+1 "dense MSA" 399993899 jw09263-o003_s000010213_nirspec_clear-prism
+1 "dense MSA" 399907929 jw09263-o003_s000010504_nirspec_clear-prism
+1 "dense MSA" 399994206 jw09263-o003_s000025518_nirspec_clear-prism
+1 "dense MSA" 399836279 jw09263-o003_s000025590_nirspec_clear-prism
+1 "dense MSA" 399919200 jw09263-o003_s000022301_nirspec_clear-prism
+1 "dense MSA" 400000898 jw09263-o003_s000011613_nirspec_clear-prism
+2 "selection discrepancies" 399926812 jw09263-o003_s000022726_nirspec_clear-prism
+2 "selection discrepancies" 399781261 jw09263-o003_s000011757_nirspec_clear-prism
+2 "selection discrepancies" 399995468 jw09263-o003_s000036748_nirspec_clear-prism
+2 "selection discrepancies" 400089298 jw09263-o003_s000002412_nirspec_clear-prism
+2 "selection discrepancies" 399995933 jw09263-o003_s000024361_nirspec_clear-prism
+2 "selection discrepancies" 399909384 jw09263-o003_s000018660_nirspec_clear-prism
+2 "selection discrepancies" 399996215 jw09263-o003_s000009472_nirspec_clear-prism
+2 "selection discrepancies" 399842974 jw09263-o003_s000008573_nirspec_clear-prism
+2 "selection discrepancies" 399915422 jw09263-o003_s000015436_nirspec_clear-prism
+2 "selection discrepancies" 399927344 jw09263-o003_s000017836_nirspec_clear-prism
+2 "selection discrepancies" 399921242 jw09263-o003_s000013970_nirspec_clear-prism
+2 "selection discrepancies" 399840564 jw09263-o003_s000005600_nirspec_clear-prism
+2 "selection discrepancies" 399912573 jw09263-o003_s000030158_nirspec_clear-prism
+2 "selection discrepancies" 399840887 jw09263-o003_s000027674_nirspec_clear-prism
+2 "selection discrepancies" 399910203 jw09263-o003_s000017226_nirspec_clear-prism
+2 "selection discrepancies" 399845001 jw09263-o003_s000012151_nirspec_clear-prism
+2 "selection discrepancies" 399915664 jw09263-o003_s000012792_nirspec_clear-prism
+2 "selection discrepancies" 400091931 jw09263-o003_s000017460_nirspec_clear-prism
+2 "selection discrepancies" 399919922 jw09263-o003_s000022736_nirspec_clear-prism
+2 "selection discrepancies" 399842005 jw09263-o003_s000024074_nirspec_clear-prism
+2 "selection discrepancies" 399842824 jw09263-o003_s000001609_nirspec_clear-prism
+2 "selection discrepancies" 399839079 jw09263-o003_s000019537_nirspec_clear-prism
+2 "selection discrepancies" 400001133 jw09263-o003_s000012415_nirspec_clear-prism
+2 "selection discrepancies" 400093969 jw09263-o003_s000015228_nirspec_clear-prism
+2 "selection discrepancies" 399998678 jw09263-o003_s000027386_nirspec_clear-prism
+2 "selection discrepancies" 399835929 jw09263-o003_s000009269_nirspec_clear-prism
+2 "selection discrepancies" 399911739 jw09263-o003_s000004143_nirspec_clear-prism
+2 "selection discrepancies" 399911791 jw09263-o003_s000017179_nirspec_clear-prism
+2 "selection discrepancies" 399841070 jw09263-o003_s000018472_nirspec_clear-prism
+2 "selection discrepancies" 399835979 jw09263-o003_s000009906_nirspec_clear-prism
+2 "selection discrepancies" 399927122 jw09263-o003_s000014270_nirspec_clear-prism
+2 "selection discrepancies" 400117084 jw09263-o003_s000017170_nirspec_clear-prism
+2 "selection discrepancies" 399999234 jw09263-o003_s000009884_nirspec_clear-prism
+2 "selection discrepancies" 399912086 jw09263-o003_s000016940_nirspec_clear-prism
+2 "selection discrepancies" 399999443 jw09263-o003_s000020277_nirspec_clear-prism
+2 "selection discrepancies" 399781223 jw09263-o003_s000010454_nirspec_clear-prism
+2 "selection discrepancies" 399836084 jw09263-o003_s000018829_nirspec_clear-prism
+2 "selection discrepancies" 399839606 jw09263-o003_s000014280_nirspec_clear-prism
+2 "selection discrepancies" 399927113 jw09263-o003_s000012185_nirspec_clear-prism
+2 "selection discrepancies" 399780512 jw09263-o003_s000022635_nirspec_clear-prism
+2 "selection discrepancies" 400119281 jw09263-o003_s000010791_nirspec_clear-prism
+2 "selection discrepancies" 399839201 jw09263-o003_s000016938_nirspec_clear-prism
+2 "selection discrepancies" 399839728 jw09263-o003_s000016220_nirspec_clear-prism
+2 "selection discrepancies" 399913497 jw09263-o003_s000005963_nirspec_clear-prism
+2 "selection discrepancies" 399844580 jw09263-o003_s000016924_nirspec_clear-prism
+2 "selection discrepancies" 400000587 jw09263-o003_s000027396_nirspec_clear-prism
+2 "selection discrepancies" 399837583 jw09263-o003_s000019211_nirspec_clear-prism
+2 "selection discrepancies" 400017530 jw09263-o003_s000021887_nirspec_clear-prism
+2 "selection discrepancies" 399913844 jw09263-o003_s000018773_nirspec_clear-prism
+2 "selection discrepancies" 399844756 jw09263-o003_s000006122_nirspec_clear-prism
+2 "selection discrepancies" 400001527 jw09263-o003_s000025552_nirspec_clear-prism
+2 "selection discrepancies" 400022223 jw09263-o003_s000011368_nirspec_clear-prism
+2 "selection discrepancies" 399845259 jw09263-o003_s000005556_nirspec_clear-prism
+2 "selection discrepancies" 400020799 jw09263-o003_s000004825_nirspec_clear-prism
+2 "selection discrepancies" 399780760 jw09263-o003_s000005137_nirspec_clear-prism
+2 "selection discrepancies" 400100616 jw09263-o003_s000015708_nirspec_clear-prism
+2 "selection discrepancies" 399924659 jw09263-o003_s000015421_nirspec_clear-prism
+2 "selection discrepancies" 400100828 jw09263-o003_s000022790_nirspec_clear-prism
+2 "selection discrepancies" 399914519 jw09263-o003_s000021033_nirspec_clear-prism
+2 "selection discrepancies" 400016757 jw09263-o003_s000002647_nirspec_clear-prism
+2 "selection discrepancies" 400013635 jw09263-o003_s000012365_nirspec_clear-prism
+2 "selection discrepancies" 399920558 jw09263-o003_s000005666_nirspec_clear-prism
+2 "selection discrepancies" 399846596 jw09263-o003_s000005144_nirspec_clear-prism
+2 "selection discrepancies" 400011864 jw09263-o003_s000019866_nirspec_clear-prism
+2 "selection discrepancies" 400008532 jw09263-o003_s000021763_nirspec_clear-prism
+2 "selection discrepancies" 399843830 jw09263-o003_s000036732_nirspec_clear-prism
+2 "selection discrepancies" 399915834 jw09263-o003_s000011449_nirspec_clear-prism
+2 "selection discrepancies" 399847530 jw09263-o003_s000023147_nirspec_clear-prism
+2 "selection discrepancies" 400009510 jw09263-o003_s000014136_nirspec_clear-prism
+2 "selection discrepancies" 400007279 jw09263-o003_s000031795_nirspec_clear-prism
+2 "selection discrepancies" 399844677 jw09263-o003_s000013634_nirspec_clear-prism
+2 "selection discrepancies" 399837713 jw09263-o003_s000009474_nirspec_clear-prism
+2 "selection discrepancies" 399927121 jw09263-o003_s000022314_nirspec_clear-prism
+2 "selection discrepancies" 400007331 jw09263-o003_s000019609_nirspec_clear-prism
+2 "selection discrepancies" 399838175 jw09263-o003_s000012868_nirspec_clear-prism
+2 "selection discrepancies" 399838241 jw09263-o003_s000003958_nirspec_clear-prism
+2 "selection discrepancies" 399847657 jw09263-o003_s000011089_nirspec_clear-prism
+2 "selection discrepancies" 399843978 jw09263-o003_s000018938_nirspec_clear-prism
+2 "selection discrepancies" 399838938 jw09263-o003_s000019979_nirspec_clear-prism
+2 "selection discrepancies" 399781139 jw09263-o003_s000021724_nirspec_clear-prism
+2 "selection discrepancies" 399780911 jw09263-o003_s000008568_nirspec_clear-prism
+2 "selection discrepancies" 399839241 jw09263-o003_s000010822_nirspec_clear-prism
+2 "selection discrepancies" 399781228 jw09263-o003_s000027071_nirspec_clear-prism
+2 "selection discrepancies" 399921662 jw09263-o003_s000010318_nirspec_clear-prism
+2 "selection discrepancies" 399839365 jw09263-o003_s000006532_nirspec_clear-prism
+2 "selection discrepancies" 399925112 jw09263-o003_s000004777_nirspec_clear-prism
+2 "selection discrepancies" 399923967 jw09263-o003_s000024955_nirspec_clear-prism
+2 "selection discrepancies" 399921446 jw09263-o003_s000023786_nirspec_clear-prism
+2 "selection discrepancies" 399921280 jw09263-o003_s000015747_nirspec_clear-prism
+2 "selection discrepancies" 399842158 jw09263-o003_s000019532_nirspec_clear-prism
+2 "selection discrepancies" 399844923 jw09263-o003_s000016520_nirspec_clear-prism
+2 "selection discrepancies" 399840182 jw09263-o003_s000023857_nirspec_clear-prism
+2 "selection discrepancies" 399924466 jw09263-o003_s000013086_nirspec_clear-prism
+2 "selection discrepancies" 399927118 jw09263-o003_s000005344_nirspec_clear-prism
+2 "selection discrepancies" 399781225 jw09263-o003_s000017862_nirspec_clear-prism
+2 "selection discrepancies" 399846518 jw09263-o003_s000024853_nirspec_clear-prism
+2 "selection discrepancies" 399846348 jw09263-o003_s000019922_nirspec_clear-prism
+2 "selection discrepancies" 400014173 jw09263-o003_s000025692_nirspec_clear-prism
+2 "selection discrepancies" 399844482 jw09263-o003_s000005520_nirspec_clear-prism
+2 "selection discrepancies" 399842313 jw09263-o003_s000025165_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895603 jw04233-o006_s000066259_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232951406 jw04233-o001_v000000059_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 252833843 jw04233-o005_s000040722_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232952275 jw04233-o004_s000023645_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232949658 jw04233-o001_v000000073_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895158 jw04233-o004_s000046036_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232953406 jw04233-o006_v000000106_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232951282 jw04233-o004_s000036693_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232894037 jw04233-o003_s000166098_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 234144488 jw04233-o002_s000158050_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895766 jw04233-o006_s000063510_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232950487 jw04233-o006_v000000087_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 234087378 jw04233-o002_s000167900_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232893747 jw04233-o001_s000039865_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 234087882 jw04233-o002_s000147117_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232889810 jw04233-o005_s000029232_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895574 jw04233-o006_s000065184_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232893918 jw04233-o001_s000066489_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232893789 jw04233-o001_s000039286_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232951164 jw04233-o006_s000028812_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232893767 jw04233-o001_s000042957_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895735 jw04233-o006_s000956207_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 234087259 jw04233-o002_s000128107_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232893856 jw04233-o001_s000057065_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 234118473 jw04233-o002_s000181073_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895619 jw04233-o006_s000029901_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232894010 jw04233-o001_s000036575_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895128 jw04233-o004_v000000046_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232951172 jw04233-o006_s000052384_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895759 jw04233-o006_s000054709_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232948361 jw04233-o005_s000029489_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232953083 jw04233-o006_v000000067_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 252829557 jw04233-o004_s000041265_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232894255 jw04233-o003_s000163013_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232951470 jw04233-o006_s000050707_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232894175 jw04233-o001_v000000137_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895137 jw04233-o004_s000046861_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232952580 jw04233-o004_v000000050_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 234104684 jw04233-o002_s000148225_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232894222 jw04233-o003_s000027503_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232894275 jw04233-o003_v000000008_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895682 jw04233-o006_s000040361_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232894433 jw04233-o003_s000146970_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232893864 jw04233-o001_s000018070_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232894432 jw04233-o003_s000026414_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895202 jw04233-o004_s000041483_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232894815 jw04233-o004_s000009339_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232949277 jw04233-o003_s000183121_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232948575 jw04233-o005_s000028026_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232954178 jw04233-o003_s000157761_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895774 jw04233-o006_s000049552_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232953291 jw04233-o001_s000018149_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232894025 jw04233-o001_s000067473_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232951445 jw04233-o004_s000012610_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232894520 jw04233-o003_s000184259_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 234087359 jw04233-o002_s000175267_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232952954 jw04233-o001_s000063883_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 234087645 jw04233-o002_s000144540_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232950348 jw04233-o003_s000013268_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895459 jw04233-o006_s000048492_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232896865 jw04233-o005_s000009809_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895690 jw04233-o006_v000000020_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895244 jw04233-o004_s000042295_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232897183 jw04233-o005_v000000014_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 234087124 jw04233-o002_s000149971_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232953823 jw04233-o001_v000000060_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232953084 jw04233-o001_s000056222_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232953962 jw04233-o004_s000027218_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232948774 jw04233-o006_s000037791_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 234177980 jw04233-o002_s000149000_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232892890 jw04233-o005_s000001240_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232951837 jw04233-o004_v000000087_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 234118525 jw04233-o002_s000154711_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895700 jw04233-o006_s000032272_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232893865 jw04233-o003_s000139072_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 234151995 jw04233-o002_v000000057_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232949795 jw04233-o006_s000043814_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232953629 jw04233-o001_s000022242_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232897104 jw04233-o005_s000009838_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232951772 jw04233-o001_s000030434_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 234178947 jw04233-o002_s000146223_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 234087137 jw04233-o002_s000143967_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232889949 jw04233-o001_s000035701_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232893869 jw04233-o003_s000028910_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895606 jw04233-o006_s000065930_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232953684 jw04233-o001_s000044187_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 234131559 jw04233-o002_v000000080_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232952642 jw04233-o005_v000000114_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232954005 jw04233-o001_v000000055_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232893907 jw04233-o001_s000030876_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895501 jw04233-o006_s000051234_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232893985 jw04233-o001_v000000082_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895654 jw04233-o006_v000000004_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232950603 jw04233-o006_v000000066_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232894480 jw04233-o003_v000000054_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 234118905 jw04233-o002_v000000045_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232895573 jw04233-o006_v000000038_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 234087347 jw04233-o002_v000000063_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232893913 jw04233-o003_s000152076_nirspec_clear-prism
+541 "historical batch 541 / remaining coverage" 232893882 jw04233-o001_s000064593_nirspec_clear-prism

@@ -1,0 +1,389 @@
+{
+  "date": "2026-12-09",
+  "purpose": "Organize FS source classification, redshift, wavelength and deferred science work",
+  "moves": [
+    {
+      "old": "BOBCAT_2018_ASSESSMENT.md",
+      "new": "docs/experimental/source_analysis/BOBCAT_2018_ASSESSMENT.md",
+      "symlink_target": null,
+      "sha256": "8aa1a81b8e7dfd2c1b36bc1d45dd37818a26e4e3206e621255a83f00e55b89be"
+    },
+    {
+      "old": "FS_SAMPLE_CONTEXT.md",
+      "new": "docs/experimental/source_analysis/FS_SAMPLE_CONTEXT.md",
+      "symlink_target": null,
+      "sha256": "74ff6512655f6264761800d7ae3a0606bb388b3d35f36b72581065832f4b1a64"
+    },
+    {
+      "old": "PASCHEN_SAMPLE_CONTEXT.md",
+      "new": "docs/experimental/source_analysis/PASCHEN_SAMPLE_CONTEXT.md",
+      "symlink_target": null,
+      "sha256": "024354b26ea7cfd533118d61ff5fc810edbea602bd4ff4e25b4f9053dc257edf"
+    },
+    {
+      "old": "REDSHIFT_CONTEXT.md",
+      "new": "docs/experimental/source_analysis/REDSHIFT_CONTEXT.md",
+      "symlink_target": null,
+      "sha256": "4864389ff3ca5b85180ef743edab5eb972d2872fb526de451c090439acc46854"
+    },
+    {
+      "old": "RESTART_BALMER_PASCHEN_LUMINOSITY.md",
+      "new": "docs/experimental/source_analysis/RESTART_BALMER_PASCHEN_LUMINOSITY.md",
+      "symlink_target": null,
+      "sha256": "55906cf53d2d5d6ae45e66a360a9312f54dcc6422296d0c57c32b19216242038"
+    },
+    {
+      "old": "RESTART_SOURCE_CLASSIFICATION.md",
+      "new": "docs/experimental/source_analysis/RESTART_SOURCE_CLASSIFICATION.md",
+      "symlink_target": null,
+      "sha256": "41742f8d2933bb8b5eab7417fe976aefbc6026fe4bddda2f7dc74e1526c4927f"
+    },
+    {
+      "old": "SOURCE_CLASSIFICATION.md",
+      "new": "docs/experimental/source_analysis/SOURCE_CLASSIFICATION.md",
+      "symlink_target": null,
+      "sha256": "261792399c390c78feb28584777106a1ac78d15e0adce7b7d933a4eb8d072576"
+    },
+    {
+      "old": "TARGETING_METADATA.md",
+      "new": "docs/experimental/source_analysis/TARGETING_METADATA.md",
+      "symlink_target": null,
+      "sha256": "f4f0fefa5a7e29d06c8dbee44de1aa9d0cfe974babaa6f7e65c4a87ebeb3ce11"
+    },
+    {
+      "old": "WAVELENGTH_ASSESSMENT_CONTEXT.md",
+      "new": "docs/experimental/source_analysis/WAVELENGTH_ASSESSMENT_CONTEXT.md",
+      "symlink_target": null,
+      "sha256": "de1169cf7cc2e0965dbf0ddc866ed90f956eab81c95ee7d2cbbbd5e8580f2b48"
+    },
+    {
+      "old": "ASSESSMENT.md",
+      "new": "docs/experimental/source_analysis/ASSESSMENT.md",
+      "symlink_target": "/Users/jrrigby1/AI_experiments/FS_prism_sources_v1.0/ASSESSMENT.md",
+      "sha256": "35bc4e262643785fa28adbc3724b5e98313baa0361751c6b7792e5a157963c88"
+    },
+    {
+      "old": "NOD_ARTIFACT_REPORT.md",
+      "new": "docs/experimental/source_analysis/NOD_ARTIFACT_REPORT.md",
+      "symlink_target": "/Users/jrrigby1/AI_experiments/Temp/FS_source_assessment/NOD_ARTIFACT_REPORT.md",
+      "sha256": "729d00f91d8a51727554988c48d872de507c0b63c60baad5aef55115aa92873f"
+    },
+    {
+      "old": "scripts/analyze_extracted_fs_sources.py",
+      "new": "scripts/experimental/source_analysis/analyze_extracted_fs_sources.py",
+      "symlink_target": null,
+      "sha256": "376070df09c35469e5be4e6ebb057674f22901f1ca7dd8c2f8aa352cd1b7bb2e"
+    },
+    {
+      "old": "scripts/fit_source_redshifts.py",
+      "new": "scripts/experimental/source_analysis/fit_source_redshifts.py",
+      "symlink_target": null,
+      "sha256": "ecc33bef325db68ea794a4907995e448fbd246cb06e9d579c2ca763752cc4ee4"
+    },
+    {
+      "old": "scripts/review_source_spectra.py",
+      "new": "scripts/experimental/source_analysis/review_source_spectra.py",
+      "symlink_target": null,
+      "sha256": "39f1b6cae9bdb7e59175ac9ee7774dd9c952690a07bb5c0518429f81c3faff38"
+    },
+    {
+      "old": "scripts/manage_fs_redshift_review.py",
+      "new": "scripts/experimental/source_analysis/manage_fs_redshift_review.py",
+      "symlink_target": null,
+      "sha256": "da66277a0cc7a6e2e408aefb23c4563ccff24ce30f77a609b50f5efbad9da739"
+    },
+    {
+      "old": "scripts/fs_redshift_review.html",
+      "new": "scripts/experimental/source_analysis/fs_redshift_review.html",
+      "symlink_target": null,
+      "sha256": "13facfefb6756d8e6a57e381ac89f10bb3afc26765f23cffd42d2866d2435426"
+    },
+    {
+      "old": "scripts/fit_good_source_continua.py",
+      "new": "scripts/experimental/source_analysis/fit_good_source_continua.py",
+      "symlink_target": null,
+      "sha256": "dd481e01d6aa45ac7ebef016f8f9633c8cc348b7e9b70a5ad4e5ed095bef4d46"
+    },
+    {
+      "old": "scripts/fit_good_source_lines.py",
+      "new": "scripts/experimental/source_analysis/fit_good_source_lines.py",
+      "symlink_target": null,
+      "sha256": "26e68e46cfcfcf3946e25d3a313a6d643c919ae22894bedd0032231563f8c568"
+    },
+    {
+      "old": "scripts/fit_precise_galaxy_lines.py",
+      "new": "scripts/experimental/source_analysis/fit_precise_galaxy_lines.py",
+      "symlink_target": null,
+      "sha256": "0479684f71b903124cb7ddfce38146ce81808a18ed15d43212cf341bcf51d127"
+    },
+    {
+      "old": "scripts/refit_pp04_sample.py",
+      "new": "scripts/experimental/source_analysis/refit_pp04_sample.py",
+      "symlink_target": null,
+      "sha256": "b74f2883bb457f7f1bf401e14c0c78df76a7375616bd48dfa2d1c674f0a77648"
+    },
+    {
+      "old": "scripts/restart_paschen_sample.py",
+      "new": "scripts/experimental/source_analysis/restart_paschen_sample.py",
+      "symlink_target": null,
+      "sha256": "beab54607e48f272eee0f5dd736d13695626cb9c0ef90e64be6984d5fa31bcf8"
+    },
+    {
+      "old": "scripts/extend_hydrogen_limits.py",
+      "new": "scripts/experimental/source_analysis/extend_hydrogen_limits.py",
+      "symlink_target": null,
+      "sha256": "b76cec272f698f44a3b62da5bd948926317c90d09dc9a9ff2f03231c330f162e"
+    },
+    {
+      "old": "scripts/measure_halpha_endpoints.py",
+      "new": "scripts/experimental/source_analysis/measure_halpha_endpoints.py",
+      "symlink_target": null,
+      "sha256": "68c886b0fd5a4da2f1705e72f3d8bcb12856bf011755256be1fefecd215a5184"
+    },
+    {
+      "old": "scripts/render_nii_components.py",
+      "new": "scripts/experimental/source_analysis/render_nii_components.py",
+      "symlink_target": null,
+      "sha256": "f56940711409fd92f15b9db3dbd9903105dbe659c469025659b53a81c6f57526"
+    },
+    {
+      "old": "scripts/plot_hydrogen_attenuation.py",
+      "new": "scripts/experimental/source_analysis/plot_hydrogen_attenuation.py",
+      "symlink_target": null,
+      "sha256": "835474a4f8e1090c48ada7a439606d2ec23e6844223d1d61b73a22cba0408c25"
+    },
+    {
+      "old": "scripts/compare_hydrogen_pair_attenuation.py",
+      "new": "scripts/experimental/source_analysis/compare_hydrogen_pair_attenuation.py",
+      "symlink_target": null,
+      "sha256": "67122536abcc64340608a3f8976f1602ae0eef09b7d40c5fb54b9e0229bcf091"
+    },
+    {
+      "old": "scripts/compare_balmer_combined_luminosity.py",
+      "new": "scripts/experimental/source_analysis/compare_balmer_combined_luminosity.py",
+      "symlink_target": null,
+      "sha256": "969962353efcf07668d73e064fef999ff37ec7319c76df8d7e9e04459a6b9e3c"
+    },
+    {
+      "old": "scripts/plot_intrinsic_halpha_comparison.py",
+      "new": "scripts/experimental/source_analysis/plot_intrinsic_halpha_comparison.py",
+      "symlink_target": null,
+      "sha256": "de525e1e9d7ff54ab856b6a9451a7a52882acf7fd3927ed2c2d540614972442b"
+    },
+    {
+      "old": "scripts/diagnose_source17_paalpha.py",
+      "new": "scripts/experimental/source_analysis/diagnose_source17_paalpha.py",
+      "symlink_target": null,
+      "sha256": "c474eee2c2027f1e68829aa1fe3167dabbb9443e5cb833917f1cf7cad7351131"
+    },
+    {
+      "old": "scripts/plot_source17_full_solutions.py",
+      "new": "scripts/experimental/source_analysis/plot_source17_full_solutions.py",
+      "symlink_target": null,
+      "sha256": "3adfdfb794048a072ba362457439682c366927fbcb04c67a67e6dcd6100bf2cc"
+    },
+    {
+      "old": "scripts/assess_fs_wavelengths.py",
+      "new": "scripts/experimental/source_analysis/assess_fs_wavelengths.py",
+      "symlink_target": null,
+      "sha256": "4b7491c27e0a564f0917538ad392c1c6a4655228a7a0d33f91b472ac073fb1d9"
+    },
+    {
+      "old": "scripts/assess_fs_wavelengths_initial.py",
+      "new": "scripts/experimental/source_analysis/assess_fs_wavelengths_initial.py",
+      "symlink_target": null,
+      "sha256": "091700b5a904aec0ff32b50c15d60611534ec48c107bfd3788236868677c1681"
+    },
+    {
+      "old": "scripts/measure_fs_wavelength_complexes.py",
+      "new": "scripts/experimental/source_analysis/measure_fs_wavelength_complexes.py",
+      "symlink_target": null,
+      "sha256": "b36cfba05fe5eb313772cfac9f1295ab0886d3644ba06105beb7b40e644133f0"
+    },
+    {
+      "old": "scripts/summarize_fs_wavelengths.py",
+      "new": "scripts/experimental/source_analysis/summarize_fs_wavelengths.py",
+      "symlink_target": null,
+      "sha256": "53dbbb2b248793d4831ab5c1e3ccea206aa9c27b5e41153d3969ec64d9033cbc"
+    },
+    {
+      "old": "scripts/check_fs_wavelength_sensitivity.py",
+      "new": "scripts/experimental/source_analysis/check_fs_wavelength_sensitivity.py",
+      "symlink_target": null,
+      "sha256": "70aab9e798d360e3409fd9ff63fabde68da0d63768a2a6cf70bf075eda42fd9a"
+    },
+    {
+      "old": "scripts/write_fs_wavelength_report.py",
+      "new": "scripts/experimental/source_analysis/write_fs_wavelength_report.py",
+      "symlink_target": null,
+      "sha256": "112105ba282f26bfccd9f806c0bdddb5ab47577dff091a32a0329261662422db"
+    },
+    {
+      "old": "scripts/make_fs_analysis_plots.py",
+      "new": "scripts/experimental/source_analysis/make_fs_analysis_plots.py",
+      "symlink_target": null,
+      "sha256": "f5270eaf15a5ec5df5f676af3fb8e041602dede6a433f494a39dd05dc6bf9965"
+    },
+    {
+      "old": "scripts/plot_good_fs_spectra.py",
+      "new": "scripts/experimental/source_analysis/plot_good_fs_spectra.py",
+      "symlink_target": null,
+      "sha256": "c8bcc0f3578fc93d5f1782f18b632c68804b57b4fe9c95bcba5a381d6e452d72"
+    },
+    {
+      "old": "scripts/make_good_galaxy_spectra_pdf.py",
+      "new": "scripts/experimental/source_analysis/make_good_galaxy_spectra_pdf.py",
+      "symlink_target": null,
+      "sha256": "fe4d135d00a39e0d675257dc403bf38349db795ca3934fd642c308cf47444c8f"
+    },
+    {
+      "old": "scripts/build_fs_review_html.py",
+      "new": "scripts/experimental/source_analysis/build_fs_review_html.py",
+      "symlink_target": null,
+      "sha256": "f08cff8804b0d82b5023a038df4609788cefd2d106f10903d0e7228dd587e639"
+    },
+    {
+      "old": "scripts/serve_fs_review.py",
+      "new": "scripts/experimental/source_analysis/serve_fs_review.py",
+      "symlink_target": null,
+      "sha256": "9969388e7b5cf927bddd731acd2cfc9f01d968c83f8397378ab8aabca9f633a2"
+    },
+    {
+      "old": "scripts/apply_fs_review_masks.py",
+      "new": "scripts/experimental/source_analysis/apply_fs_review_masks.py",
+      "symlink_target": null,
+      "sha256": "253b3b08ffce658ef1b0732df82d5a245542bd03f3f4a00cdf8848a34afa2dbe"
+    },
+    {
+      "old": "scripts/refresh_fixed_slit_assessment.py",
+      "new": "scripts/experimental/source_analysis/refresh_fixed_slit_assessment.py",
+      "symlink_target": null,
+      "sha256": "fd21dd4acca59369dfb0f14a15cd006fc0951c5646effff23ebc6258b240d128"
+    },
+    {
+      "old": "scripts/build_fs_skip_reviews.py",
+      "new": "scripts/experimental/source_analysis/build_fs_skip_reviews.py",
+      "symlink_target": null,
+      "sha256": "925b661f654dfd3457f93533ae66de6a348f8efa60cbb426d411f889eadedee9"
+    },
+    {
+      "old": "docs/experimental/FS_SOURCE_CLASSIFICATION.md",
+      "new": "docs/experimental/source_analysis/FS_SOURCE_CLASSIFICATION.md",
+      "symlink_target": null,
+      "sha256": "333a3557d7ee11d33116870e71258c527e0d0cb5993e91042316deffe79a6947"
+    }
+  ],
+  "updated_text_files": [
+    "docs/experimental/source_analysis/FS_SAMPLE_CONTEXT.md",
+    "README.md",
+    "docs/experimental/source_analysis/REDSHIFT_CONTEXT.md",
+    "docs/experimental/source_analysis/PASCHEN_SAMPLE_CONTEXT.md",
+    "docs/experimental/source_analysis/SOURCE_CLASSIFICATION.md",
+    "docs/experimental/source_analysis/RESTART_BALMER_PASCHEN_LUMINOSITY.md",
+    "MIGRATION_STATUS.md",
+    "docs/experimental/source_analysis/FS_SOURCE_CLASSIFICATION.md",
+    "scripts/experimental/source_analysis/refit_pp04_sample.py",
+    "scripts/experimental/source_analysis/extend_hydrogen_limits.py",
+    "scripts/fs_catalog_readme.md",
+    "scripts/experimental/source_analysis/assess_fs_wavelengths.py",
+    "scripts/experimental/source_analysis/diagnose_source17_paalpha.py",
+    "scripts/experimental/source_analysis/compare_balmer_combined_luminosity.py",
+    "scripts/experimental/source_analysis/build_fs_skip_reviews.py",
+    "scripts/experimental/source_analysis/plot_good_fs_spectra.py",
+    "scripts/experimental/source_analysis/measure_fs_wavelength_complexes.py",
+    "scripts/experimental/source_analysis/build_fs_review_html.py",
+    "scripts/experimental/source_analysis/restart_paschen_sample.py",
+    "scripts/experimental/source_analysis/make_fs_analysis_plots.py",
+    "scripts/experimental/source_analysis/assess_fs_wavelengths_initial.py",
+    "scripts/experimental/source_analysis/refresh_fixed_slit_assessment.py",
+    "scripts/experimental/source_analysis/check_fs_wavelength_sensitivity.py",
+    "scripts/experimental/source_analysis/apply_fs_review_masks.py",
+    "scripts/experimental/source_analysis/plot_source17_full_solutions.py",
+    "scripts/experimental/source_analysis/plot_intrinsic_halpha_comparison.py",
+    "scripts/README.md",
+    "scripts/experimental/source_analysis/review_source_spectra.py",
+    "scripts/experimental/source_analysis/fit_source_redshifts.py",
+    "scripts/experimental/source_analysis/analyze_extracted_fs_sources.py",
+    "scripts/experimental/source_analysis/measure_halpha_endpoints.py",
+    "scripts/experimental/source_analysis/manage_fs_redshift_review.py",
+    "scripts/experimental/source_analysis/compare_hydrogen_pair_attenuation.py",
+    "scripts/experimental/source_analysis/fit_good_source_lines.py",
+    "scripts/experimental/source_analysis/make_good_galaxy_spectra_pdf.py",
+    "scripts/experimental/source_analysis/fit_precise_galaxy_lines.py",
+    "scripts/experimental/source_analysis/serve_fs_review.py",
+    "scripts/experimental/source_analysis/summarize_fs_wavelengths.py",
+    "scripts/experimental/source_analysis/fit_good_source_continua.py",
+    "scripts/experimental/source_analysis/render_nii_components.py",
+    "scripts/experimental/source_analysis/plot_hydrogen_attenuation.py",
+    "scripts/experimental/source_analysis/write_fs_wavelength_report.py",
+    "src/nirspec_ninja/pipeline/README.md",
+    "src/nirspec_ninja/line_fitting/README.md",
+    "src/nirspec_ninja/fixed_slit/README.md",
+    "src/nirspec_ninja/fixed_slit/experimental/live_review.py",
+    "src/nirspec_ninja/fixed_slit/experimental/README.md",
+    "tests/test_live_review.py",
+    "tests/test_plot_fs_attenuation.py"
+  ],
+  "script_compatibility": "Old scripts/ entry points are relative symlinks; canonical files are scripts/experimental/source_analysis/.",
+  "external_science_products": "Unchanged",
+  "validation": {
+    "focused_tests": "33 passed in 5.92s",
+    "test_log": "/Users/jrrigby1/AI_experiments/Temp/source_analysis_reorganization_tests.log",
+    "cli_help_passed": [
+      "scripts/experimental/source_analysis/fit_source_redshifts.py",
+      "scripts/fit_source_redshifts.py",
+      "scripts/experimental/source_analysis/review_source_spectra.py",
+      "scripts/experimental/source_analysis/compare_balmer_combined_luminosity.py"
+    ],
+    "all_canonical_python_files": "AST parse passed",
+    "new_entry_point_documentation": "local links verified",
+    "science_product_report_links": "Original targets and contents preserved"
+  },
+  "final_moved_file_sha256": {
+    "docs/experimental/source_analysis/BOBCAT_2018_ASSESSMENT.md": "8aa1a81b8e7dfd2c1b36bc1d45dd37818a26e4e3206e621255a83f00e55b89be",
+    "docs/experimental/source_analysis/FS_SAMPLE_CONTEXT.md": "dbc9ffc1c98895bc88f4227632d379d7a056d166e7f46ea2cc915bea29bccc25",
+    "docs/experimental/source_analysis/PASCHEN_SAMPLE_CONTEXT.md": "dd5a1a59de5d2fd6178ecc13563ceb4bc0e6cf3a9d1d2407919f8ab633dff3c3",
+    "docs/experimental/source_analysis/REDSHIFT_CONTEXT.md": "500ec216009525945662f2ec21fdd2ed9448e789713051cb9e1247777d64d402",
+    "docs/experimental/source_analysis/RESTART_BALMER_PASCHEN_LUMINOSITY.md": "3e6a014674787202327664acbd4639f750cb840a5773e6c85334f1149463685d",
+    "docs/experimental/source_analysis/RESTART_SOURCE_CLASSIFICATION.md": "e0dfc0ddf6240201b51680bb443ed10e888706bb2dff0563e08fc4c2e0d3c54c",
+    "docs/experimental/source_analysis/SOURCE_CLASSIFICATION.md": "2d58d08c1cfcf16e8451ff03b010db23b97f0dcbf5ac5807a1501eee7475a03f",
+    "docs/experimental/source_analysis/TARGETING_METADATA.md": "f4f0fefa5a7e29d06c8dbee44de1aa9d0cfe974babaa6f7e65c4a87ebeb3ce11",
+    "docs/experimental/source_analysis/WAVELENGTH_ASSESSMENT_CONTEXT.md": "df02941a1c2b5127eae8e1b99e151233323a72b0b20b8297f732e15e702b66c8",
+    "docs/experimental/source_analysis/ASSESSMENT.md": "35bc4e262643785fa28adbc3724b5e98313baa0361751c6b7792e5a157963c88",
+    "docs/experimental/source_analysis/NOD_ARTIFACT_REPORT.md": "729d00f91d8a51727554988c48d872de507c0b63c60baad5aef55115aa92873f",
+    "scripts/experimental/source_analysis/analyze_extracted_fs_sources.py": "e37a52c8d5c02c0753e7bf14130fb61884e7e51c88466d945e1be98063f9f04c",
+    "scripts/experimental/source_analysis/fit_source_redshifts.py": "e0e7f7bcef39b91c1c8ca86d751f52fcf87738bd467402c059faeb8679ea6c1f",
+    "scripts/experimental/source_analysis/review_source_spectra.py": "058e9be460fae914e9fae58a8829058bb04ef1f5f215af6b6f6eb00d76e051ec",
+    "scripts/experimental/source_analysis/manage_fs_redshift_review.py": "4b038e91fd22d3448e67c34b5d0620da0ee881597d2e489651f5e7b31de3885d",
+    "scripts/experimental/source_analysis/fs_redshift_review.html": "13facfefb6756d8e6a57e381ac89f10bb3afc26765f23cffd42d2866d2435426",
+    "scripts/experimental/source_analysis/fit_good_source_continua.py": "a53215a61a94d291b27a921901176e5e45dac2acf1d7dd004e15a5da73696b19",
+    "scripts/experimental/source_analysis/fit_good_source_lines.py": "ac2aa76d2d8d798190b8937a987d66388e8fb5136e6d0ab417d6082afde2ae40",
+    "scripts/experimental/source_analysis/fit_precise_galaxy_lines.py": "1d4d56df1fd06a50b313dc4102393a40dc7b20e8c70c067e81473d6ab3b728c8",
+    "scripts/experimental/source_analysis/refit_pp04_sample.py": "e8d5194ebb2290f83aeb0a473e5e78f85696fa48a60793df55ae6a5474c463f1",
+    "scripts/experimental/source_analysis/restart_paschen_sample.py": "35faeeffc4fbad031ef71c7f6b4d4ca12168fa393e66e19211dc1f9bd515e28a",
+    "scripts/experimental/source_analysis/extend_hydrogen_limits.py": "3942650caceedc89e315dd9b87f4b35c98e7373e3f63bc2c162182fc8e355bf8",
+    "scripts/experimental/source_analysis/measure_halpha_endpoints.py": "990dac28efd7bd54021710a6613380ea7f86215754151b3684254d738f7dec9c",
+    "scripts/experimental/source_analysis/render_nii_components.py": "d44472e3de9ee868e669ccfef2474962362e73e3d5c754de32aadf8197cd4c07",
+    "scripts/experimental/source_analysis/plot_hydrogen_attenuation.py": "c6901514ec2c2308efbecd058ba22aeba8c8c3b7c766f0d3d5c1e51618c2bc4d",
+    "scripts/experimental/source_analysis/compare_hydrogen_pair_attenuation.py": "01fefc0a51a2cf7f8f09133d985a7e8cd0ae055350358178b3a52437eabfd68c",
+    "scripts/experimental/source_analysis/compare_balmer_combined_luminosity.py": "ee15fb2fa15d38563bd57ba720c65849e2b9ed3597dca22150bd57487b3c8fa3",
+    "scripts/experimental/source_analysis/plot_intrinsic_halpha_comparison.py": "9ec0f2a1ab8febe226033e71ba49c0e09684100c3981b318140888f594d96b8e",
+    "scripts/experimental/source_analysis/diagnose_source17_paalpha.py": "a5c01f6dbfe50b78c1a77e478cc320f54f60673744caa592e80e7d540859f1c0",
+    "scripts/experimental/source_analysis/plot_source17_full_solutions.py": "397fbed658e9e71c8a74e81eb7b01af7045dcb26a1156ff34873ba0314eb0985",
+    "scripts/experimental/source_analysis/assess_fs_wavelengths.py": "51133f63c387436ca39f9f4581e49b44bf43be49a163fc4e6ed6b9372fac16f3",
+    "scripts/experimental/source_analysis/assess_fs_wavelengths_initial.py": "04b3b145295a374f6a32795d408abe272ee3edbc5fde0394fdb219a79ce8d4cc",
+    "scripts/experimental/source_analysis/measure_fs_wavelength_complexes.py": "1ee50e0fe3e46e52d7b38c668eacea07c51687b7afe9d4391dd96d4749394423",
+    "scripts/experimental/source_analysis/summarize_fs_wavelengths.py": "7b7d919ea6b00f2c6a8f78077d81f978ec8d525cdf4685fd8f97a2977d0ec4ce",
+    "scripts/experimental/source_analysis/check_fs_wavelength_sensitivity.py": "c2c587b3c376325c1d1e15bf353f5e32bf13519f549252af31356dd3889db39a",
+    "scripts/experimental/source_analysis/write_fs_wavelength_report.py": "c82c1e0f4991debb6bd0b5a018c43babd1e96b810332af23e0a259f9b2ed7b55",
+    "scripts/experimental/source_analysis/make_fs_analysis_plots.py": "f935d97188b58f8962855bc9c1fc7e00708ecfa613bc07764c2097520dab0de8",
+    "scripts/experimental/source_analysis/plot_good_fs_spectra.py": "3ebfd55bcc1ee1b47ef940383379045577a1713a7482e446fcfff78df14962a0",
+    "scripts/experimental/source_analysis/make_good_galaxy_spectra_pdf.py": "e7e6fabe90eb34f702c1e338381b6c9c3e9f32d51678f23ea4de1f20b19ae8c8",
+    "scripts/experimental/source_analysis/build_fs_review_html.py": "abf4d4f17a166120ffe8a42e5baa26eda90e2d4af3428c9aa1c63804aa71c53c",
+    "scripts/experimental/source_analysis/serve_fs_review.py": "f38243c9655365a1f249b988ea6d7dc27de34019feee395e4a715297df89edd0",
+    "scripts/experimental/source_analysis/apply_fs_review_masks.py": "628530f4eec96b4f1aff0ca9f81132fa237943e82fff42a0103fe2825f087c81",
+    "scripts/experimental/source_analysis/refresh_fixed_slit_assessment.py": "c8ace6c6d2e9b213072eb7ff397580b51e776a300645f820b53bbdbee2ae062f",
+    "scripts/experimental/source_analysis/build_fs_skip_reviews.py": "ea4856b2aa0bd1bd15633805a540ed1c19d80db1e2e76559a672b22b8c8003a1",
+    "docs/experimental/source_analysis/FS_SOURCE_CLASSIFICATION.md": "8d031aafcf5ac7c595fdce48ba1a27ce472e199fbaa534f9a902a482cfc5b5b3"
+  }
+}

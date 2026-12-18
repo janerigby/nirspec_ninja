@@ -1,0 +1,29 @@
+{
+  "case": "4125:nirspec",
+  "status": "fail",
+  "python": "/Users/jrrigby1/AI_experiments/References_and_Tools/JWSTDP-3.0.0-10-py314-macos-arm64/bin/python",
+  "astroquery": "0.4.13.dev1+g77ee07db8",
+  "elapsed_seconds": 56.183315582806244,
+  "caom_observation_seconds": 0.33616587496362627,
+  "caom_observations": 162,
+  "production_discovery_seconds": 0.003071540966629982,
+  "production_route": "caom_fallback",
+  "shared_mission_query_seconds": 7.5234732090029866,
+  "mission_unique_files": 144,
+  "sample_observations": 6,
+  "completed_product_batches": 3,
+  "reference_unique_files": 6,
+  "missing_from_mission": [
+    "jw04125012001_02101_00001_nrs2_uncal.fits",
+    "jw04125012001_02101_00004_nrs2_uncal.fits",
+    "jw04125014001_02101_00004_nrs2_uncal.fits",
+    "jw04125016001_04101_00008_nrs2_uncal.fits",
+    "jw04125022001_03101_00004_nrs2_uncal.fits",
+    "jw04125025001_02101_00006_nrs2_uncal.fits"
+  ],
+  "target_directory_mismatches": [],
+  "sample_product_seconds": 48.25698620802723,
+  "aws_files_checked": 0,
+  "missing_aws_sizes": [],
+  "description": "Route: caom_fallback; 144 mission files; 6 sampled reference files; 6 missing; 0 directory mismatches; 0 AWS HEAD checks."
+}

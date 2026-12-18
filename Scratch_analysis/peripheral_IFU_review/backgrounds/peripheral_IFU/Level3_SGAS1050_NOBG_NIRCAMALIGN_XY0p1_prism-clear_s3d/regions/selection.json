@@ -1,0 +1,97 @@
+{
+  "input_cube": "/Users/jrrigby1/AI_experiments/Scratch/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_prism-clear_s3d.fits",
+  "threshold": 4.0,
+  "padding_pixels": 2,
+  "reference": "white light and two line images; connected detections >=3 spaxels",
+  "eligibility": "all three masks passed; two-layer perimeter cut; spectral coverage requirement",
+  "coverage_fraction": 0.8,
+  "pixels_per_candidate": 30,
+  "min_distance_arcsec": 0.0,
+  "distance": "Euclidean angular distance to nearest supported bright spaxel in the same pointing",
+  "selection": "separated local maxima, followed by connected best-first growth",
+  "units": "arcsec",
+  "notes": [],
+  "candidates": [
+    {
+      "name": "P1 candidate 1",
+      "pointing": 1,
+      "seed_yx": [
+        65,
+        44
+      ],
+      "pixels": 30,
+      "min_distance_arcsec": 1.0816653824825069,
+      "median_distance_arcsec": 1.1683301848848902,
+      "max_distance_arcsec": 1.4212670403197303,
+      "mask_path": "/Users/jrrigby1/AI_experiments/Coding/nirspec_ninja/Scratch_analysis/peripheral_IFU_review/backgrounds/peripheral_IFU/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_prism-clear_s3d/regions/P1_candidate_1_inclusion_mask.npy",
+      "spectrum_path": "/Users/jrrigby1/AI_experiments/Coding/nirspec_ninja/Scratch_analysis/peripheral_IFU_review/backgrounds/peripheral_IFU/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_prism-clear_s3d/regions/P1_candidate_1/PRISM_CLEAR_smoothed_bkg.csv",
+      "min_spaxels": 23,
+      "max_spaxels": 30,
+      "empty_planes": 0
+    },
+    {
+      "name": "P1 candidate 2",
+      "pointing": 1,
+      "seed_yx": [
+        44,
+        9
+      ],
+      "pixels": 30,
+      "min_distance_arcsec": 0.9848857800979548,
+      "median_distance_arcsec": 1.0770329611985137,
+      "max_distance_arcsec": 1.1704699908227716,
+      "mask_path": "/Users/jrrigby1/AI_experiments/Coding/nirspec_ninja/Scratch_analysis/peripheral_IFU_review/backgrounds/peripheral_IFU/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_prism-clear_s3d/regions/P1_candidate_2_inclusion_mask.npy",
+      "spectrum_path": "/Users/jrrigby1/AI_experiments/Coding/nirspec_ninja/Scratch_analysis/peripheral_IFU_review/backgrounds/peripheral_IFU/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_prism-clear_s3d/regions/P1_candidate_2/PRISM_CLEAR_smoothed_bkg.csv",
+      "min_spaxels": 25,
+      "max_spaxels": 30,
+      "empty_planes": 0
+    },
+    {
+      "name": "P2 candidate 1",
+      "pointing": 2,
+      "seed_yx": [
+        38,
+        97
+      ],
+      "pixels": 30,
+      "min_distance_arcsec": 1.5524174693260446,
+      "median_distance_arcsec": 1.69852813705933,
+      "max_distance_arcsec": 1.8973665957019947,
+      "mask_path": "/Users/jrrigby1/AI_experiments/Coding/nirspec_ninja/Scratch_analysis/peripheral_IFU_review/backgrounds/peripheral_IFU/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_prism-clear_s3d/regions/P2_candidate_1_inclusion_mask.npy",
+      "spectrum_path": "/Users/jrrigby1/AI_experiments/Coding/nirspec_ninja/Scratch_analysis/peripheral_IFU_review/backgrounds/peripheral_IFU/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_prism-clear_s3d/regions/P2_candidate_1/PRISM_CLEAR_smoothed_bkg.csv",
+      "min_spaxels": 25,
+      "max_spaxels": 30,
+      "empty_planes": 0
+    },
+    {
+      "name": "P2 candidate 2",
+      "pointing": 2,
+      "seed_yx": [
+        17,
+        62
+      ],
+      "pixels": 30,
+      "min_distance_arcsec": 1.1180339886253727,
+      "median_distance_arcsec": 1.1873147243782394,
+      "max_distance_arcsec": 1.3038404810127193,
+      "mask_path": "/Users/jrrigby1/AI_experiments/Coding/nirspec_ninja/Scratch_analysis/peripheral_IFU_review/backgrounds/peripheral_IFU/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_prism-clear_s3d/regions/P2_candidate_2_inclusion_mask.npy",
+      "spectrum_path": "/Users/jrrigby1/AI_experiments/Coding/nirspec_ninja/Scratch_analysis/peripheral_IFU_review/backgrounds/peripheral_IFU/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_prism-clear_s3d/regions/P2_candidate_2/PRISM_CLEAR_smoothed_bkg.csv",
+      "min_spaxels": 22,
+      "max_spaxels": 30,
+      "empty_planes": 0
+    }
+  ],
+  "combined": {
+    "pixels": 120,
+    "estimator": "median of pooled valid spaxels at each wavelength",
+    "spectrum_path": "/Users/jrrigby1/AI_experiments/Coding/nirspec_ninja/Scratch_analysis/peripheral_IFU_review/backgrounds/peripheral_IFU/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_prism-clear_s3d/regions/All_candidates/PRISM_CLEAR_smoothed_bkg.csv",
+    "mask_path": "/Users/jrrigby1/AI_experiments/Coding/nirspec_ninja/Scratch_analysis/peripheral_IFU_review/backgrounds/peripheral_IFU/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_prism-clear_s3d/regions/All_candidates_inclusion_mask.npy",
+    "min_spaxels": 97,
+    "max_spaxels": 120,
+    "empty_planes": 0
+  },
+  "line_marker_wavelengths_um": [
+    2.3188252449035645,
+    3.042786121368408
+  ]
+}

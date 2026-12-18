@@ -1,0 +1,29 @@
+{
+  "inputs": {
+    "input_cube": "/Users/jrrigby1/AI_experiments/Scratch/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_prism-clear_s3d.fits",
+    "size": 50754240,
+    "mtime_ns": 1797027783953905946,
+    "settings": {
+      "pixels": 30,
+      "per_pointing": 2,
+      "threshold": 4.0,
+      "padding": 2,
+      "coverage_fraction": 0.8,
+      "prism_smoothing_fraction": 0.02,
+      "high_smoothing_fraction": 0.4,
+      "medium_smoothing_fraction": 0.2,
+      "min_distance_arcsec": 0.0
+    },
+    "algorithm_version": 3
+  },
+  "status": "ok",
+  "method": "peripheral IFU",
+  "smoothed_csv": "PRISM_CLEAR_smoothed_bkg.csv",
+  "products": [
+    "PRISM_CLEAR_median_bkg.csv",
+    "PRISM_CLEAR_smoothed_bkg.csv",
+    "PRISM_CLEAR_spatial_stats.csv",
+    "PRISM_CLEAR_smoothed_bkg.json",
+    "PRISM_CLEAR_peripheral_IFU_diagnostics.png"
+  ]
+}

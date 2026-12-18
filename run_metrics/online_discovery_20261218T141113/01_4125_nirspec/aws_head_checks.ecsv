@@ -1,0 +1,29 @@
+# %ECSV 1.0
+# ---
+# datatype:
+# - {name: productFilename, datatype: string}
+# - {name: dataURI, datatype: string}
+# - {name: obs_id, datatype: string}
+# - {name: obs_collection, datatype: string}
+# - {name: calib_level, datatype: int64}
+# - {name: productSubGroupDescription, datatype: string}
+# - name: exp_type
+#   datatype: string
+#   meta: !!omap
+#   - {description: 'Exposure type is used by DMS to direct Science Data Processing code (SDP) and calibration, as well as provide metadata
+#       for archive searches. For a given template the EXP_TYPE keyword value is obtained for each exposure from the EXPOSURE_TYPE exposure-level
+#       parameter in the Observatory Status File (OSF). In a few cases, additional information is required to set the value for the EXP_TYPE
+#       keyword    '}
+# - name: program
+#   datatype: int64
+#   meta: !!omap
+#   - {description: 'The 5-digit number that identifies the observing program used to obtain the data.    '}
+# - name: observtn
+#   datatype: int64
+#   meta: !!omap
+#   - {description: 'The observation number is three character number that specifies an observation within a parallel proposal (note:
+#       large numbers of observations are expected per proposal).    '}
+# - {name: s3_uri, datatype: float64}
+# - {name: size, datatype: int64}
+# schema: astropy-2.0
+productFilename dataURI obs_id obs_collection calib_level productSubGroupDescription exp_type program observtn s3_uri size

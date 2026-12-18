@@ -1,0 +1,135 @@
+{
+  "cube": "/Users/jrrigby1/AI_experiments/Scratch/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_prism-clear_s3d.fits",
+  "units": "MJy/sr",
+  "measurement": "saved L3 spaxels; annotation-guided native-field directions",
+  "width_spaxels": 3.0,
+  "centerlines": {
+    "P1 top": [
+      [
+        17.0,
+        73.0
+      ],
+      [
+        44.0,
+        64.0
+      ]
+    ],
+    "P1 bottom": [
+      [
+        6.0,
+        47.0
+      ],
+      [
+        29.0,
+        38.0
+      ]
+    ],
+    "P2 top": [
+      [
+        71.0,
+        47.0
+      ],
+      [
+        96.0,
+        39.0
+      ]
+    ],
+    "P2 bottom": [
+      [
+        62.0,
+        18.0
+      ],
+      [
+        82.0,
+        12.0
+      ]
+    ]
+  },
+  "threshold": 4,
+  "padding_pixels": 2,
+  "regions": {
+    "P1 top": {
+      "candidate_pixels": 82,
+      "retained_pixels": 82,
+      "rejected_pixels": 0,
+      "min_spaxels_per_measured_plane": 64,
+      "max_spaxels_per_plane": 82,
+      "empty_planes": 0,
+      "smoothing_um": 0.09386900663375855
+    },
+    "P1 bottom": {
+      "candidate_pixels": 72,
+      "retained_pixels": 72,
+      "rejected_pixels": 0,
+      "min_spaxels_per_measured_plane": 67,
+      "max_spaxels_per_plane": 72,
+      "empty_planes": 0,
+      "smoothing_um": 0.09386900663375855
+    },
+    "P2 top": {
+      "candidate_pixels": 36,
+      "retained_pixels": 36,
+      "rejected_pixels": 0,
+      "min_spaxels_per_measured_plane": 26,
+      "max_spaxels_per_plane": 36,
+      "empty_planes": 0,
+      "smoothing_um": 0.09386900663375855
+    },
+    "P2 bottom": {
+      "candidate_pixels": 63,
+      "retained_pixels": 63,
+      "rejected_pixels": 0,
+      "min_spaxels_per_measured_plane": 55,
+      "max_spaxels_per_plane": 63,
+      "empty_planes": 0,
+      "smoothing_um": 0.09386900663375855
+    },
+    "All strips": {
+      "candidate_pixels": 253,
+      "retained_pixels": 253,
+      "rejected_pixels": 0,
+      "min_spaxels_per_measured_plane": 212,
+      "max_spaxels_per_plane": 253,
+      "empty_planes": 0,
+      "smoothing_um": 0.09386900663375855
+    }
+  },
+  "local_peak_excess_MJy_sr": [
+    {
+      "wavelength_um": 2.243429183959961,
+      "all_field": -0.002690821886062622,
+      "P1 top": -0.0027211904525756836,
+      "P1 bottom": 0.000752180814743042,
+      "P2 top": 0.0070841312408447266,
+      "P2 bottom": 0.006532758474349976,
+      "All strips": 0.0011240243911743164
+    },
+    {
+      "wavelength_um": 2.3001530170440674,
+      "all_field": 0.02603849768638611,
+      "P1 top": 0.03145000338554382,
+      "P1 bottom": 0.033878594636917114,
+      "P2 top": 0.021141260862350464,
+      "P2 bottom": 0.018660515546798706,
+      "All strips": 0.022323697805404663
+    },
+    {
+      "wavelength_um": 2.3188252449035645,
+      "all_field": 0.03059995174407959,
+      "P1 top": 0.035316646099090576,
+      "P1 bottom": 0.039147257804870605,
+      "P2 top": 0.01877644658088684,
+      "P2 bottom": 0.02031448483467102,
+      "All strips": 0.02699892967939377
+    },
+    {
+      "wavelength_um": 3.042786121368408,
+      "all_field": 0.020128056406974792,
+      "P1 top": 0.012919008731842041,
+      "P1 bottom": 0.028623223304748535,
+      "P2 top": 0.005480937659740448,
+      "P2 bottom": 0.007051408290863037,
+      "All strips": 0.012780964374542236
+    }
+  ]
+}

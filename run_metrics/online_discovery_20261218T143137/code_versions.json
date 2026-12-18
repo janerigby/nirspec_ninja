@@ -1,0 +1,6 @@
+{
+  "/Users/jrrigby1/AI_experiments/Coding/nirspec_ninja/scripts/test_archive_discovery_online.py": "191bb23d59e60f3d94322567f281f184e718a15432e99f2692a6403ac81b1116",
+  "/Users/jrrigby1/AI_experiments/Coding/nirspec_ninja/src/nirspec_ninja/archive/discovery.py": "609527b069e5a360f16ba1e056b065423b7ee3eb03579c943d3a7cb8c66c1035",
+  "/Users/jrrigby1/AI_experiments/Coding/nirspec_ninja/src/nirspec_ninja/archive/MAST_download_PID.py": "efca6a3bebe93ed2863a227f5266b501aab6bde3970395786140d90edcebd546",
+  "/Users/jrrigby1/AI_experiments/Coding/nirspec_ninja/src/nirspec_ninja/archive/MAST_query_large_nirspec_datasets.py": "762949f45213300122a401db145ac5fad7355b320985b9ba885e97ac32b61512"
+}

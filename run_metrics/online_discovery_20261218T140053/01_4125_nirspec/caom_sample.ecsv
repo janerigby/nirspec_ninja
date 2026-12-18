@@ -1,0 +1,47 @@
+# %ECSV 1.0
+# ---
+# datatype:
+# - {name: intentType, datatype: string}
+# - {name: obs_collection, datatype: string}
+# - {name: provenance_name, datatype: string}
+# - {name: instrument_name, datatype: string}
+# - {name: project, datatype: string}
+# - {name: filters, datatype: string}
+# - {name: wave_region, datatype: string}
+# - {name: target_name, datatype: string}
+# - {name: target_classification, datatype: string}
+# - {name: obs_id, datatype: string}
+# - {name: s_ra, datatype: float64}
+# - {name: s_dec, datatype: float64}
+# - {name: dataproduct_type, datatype: string}
+# - {name: proposal_pi, datatype: string}
+# - {name: calib_level, datatype: int64}
+# - {name: t_min, datatype: float64}
+# - {name: t_max, datatype: float64}
+# - {name: t_exptime, datatype: float64}
+# - {name: wavelength_region, datatype: string}
+# - {name: em_min, datatype: float64}
+# - {name: em_max, datatype: float64}
+# - {name: obs_title, datatype: string}
+# - {name: t_obs_release, datatype: float64}
+# - {name: proposal_id, datatype: string}
+# - {name: proposal_type, datatype: string}
+# - {name: sequence_number, datatype: int64}
+# - {name: s_region, datatype: string}
+# - {name: jpegURL, datatype: string}
+# - {name: dataURL, datatype: string}
+# - {name: dataRights, datatype: string}
+# - {name: mtFlag, datatype: bool}
+# - {name: srcDen, datatype: float64}
+# - {name: obsid, datatype: string}
+# - {name: objID, datatype: string}
+# - {name: wave_min, datatype: float64}
+# - {name: wave_max, datatype: float64}
+# schema: astropy-2.0
+intentType obs_collection provenance_name instrument_name project filters wave_region target_name target_classification obs_id s_ra s_dec dataproduct_type proposal_pi calib_level t_min t_max t_exptime wavelength_region em_min em_max obs_title t_obs_release proposal_id proposal_type sequence_number s_region jpegURL dataURL dataRights mtFlag srcDen obsid objID wave_min wave_max
+science JWST CALJWST NIRSPEC/IFU JWST F170LP;G235M INFRARED SGAS1429.NIRSPEC "Galaxy; Einstein rings; Emission line galaxies; High-redshift galaxies" jw04125014001_02101_00004_nrs2 217.47877375 12.04393611111111 image "Florian, Michael" 2 60504.19875971065 60504.21159253472 1094.167 INFRARED 1660.0 5000.0 "Galaxies Under Construction: Resolved Scaling Relations and Stellar Mass Assembly as Revealed by Lensed Star-Forming Clumps at Cosmic Noon" 60869.65991895 4125 GO "" "POLYGON 217.478262374 12.044235104 217.479135692 12.044481569 217.479389739 12.043657946 217.478516608 12.043411359" mast:JWST/product/jw04125014001_02101_00004_nrs2_rateints.jpg mast:JWST/product/jw04125014001_02101_00004_nrs2_rateints.fits PUBLIC False nan 219394893 1219891437 1660.0 5000.0
+science JWST CALJWST NIRSPEC/IFU JWST F170LP;G235M INFRARED SGAS1527.NIRSPEC "Galaxy; Einstein rings; Emission line galaxies; High-redshift galaxies" jw04125012001_02101_00004_nrs2 231.9388675 6.87198888888889 image "Florian, Michael" 2 60521.50589670139 60521.51872952547 1094.167 INFRARED 1660.0 5000.0 "Galaxies Under Construction: Resolved Scaling Relations and Stellar Mass Assembly as Revealed by Lensed Star-Forming Clumps at Cosmic Noon" 60886.99763876 4125 GO "" "POLYGON 231.938340503 6.872245401 231.939177164 6.87256201 231.93949551 6.87176189 231.938659041 6.871445175" mast:JWST/product/jw04125012001_02101_00004_nrs2_rateints.jpg mast:JWST/product/jw04125012001_02101_00004_nrs2_rateints.fits PUBLIC False nan 225983019 1219895075 1660.0 5000.0
+science JWST CALJWST NIRSPEC/IFU JWST CLEAR;PRISM INFRARED SGAS2111-IFU-1 "Galaxy; Einstein rings; Emission line galaxies; High-redshift galaxies" jw04125022001_03101_00004_nrs2 317.8279708333333 -1.241505555555534 image "Florian, Michael" 2 60481.86680951389 60481.87542100695 729.444 INFRARED 600.0 5300.0 "Galaxies Under Construction: Resolved Scaling Relations and Stellar Mass Assembly as Revealed by Lensed Star-Forming Clumps at Cosmic Noon" 60847.08346071 4125 GO "" "POLYGON 317.82850535 -1.241271399 317.828209635 -1.242109739 317.827394746 -1.241833418 317.827690258 -1.240995153" mast:JWST/product/jw04125022001_03101_00004_nrs2_rateints.jpg mast:JWST/product/jw04125022001_03101_00004_nrs2_rateints.fits PUBLIC False nan 216641425 1219911110 600.0 5300.0
+science JWST CALJWST NIRSPEC/IFU JWST F170LP;G235M INFRARED SGAS1527.NIRSPEC "Galaxy; Einstein rings; Emission line galaxies; High-redshift galaxies" jw04125012001_02101_00001_nrs2 231.9388675 6.87198888888889 image "Florian, Michael" 2 60521.46469599537 60521.47752881944 1094.167 INFRARED 1660.0 5000.0 "Galaxies Under Construction: Resolved Scaling Relations and Stellar Mass Assembly as Revealed by Lensed Star-Forming Clumps at Cosmic Noon" 60886.99165497 4125 GO "" "POLYGON 231.938272801 6.872173814 231.939109461 6.872490427 231.939427811 6.871690309 231.938591344 6.871373589" mast:JWST/product/jw04125012001_02101_00001_nrs2_rateints.jpg mast:JWST/product/jw04125012001_02101_00001_nrs2_rateints.fits PUBLIC False nan 225982626 1219911662 1660.0 5000.0
+science JWST CALJWST NIRSPEC/IFU JWST F170LP;G235M INFRARED SGAS2111-IFU-2 "Galaxy; Einstein rings; Emission line galaxies; High-redshift galaxies" jw04125016001_04101_00008_nrs2 317.8272416666667 -1.240986111111113 image "Florian, Michael" 2 60454.28280034722 60454.2956331713 1094.167 INFRARED 1660.0 5000.0 "Galaxies Under Construction: Resolved Scaling Relations and Stellar Mass Assembly as Revealed by Lensed Star-Forming Clumps at Cosmic Noon" 60819.46417825 4125 GO "" "POLYGON 317.827853067 -1.240816395 317.827438989 -1.241603058 317.826672739 -1.241211623 317.827086605 -1.240425004" mast:JWST/product/jw04125016001_04101_00008_nrs2_rateints.jpg mast:JWST/product/jw04125016001_04101_00008_nrs2_rateints.fits PUBLIC False nan 215364343 1219914661 1660.0 5000.0
+science JWST CALJWST NIRSPEC/IFU JWST CLEAR;PRISM INFRARED SGAS1050-IFU-1 "Galaxy; Einstein rings; Emission line galaxies; High-redshift galaxies" jw04125025001_02101_00006_nrs2 162.6641266666667 0.2914583333333333 image "Florian, Michael" 2 60462.70050300926 60462.70911450232 729.444 INFRARED 600.0 5300.0 "Galaxies Under Construction: Resolved Scaling Relations and Stellar Mass Assembly as Revealed by Lensed Star-Forming Clumps at Cosmic Noon" 60828.08020832 4125 GO "" "POLYGON 162.663570724 0.291696477 162.664412471 0.291982311 162.664698883 0.291171104 162.663857322 0.290885158" mast:JWST/product/jw04125025001_02101_00006_nrs2_rateints.jpg mast:JWST/product/jw04125025001_02101_00006_nrs2_rateints.fits PUBLIC False nan 215483465 1219924780 600.0 5300.0

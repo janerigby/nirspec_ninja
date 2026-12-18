@@ -1,0 +1,21 @@
+{
+  "source": "peripheral_IFU",
+  "input_cube": "/Users/jrrigby1/AI_experiments/Scratch/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_g235m-f170lp_s3d.fits",
+  "sha256": "87cc995243de7b7455bfc4a186f5445ba9ba67d917e21abc10657140c84d7a07",
+  "grating": "G235M",
+  "filter": "F170LP",
+  "date_obs": "2024-06-01",
+  "units": "MJy/sr",
+  "wavelength_units": "micron",
+  "spatial_estimator": "median of valid spaxels per wavelength",
+  "spatial_mask": "/Users/jrrigby1/AI_experiments/Coding/nirspec_ninja/Scratch_analysis/peripheral_IFU_review/backgrounds/peripheral_IFU/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_g235m-f170lp_s3d/regions/P1_candidate_1/G235M_F170LP_spatial_mask.npy",
+  "perimeter_excluded_pixels": 2,
+  "perimeter_method": "per-plane coverage footprint; holes filled for boundary only; two 8-connected erosion layers",
+  "smoothing": "robust cubic spline",
+  "smoothing_um": 0.30181846618652347,
+  "prism_smoothing_fraction": 0.02,
+  "high_smoothing_fraction": 0.4,
+  "medium_smoothing_fraction": 0.2,
+  "interpolated_bins": 0,
+  "uncertainty": "not estimated; spatial scatter is not uncertainty on the median; cube correlations excluded"
+}

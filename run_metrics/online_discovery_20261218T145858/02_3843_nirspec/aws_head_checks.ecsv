@@ -1,0 +1,32 @@
+# %ECSV 1.0
+# ---
+# datatype:
+# - {name: productFilename, datatype: string}
+# - {name: dataURI, datatype: string}
+# - {name: obs_id, datatype: string}
+# - {name: obs_collection, datatype: string}
+# - {name: calib_level, datatype: int64}
+# - {name: productSubGroupDescription, datatype: string}
+# - name: exp_type
+#   datatype: string
+#   meta: !!omap
+#   - {description: 'Exposure type is used by DMS to direct Science Data Processing code (SDP) and calibration, as well as provide metadata
+#       for archive searches. For a given template the EXP_TYPE keyword value is obtained for each exposure from the EXPOSURE_TYPE exposure-level
+#       parameter in the Observatory Status File (OSF). In a few cases, additional information is required to set the value for the EXP_TYPE
+#       keyword    '}
+# - name: program
+#   datatype: int64
+#   meta: !!omap
+#   - {description: 'The 5-digit number that identifies the observing program used to obtain the data.    '}
+# - name: observtn
+#   datatype: int64
+#   meta: !!omap
+#   - {description: 'The observation number is three character number that specifies an observation within a parallel proposal (note:
+#       large numbers of observations are expected per proposal).    '}
+# - {name: target_name, datatype: string}
+# - {name: s3_uri, datatype: string}
+# - {name: size, datatype: int64}
+# schema: astropy-2.0
+productFilename dataURI obs_id obs_collection calib_level productSubGroupDescription exp_type program observtn target_name s3_uri size
+jw03843002001_02101_00001_nrs1_uncal.fits mast:JWST/product/jw03843002001_02101_00001_nrs1_uncal.fits jw03843002001_02101_00001_nrs1 JWST 1 UNCAL NRS_IFU 3843 2 SGAS1110-IFU-POS1 s3://stpubdata/jwst/public/jw03843/jw03843002001/jw03843002001_02101_00001_nrs1_uncal.fits 157337280
+jw03843002001_02101_00001_nrs2_uncal.fits mast:JWST/product/jw03843002001_02101_00001_nrs2_uncal.fits jw03843002001_02101_00001_nrs2 JWST 1 UNCAL NRS_IFU 3843 2 SGAS1110-IFU-POS1 s3://stpubdata/jwst/public/jw03843/jw03843002001/jw03843002001_02101_00001_nrs2_uncal.fits 157337280

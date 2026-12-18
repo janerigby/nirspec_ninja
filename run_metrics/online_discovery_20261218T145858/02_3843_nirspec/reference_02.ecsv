@@ -1,0 +1,58 @@
+# %ECSV 1.0
+# ---
+# datatype:
+# - {name: obsID, datatype: string}
+# - {name: obs_collection, datatype: string}
+# - {name: dataproduct_type, datatype: string}
+# - {name: obs_id, datatype: string}
+# - {name: description, datatype: string}
+# - {name: type, datatype: string}
+# - {name: dataURI, datatype: string}
+# - {name: productType, datatype: string}
+# - {name: productGroupDescription, datatype: string}
+# - {name: productSubGroupDescription, datatype: string}
+# - {name: productDocumentationURL, datatype: string}
+# - {name: project, datatype: string}
+# - {name: prvversion, datatype: string}
+# - {name: proposal_id, datatype: string}
+# - {name: productFilename, datatype: string}
+# - {name: size, datatype: int64}
+# - {name: parent_obsid, datatype: string}
+# - {name: dataRights, datatype: string}
+# - {name: calib_level, datatype: int64}
+# - {name: filters, datatype: string}
+# - {name: target_name, datatype: string}
+# schema: astropy-2.0
+obsID obs_collection dataproduct_type obs_id description type dataURI productType productGroupDescription productSubGroupDescription productDocumentationURL project prvversion proposal_id productFilename size parent_obsid dataRights calib_level filters target_name
+212563142 JWST image jw03843002001_02101_00001_nrs1 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_02101_00001_nrs1_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_02101_00001_nrs1_uncal.fits 157337280 212563134 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS1
+212563152 JWST image jw03843002001_02101_00001_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_02101_00001_nrs2_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_02101_00001_nrs2_uncal.fits 157337280 212563134 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS1
+212563160 JWST image jw03843002001_02101_00002_nrs1 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_02101_00002_nrs1_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_02101_00002_nrs1_uncal.fits 157337280 212563134 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS1
+212563151 JWST image jw03843002001_02101_00002_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_02101_00002_nrs2_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_02101_00002_nrs2_uncal.fits 157337280 212563134 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS1
+212563136 JWST image jw03843002001_02101_00003_nrs1 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_02101_00003_nrs1_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_02101_00003_nrs1_uncal.fits 157337280 212563134 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS1
+212562926 JWST image jw03843002001_02101_00003_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_02101_00003_nrs2_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_02101_00003_nrs2_uncal.fits 157337280 212563134 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS1
+212563158 JWST image jw03843002001_02101_00004_nrs1 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_02101_00004_nrs1_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_02101_00004_nrs1_uncal.fits 157337280 212563134 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS1
+212563162 JWST image jw03843002001_02101_00004_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_02101_00004_nrs2_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_02101_00004_nrs2_uncal.fits 157337280 212563134 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS1
+212563149 JWST image jw03843002001_02101_00005_nrs1 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_02101_00005_nrs1_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_02101_00005_nrs1_uncal.fits 157337280 212563134 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS1
+212563139 JWST image jw03843002001_02101_00005_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_02101_00005_nrs2_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_02101_00005_nrs2_uncal.fits 157337280 212563134 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS1
+212563143 JWST image jw03843002001_02101_00006_nrs1 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_02101_00006_nrs1_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_02101_00006_nrs1_uncal.fits 157337280 212563134 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS1
+212563144 JWST image jw03843002001_02101_00006_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_02101_00006_nrs2_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_02101_00006_nrs2_uncal.fits 157337280 212563134 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS1
+212563141 JWST image jw03843002001_02101_00007_nrs1 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_02101_00007_nrs1_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_02101_00007_nrs1_uncal.fits 157337280 212563134 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS1
+212563156 JWST image jw03843002001_02101_00007_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_02101_00007_nrs2_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_02101_00007_nrs2_uncal.fits 157337280 212563134 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS1
+212563147 JWST image jw03843002001_02101_00008_nrs1 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_02101_00008_nrs1_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_02101_00008_nrs1_uncal.fits 157337280 212563134 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS1
+212563154 JWST image jw03843002001_02101_00008_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_02101_00008_nrs2_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_02101_00008_nrs2_uncal.fits 157337280 212563134 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS1
+212562924 JWST image jw03843002001_04101_00001_nrs1 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_04101_00001_nrs1_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_04101_00001_nrs1_uncal.fits 157337280 212563133 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS2
+212562923 JWST image jw03843002001_04101_00001_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_04101_00001_nrs2_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_04101_00001_nrs2_uncal.fits 157337280 212563133 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS2
+212563150 JWST image jw03843002001_04101_00002_nrs1 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_04101_00002_nrs1_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_04101_00002_nrs1_uncal.fits 157337280 212563133 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS2
+212563157 JWST image jw03843002001_04101_00002_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_04101_00002_nrs2_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_04101_00002_nrs2_uncal.fits 157337280 212563133 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS2
+212563153 JWST image jw03843002001_04101_00003_nrs1 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_04101_00003_nrs1_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_04101_00003_nrs1_uncal.fits 157337280 212563133 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS2
+212563140 JWST image jw03843002001_04101_00003_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_04101_00003_nrs2_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_04101_00003_nrs2_uncal.fits 157337280 212563133 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS2
+212563155 JWST image jw03843002001_04101_00004_nrs1 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_04101_00004_nrs1_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_04101_00004_nrs1_uncal.fits 157337280 212563133 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS2
+212563161 JWST image jw03843002001_04101_00004_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_04101_00004_nrs2_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_04101_00004_nrs2_uncal.fits 157337280 212563133 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS2
+212563148 JWST image jw03843002001_04101_00005_nrs1 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_04101_00005_nrs1_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_04101_00005_nrs1_uncal.fits 157337280 212563133 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS2
+212563159 JWST image jw03843002001_04101_00005_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_04101_00005_nrs2_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_04101_00005_nrs2_uncal.fits 157337280 212563133 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS2
+212563137 JWST image jw03843002001_04101_00006_nrs1 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_04101_00006_nrs1_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_04101_00006_nrs1_uncal.fits 157337280 212563133 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS2
+212563138 JWST image jw03843002001_04101_00006_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_04101_00006_nrs2_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_04101_00006_nrs2_uncal.fits 157337280 212563133 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS2
+212563146 JWST image jw03843002001_04101_00007_nrs1 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_04101_00007_nrs1_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_04101_00007_nrs1_uncal.fits 157337280 212563133 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS2
+212563145 JWST image jw03843002001_04101_00007_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_04101_00007_nrs2_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_04101_00007_nrs2_uncal.fits 157337280 212563133 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS2
+212562925 JWST image jw03843002001_04101_00008_nrs1 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_04101_00008_nrs1_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_04101_00008_nrs1_uncal.fits 157337280 212563133 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS2
+212563135 JWST image jw03843002001_04101_00008_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw03843002001_04101_00008_nrs2_uncal.fits SCIENCE "" UNCAL "" CALJWST "" 3843 jw03843002001_04101_00008_nrs2_uncal.fits 157337280 212563133 PUBLIC 1 F170LP;G235H SGAS1110-IFU-POS2

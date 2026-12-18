@@ -1,0 +1,22 @@
+{
+  "case": "3843:nirspec",
+  "status": "pass",
+  "python": "/Users/jrrigby1/AI_experiments/References_and_Tools/JWSTDP-3.0.0-10-py314-macos-arm64/bin/python",
+  "astroquery": "0.4.13.dev1+g77ee07db8",
+  "elapsed_seconds": 3.4659331659786403,
+  "caom_observation_seconds": 0.20247445907443762,
+  "caom_observations": 6,
+  "production_discovery_seconds": 3.081704583019018,
+  "production_route": "mission",
+  "mission_unique_files": 96,
+  "reference_source": "/Users/jrrigby1/AI_experiments/Coding/nirspec_ninja/run_metrics/online_discovery_20261218T140053/02_3843_nirspec",
+  "sample_observations": 6,
+  "completed_product_batches": 3,
+  "reference_unique_files": 96,
+  "missing_from_mission": [],
+  "target_directory_mismatches": [],
+  "sample_product_seconds": 0.024562499951571226,
+  "aws_files_checked": 2,
+  "missing_aws_sizes": [],
+  "description": "Route: mission; 96 mission files; 96 sampled reference files; 0 missing; 0 directory mismatches; 2 AWS HEAD checks."
+}

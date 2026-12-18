@@ -1,0 +1,29 @@
+{
+  "inputs": {
+    "input_cube": "/Users/jrrigby1/AI_experiments/Scratch/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_g235m-f170lp_s3d.fits",
+    "size": 205084800,
+    "mtime_ns": 1797027783909509051,
+    "settings": {
+      "pixels": 30,
+      "per_pointing": 2,
+      "threshold": 4.0,
+      "padding": 2,
+      "coverage_fraction": 0.8,
+      "prism_smoothing_fraction": 0.02,
+      "high_smoothing_fraction": 0.4,
+      "medium_smoothing_fraction": 0.2,
+      "min_distance_arcsec": 0.0
+    },
+    "algorithm_version": 3
+  },
+  "status": "ok",
+  "method": "peripheral IFU",
+  "smoothed_csv": "G235M_F170LP_smoothed_bkg.csv",
+  "products": [
+    "G235M_F170LP_median_bkg.csv",
+    "G235M_F170LP_smoothed_bkg.csv",
+    "G235M_F170LP_spatial_stats.csv",
+    "G235M_F170LP_smoothed_bkg.json",
+    "G235M_F170LP_peripheral_IFU_diagnostics.png"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "uniform_source": "Appendix B of Rigby et al. 2026, Ubiquitous Interstellar Neutral Helium Detected with JWST, ApJ in press",
+  "coefficient_order": "increasing power",
+  "wavelength_unit": "micron",
+  "tex_sha256": {
+    "Rigbyetal_2026_Rplots_gratings.tex": "cec939dbc604a8080a789d82ae9b55a8e9fd8440f7e8e436ea62e86b4caf2539",
+    "Rigbyetal_2026_Rplots_prisms.tex": "d96ca1da9a5515b0ab3ae0d4d9662b1630f76e01d0dc8076ae3c12dd5eeb75b8"
+  },
+  "point_source": "Shajib et al. 2025, A&A 702, L12, Table 1 and Equation 2",
+  "shajib_table_sha256": "c24d2a39de5beb8a19e22d91362a776919e92c2c688e1a2ac5a05e14c543ff10"
+}

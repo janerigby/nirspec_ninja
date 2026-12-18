@@ -1,0 +1,56 @@
+{
+  "sources": [
+    {
+      "archive_member": "1402-2809A/L2b/sci/jw09359001001_02101_00001_nrs1_cal.fits",
+      "sha256": "2d90c4fe8e897ef9a8b804bdbf44866f6e04a744fdcce2cfee9663c2492ebc91",
+      "ifuslicer": "jwst_nirspec_ifuslicer_0019.asdf",
+      "ifuslicer_sha256": "908ba220ffeb6f943a2945c17bcb6bd4a2c6042014b04f4d52ea1408b173b8f1"
+    },
+    {
+      "archive_member": "1402-2809A/L2b/sci/jw09359001001_02101_00001_nrs2_cal.fits",
+      "sha256": "4ce9b7f2631951b4610535fb1862a54efed91444f173b922c26f22d9f418f7cd",
+      "ifuslicer": "jwst_nirspec_ifuslicer_0019.asdf",
+      "ifuslicer_sha256": "908ba220ffeb6f943a2945c17bcb6bd4a2c6042014b04f4d52ea1408b173b8f1"
+    },
+    {
+      "archive_member": "1402-2809A/L2b/sci/jw09359001001_02103_00001_nrs1_cal.fits",
+      "sha256": "625e392ecd2c3cddb5b239e80f6c25c90cda3df6ebdc4d65f0671c6dd27f1a5c",
+      "ifuslicer": "jwst_nirspec_ifuslicer_0019.asdf",
+      "ifuslicer_sha256": "908ba220ffeb6f943a2945c17bcb6bd4a2c6042014b04f4d52ea1408b173b8f1"
+    },
+    {
+      "archive_member": "1402-2809A/L2b/sci/jw09359001001_02103_00001_nrs2_cal.fits",
+      "sha256": "b88963d2e4c01516f31adcf3df2d692293190edf97de1893e36334318b67389e",
+      "ifuslicer": "jwst_nirspec_ifuslicer_0019.asdf",
+      "ifuslicer_sha256": "908ba220ffeb6f943a2945c17bcb6bd4a2c6042014b04f4d52ea1408b173b8f1"
+    },
+    {
+      "archive_member": "COSMIC.EYE/L2b/sci/jw04125018001_02101_00001_nrs1_cal.fits",
+      "sha256": "838ee15ce9213f7d847ddf0855538ed0e159dda4146c5545e1e5e24b8d506c56",
+      "ifuslicer": "jwst_nirspec_ifuslicer_0019.asdf",
+      "ifuslicer_sha256": "908ba220ffeb6f943a2945c17bcb6bd4a2c6042014b04f4d52ea1408b173b8f1"
+    },
+    {
+      "archive_member": "J1241+2219-A/L2b/sci/jw02566001001_02101_00001_nrs1_cal.fits",
+      "sha256": "c2fcc8b889ebf858857576fa676ed71dbb62febe3c28ac514f1dd1b47a0736e0",
+      "ifuslicer": "jwst_nirspec_ifuslicer_0018.asdf",
+      "ifuslicer_sha256": "bf238e1581dd2c69722c61b5be8d20aa4ec235ddc0307e74d922ec09d2554b30"
+    },
+    {
+      "archive_member": "SGAS1110-IFU-POS1/L2b/sci/jw03843004001_02101_00001_nrs1_cal.fits",
+      "sha256": "3d1c274571a761bc7674c85469bc9d09b1ca1c778bb30d7f8bc811616a87bd8c",
+      "ifuslicer": "jwst_nirspec_ifuslicer_0019.asdf",
+      "ifuslicer_sha256": "908ba220ffeb6f943a2945c17bcb6bd4a2c6042014b04f4d52ea1408b173b8f1"
+    },
+    {
+      "archive_member": "SGAS1110-IFU-POS1/L2b/sci/jw03843004001_02101_00001_nrs2_cal.fits",
+      "sha256": "7f874e5a10c3a6d31ca9fc9567171f55a10544193df2ee0d76c00a834aacd881",
+      "ifuslicer": "jwst_nirspec_ifuslicer_0019.asdf",
+      "ifuslicer_sha256": "908ba220ffeb6f943a2945c17bcb6bd4a2c6042014b04f4d52ea1408b173b8f1"
+    }
+  ],
+  "wavelength_nodes_per_slice": 161,
+  "slice_position": "along-slice center; across-slice edges -0.5 and +0.5",
+  "method": "Inverse optical WCS at slice edges, then forward center-assumed wavelength; Gaussian convolved with top hat of full edge-to-edge apparent wavelength width.",
+  "limitations": "Approximation following Rigby notebook; not a full optical or cube reconstruction simulation. Point Gaussian already includes empirical optical and extraction effects."
+}

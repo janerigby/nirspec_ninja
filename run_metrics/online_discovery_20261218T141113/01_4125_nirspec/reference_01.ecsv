@@ -1,0 +1,28 @@
+# %ECSV 1.0
+# ---
+# datatype:
+# - {name: obsID, datatype: string}
+# - {name: obs_collection, datatype: string}
+# - {name: dataproduct_type, datatype: string}
+# - {name: obs_id, datatype: string}
+# - {name: description, datatype: string}
+# - {name: type, datatype: string}
+# - {name: dataURI, datatype: string}
+# - {name: productType, datatype: string}
+# - {name: productGroupDescription, datatype: string}
+# - {name: productSubGroupDescription, datatype: string}
+# - {name: productDocumentationURL, datatype: string}
+# - {name: project, datatype: string}
+# - {name: prvversion, datatype: string}
+# - {name: proposal_id, datatype: string}
+# - {name: productFilename, datatype: string}
+# - {name: size, datatype: int64}
+# - {name: parent_obsid, datatype: string}
+# - {name: dataRights, datatype: string}
+# - {name: calib_level, datatype: int64}
+# - {name: filters, datatype: string}
+# - {name: target_name, datatype: string}
+# schema: astropy-2.0
+obsID obs_collection dataproduct_type obs_id description type dataURI productType productGroupDescription productSubGroupDescription productDocumentationURL project prvversion proposal_id productFilename size parent_obsid dataRights calib_level filters target_name
+225983019 JWST image jw04125012001_02101_00004_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw04125012001_02101_00004_nrs2_uncal.fits SCIENCE "Minimum Recommended Products" UNCAL "" CALJWST 3.0.0 4125 jw04125012001_02101_00004_nrs2_uncal.fits 196657920 225983019 PUBLIC 1 F170LP;G235M SGAS1527.NIRSPEC
+219394893 JWST image jw04125014001_02101_00004_nrs2 "exposure (L1b): Uncalibrated 4D exposure data" S mast:JWST/product/jw04125014001_02101_00004_nrs2_uncal.fits SCIENCE "Minimum Recommended Products" UNCAL "" CALJWST 3.0.0 4125 jw04125014001_02101_00004_nrs2_uncal.fits 196657920 219394893 PUBLIC 1 F170LP;G235M SGAS1429.NIRSPEC

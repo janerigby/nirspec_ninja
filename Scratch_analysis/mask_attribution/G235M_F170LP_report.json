@@ -1,0 +1,203 @@
+{
+  "cube": "/Users/jrrigby1/AI_experiments/Scratch/Level3_SGAS1050_NOBG_NIRCAMALIGN_XY0p1_g235m-f170lp_s3d.fits",
+  "config": "G235M_F170LP",
+  "threshold": 4,
+  "padding": 2,
+  "eligible_spatial_pixels": 2146,
+  "masked_total": 1002,
+  "methods": {
+    "white": {
+      "seed_pixels": 197,
+      "unique_seed_pixels": 3,
+      "padded_pixels": 586,
+      "unique_padded_pixels": 3,
+      "unique_seed_components": 2
+    },
+    "bands": {
+      "seed_pixels": 214,
+      "unique_seed_pixels": 27,
+      "padded_pixels": 761,
+      "unique_padded_pixels": 163,
+      "unique_seed_components": 19
+    },
+    "lines": {
+      "seed_pixels": 403,
+      "unique_seed_pixels": 209,
+      "padded_pixels": 772,
+      "unique_padded_pixels": 220,
+      "unique_seed_components": 5
+    }
+  },
+  "seeds_overlap": {
+    "white": 3,
+    "bands": 27,
+    "white+bands": 12,
+    "lines": 209,
+    "white+lines": 19,
+    "bands+lines": 12,
+    "white+bands+lines": 163
+  },
+  "padded_overlap": {
+    "white": 3,
+    "bands": 163,
+    "white+bands": 64,
+    "lines": 220,
+    "white+lines": 18,
+    "bands+lines": 33,
+    "white+bands+lines": 501
+  },
+  "bands": [
+    {
+      "band": 1,
+      "min_um": 1.659655213356018,
+      "max_um": 1.723933219909668,
+      "seeds": 132,
+      "seeds_outside_white_lines": 3,
+      "padded_outside_white_lines": 8
+    },
+    {
+      "band": 2,
+      "min_um": 1.724631667137146,
+      "max_um": 1.7888712882995605,
+      "seeds": 138,
+      "seeds_outside_white_lines": 4,
+      "padded_outside_white_lines": 15
+    },
+    {
+      "band": 3,
+      "min_um": 1.7895692586898804,
+      "max_um": 1.8537683486938477,
+      "seeds": 141,
+      "seeds_outside_white_lines": 2,
+      "padded_outside_white_lines": 7
+    },
+    {
+      "band": 4,
+      "min_um": 1.8544659614562988,
+      "max_um": 1.918622374534607,
+      "seeds": 152,
+      "seeds_outside_white_lines": 8,
+      "padded_outside_white_lines": 27
+    },
+    {
+      "band": 5,
+      "min_um": 1.9193195104599,
+      "max_um": 1.983431100845337,
+      "seeds": 123,
+      "seeds_outside_white_lines": 5,
+      "padded_outside_white_lines": 71
+    },
+    {
+      "band": 6,
+      "min_um": 1.9841276407241821,
+      "max_um": 2.0803945064544678,
+      "seeds": 143,
+      "seeds_outside_white_lines": 5,
+      "padded_outside_white_lines": 35
+    },
+    {
+      "band": 7,
+      "min_um": 2.0815701484680176,
+      "max_um": 2.1897220611572266,
+      "seeds": 129,
+      "seeds_outside_white_lines": 0,
+      "padded_outside_white_lines": 0
+    },
+    {
+      "band": 8,
+      "min_um": 2.1908974647521973,
+      "max_um": 2.299006462097168,
+      "seeds": 134,
+      "seeds_outside_white_lines": 1,
+      "padded_outside_white_lines": 0
+    },
+    {
+      "band": 9,
+      "min_um": 2.3001811504364014,
+      "max_um": 2.4082438945770264,
+      "seeds": 130,
+      "seeds_outside_white_lines": 0,
+      "padded_outside_white_lines": 0
+    },
+    {
+      "band": 10,
+      "min_um": 2.4094183444976807,
+      "max_um": 2.5174312591552734,
+      "seeds": 128,
+      "seeds_outside_white_lines": 0,
+      "padded_outside_white_lines": 0
+    },
+    {
+      "band": 11,
+      "min_um": 2.5186052322387695,
+      "max_um": 2.626565456390381,
+      "seeds": 128,
+      "seeds_outside_white_lines": 3,
+      "padded_outside_white_lines": 14
+    },
+    {
+      "band": 12,
+      "min_um": 2.6277384757995605,
+      "max_um": 2.735642433166504,
+      "seeds": 125,
+      "seeds_outside_white_lines": 2,
+      "padded_outside_white_lines": 5
+    },
+    {
+      "band": 13,
+      "min_um": 2.7368152141571045,
+      "max_um": 2.8446595668792725,
+      "seeds": 111,
+      "seeds_outside_white_lines": 0,
+      "padded_outside_white_lines": 0
+    },
+    {
+      "band": 14,
+      "min_um": 2.8458313941955566,
+      "max_um": 2.953613042831421,
+      "seeds": 112,
+      "seeds_outside_white_lines": 1,
+      "padded_outside_white_lines": 9
+    },
+    {
+      "band": 15,
+      "min_um": 2.9547841548919678,
+      "max_um": 3.0624992847442627,
+      "seeds": 118,
+      "seeds_outside_white_lines": 1,
+      "padded_outside_white_lines": 4
+    },
+    {
+      "band": 16,
+      "min_um": 3.0636699199676514,
+      "max_um": 3.170145273208618,
+      "seeds": 118,
+      "seeds_outside_white_lines": 2,
+      "padded_outside_white_lines": 13
+    }
+  ],
+  "sky_without_bands": 1307,
+  "sky_with_bands": 1144,
+  "line_residuals_SCI_units": [
+    {
+      "wavelength_um": 2.2496578693389893,
+      "peak_with_bands": 0.04793164134025574,
+      "peak_without_bands": 0.047132231295108795
+    },
+    {
+      "wavelength_um": 2.294306993484497,
+      "peak_with_bands": 0.09060002863407135,
+      "peak_without_bands": 0.0928879827260971
+    },
+    {
+      "wavelength_um": 2.3166286945343018,
+      "peak_with_bands": 0.260202132165432,
+      "peak_without_bands": 0.2628757134079933
+    },
+    {
+      "wavelength_um": 3.036747455596924,
+      "peak_with_bands": 0.2193332090973854,
+      "peak_without_bands": 0.21931346878409386
+    }
+  ]
+}

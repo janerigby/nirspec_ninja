@@ -1,0 +1,99 @@
+{
+  "status": "failed",
+  "astroquery": "0.4.13.dev1+g77ee07db8",
+  "astroquery_location": "/Users/jrrigby1/AI_experiments/References_and_Tools/JWSTDP-3.0.0-10-py314-macos-arm64/lib/python3.14/site-packages/astroquery/__init__.py",
+  "settings": {
+    "myfilter_grating_combo": "CLEAR;prism",
+    "minexptime": 500.0,
+    "earliest_release_time": 2022.5,
+    "mingal_lat": 20.0,
+    "TARGET_TYPE": "EITHER",
+    "EXCLUDE_MIRROR_GRATING": true
+  },
+  "exposure_time_scope": "OBSERVATION",
+  "mission_seconds": 52.728037167107686,
+  "mission_rows": 4782,
+  "mission_files": 3749,
+  "mission_duplicate_filenames": 0,
+  "original_query_selection_seconds": 161.4132296249736,
+  "groups": {
+    "original": 520,
+    "mission": 522,
+    "original_only": [],
+    "mission_only": [
+      [
+        1124,
+        4
+      ],
+      [
+        1124,
+        5
+      ]
+    ]
+  },
+  "sample": [
+    {
+      "batch": 395,
+      "reason": "seeded random",
+      "observations": 100
+    },
+    {
+      "batch": 15,
+      "reason": "seeded random",
+      "observations": 100
+    },
+    {
+      "batch": 591,
+      "reason": "seeded random",
+      "observations": 100
+    },
+    {
+      "batch": 275,
+      "reason": "seeded random",
+      "observations": 100
+    },
+    {
+      "batch": 286,
+      "reason": "seeded random",
+      "observations": 100
+    },
+    {
+      "batch": 35,
+      "reason": "seeded random",
+      "observations": 100
+    },
+    {
+      "batch": 282,
+      "reason": "IFU coverage",
+      "observations": 100
+    },
+    {
+      "batch": 495,
+      "reason": "CAOM moving targets",
+      "observations": 100
+    },
+    {
+      "batch": 16,
+      "reason": "near exposure-time boundary",
+      "observations": 100
+    },
+    {
+      "batch": 1,
+      "reason": "dense MSA",
+      "observations": 100
+    },
+    {
+      "batch": 2,
+      "reason": "selection discrepancies",
+      "observations": 100
+    },
+    {
+      "batch": 541,
+      "reason": "historical batch 541 / remaining coverage",
+      "observations": 100
+    }
+  ],
+  "batch_results": [],
+  "error": "TimeoutError('Timeout limit of 600 exceeded.')",
+  "unparsed_original_observations": 11
+}

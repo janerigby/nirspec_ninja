@@ -1,0 +1,45 @@
+[
+  {
+    "case": "science",
+    "status": "pass",
+    "python": "/Users/jrrigby1/AI_experiments/References_and_Tools/JWSTDP-3.0.0-10-py314-macos-arm64/bin/python",
+    "astroquery": "0.4.13.dev1+g77ee07db8",
+    "elapsed_seconds": 31.173606208059937,
+    "query_seconds": 30.537296458147466,
+    "exposures": 4782,
+    "selected_files": 3749,
+    "description": "4782 exposures retrieved; 3749 selected files."
+  },
+  {
+    "case": "4125:nirspec",
+    "status": "error",
+    "python": "/Users/jrrigby1/AI_experiments/References_and_Tools/JWSTDP-3.0.0-10-py314-macos-arm64/bin/python",
+    "astroquery": "0.4.13.dev1+g77ee07db8",
+    "elapsed_seconds": 613.212276250124,
+    "caom_observation_seconds": 0.23523966711945832,
+    "caom_observations": 162,
+    "production_discovery_seconds": 0.0030414580833166838,
+    "production_route": "caom_fallback",
+    "shared_mission_query_seconds": 12.470450041117147,
+    "mission_unique_files": 288,
+    "sample_observations": 6,
+    "completed_product_batches": 0,
+    "error": "TimeoutError('Timeout limit of 600 exceeded.')"
+  },
+  {
+    "case": "3843:nirspec",
+    "status": "error",
+    "python": "/Users/jrrigby1/AI_experiments/References_and_Tools/JWSTDP-3.0.0-10-py314-macos-arm64/bin/python",
+    "astroquery": "0.4.13.dev1+g77ee07db8",
+    "elapsed_seconds": 636.7851879589725,
+    "caom_observation_seconds": 29.86348958290182,
+    "caom_observations": 6,
+    "production_discovery_seconds": 0.0003067080397158861,
+    "production_route": "caom_fallback",
+    "shared_mission_query_seconds": 6.77468908415176,
+    "mission_unique_files": 96,
+    "sample_observations": 6,
+    "completed_product_batches": 0,
+    "error": "TimeoutError('Timeout limit of 600 exceeded.')"
+  }
+]

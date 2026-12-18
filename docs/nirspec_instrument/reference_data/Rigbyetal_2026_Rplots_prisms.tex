@@ -1,0 +1,24 @@
+\begin{deluxetable}{lccccccccc}
+\tabletypesize{\scriptsize}
+\tablecaption{Polynomial fits to NIRSpec's spectral resolution for uniform illumination, for the prism\label{tab:Rpolyfits1}}
+\tablehead{
+\colhead{Filter} &
+\colhead{disperser} &
+\colhead{slitname} &
+\colhead{order} &
+\colhead{c0} &
+\colhead{c1} &
+\colhead{c2} &
+\colhead{c3} &
+\colhead{c4} &
+\colhead{c5}}
+\startdata
+%filter   &  disperser &slit   & order & c0 &  c1  & c2 & c3 & c4 & c5\\
+ --     &  prism & S200A1  & 5 & -8.84463374   & 130.23476077  & -125.66897502 & 51.88026451 & -8.49676159 & 0.50090293\\
+ --     &  prism & S400A1  & 5 & -22.96738706  & 108.13587648  & -91.01351902  & 37.59929141 & -6.56990109 & 0.41556722\\
+ --     &  prism & S1600A1 & 5 & 2.02447098    & 1.21353671    & 5.50963087    & -2.42974433 & 0.49096522  & -0.03667465\\
+\enddata
+\tablecomments{Polynomial fits to computed curves of spectral resolution for uniformly illuminated NIRSpec fixed slits, 
+  $R(\lambda) =  c0 + c1x + c2x^2 + c3x^3 + c4x^4 + c5x^5$, where x is wavelength in \micron. Order is the order of the polynomial.}
+\end{deluxetable}
+
