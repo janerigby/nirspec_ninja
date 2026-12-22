@@ -235,9 +235,9 @@ Follow steps 7–9 using the same `REDUCED_ROOT` to inspect the slit selections
 and refit the backgrounds. Then preview and run step 10 for this program:
 
 ```csh
-python -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
+python -m nirspec_ninja.pipeline.background_subtract_IFUcubes \
   --output-root "$REDUCED_ROOT" --pids 09359 --dry-run
-python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
+python -u -m nirspec_ninja.pipeline.background_subtract_IFUcubes \
   --output-root "$REDUCED_ROOT" --pids 09359
 ```
 
@@ -667,7 +667,7 @@ refit without repeating Spec2/Spec3 or source extraction.
 python -u -m nirspec_ninja.pipeline.leggos_fs \
   --output-root "$REDUCED_ROOT" --pids 02555 02566 --backgrounds-only
 python -m nirspec_ninja.pipeline.background_diagnostics \
-  --output-root "$REDUCED_ROOT" --targets SUNBURST J1241+2219 --comparison-only
+  --output-root "$REDUCED_ROOT" --targets SUNBURST J1241+2219 --reuse-saved-ifu-spectra
 ```
 
 Use the actual science/combined directory names if they differ. The first
@@ -694,7 +694,7 @@ separate method.
 After refitting, regenerate the FS-subtracted cubes:
 
 ```csh
-python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
+python -u -m nirspec_ninja.pipeline.background_subtract_IFUcubes \
   --output-root "$REDUCED_ROOT" --pids 02555 02566 --rebuild-nobg
 ```
 
@@ -710,7 +710,7 @@ new sky-area and area × integration-time table), run:
 
 ```csh
 python -m nirspec_ninja.pipeline.background_diagnostics \
-  --output-root "$REDUCED_ROOT" --comparison-only
+  --output-root "$REDUCED_ROOT" --reuse-saved-ifu-spectra
 ```
 
 This processes all science targets with saved `NOBG` cubes, across all PIDs.
@@ -736,10 +736,10 @@ unchanged. The plot and comparison CSV statistics use these matched fits.
 The comparison command accepts `--Hsmoothing`, `--Msmoothing`, and
 `--prism-smoothing` to change those fractions.
 
-`--comparison-only` reuses the saved source spectra and refreshes combined-target
+`--reuse-saved-ifu-spectra` reuses the saved source spectra and refreshes combined-target
 pools; it does not remeasure the peripheral IFU or rebuild science cubes.
 After changing FS selections or smoothing, first refit them with step 9 above.
-Omit `--comparison-only` to also measure peripheral IFU backgrounds from the
+Omit `--reuse-saved-ifu-spectra` to also measure peripheral IFU backgrounds from the
 existing `NOBG` cubes and extract missing dedicated-IFU spectra.
 
 For a single target, to redraw directly from its saved spectra and existing
@@ -761,21 +761,21 @@ python -m nirspec_ninja.subtract_background.compare_backgrounds SUNBURST
 Preflight the existing CALs and background curves:
 
 ```csh
-python -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
+python -m nirspec_ninja.pipeline.background_subtract_IFUcubes \
   --output-root "$REDUCED_ROOT" --dry-run
 ```
 
 Then build the cubes:
 
 ```csh
-python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
+python -u -m nirspec_ninja.pipeline.background_subtract_IFUcubes \
   --output-root "$REDUCED_ROOT"
 ```
 
 For one target/position or different spatial pixel scales:
 
 ```csh
-python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
+python -u -m nirspec_ninja.pipeline.background_subtract_IFUcubes \
   --output-root "$REDUCED_ROOT" --targets SGAS1110-IFU-POS1 \
   --cube-resolutions 0.1 0.05
 ```
@@ -831,7 +831,7 @@ background changes.
   `--output-root` to the full reduction; supply `--root` to background fitting;
   supply `--output-root` to cube rebuilding. These option names differ.
 - **The cube-only command requests `/Volumes/Rawdata`:** update your checkout;
-  the current packaged `leggos_fs_background_cubes` discovers existing CALs.
+  the current packaged `background_subtract_IFUcubes` discovers existing CALs.
 - **Slit selections seem wrong:** the log prints the authoritative
   `FS/backgrounds/<group-id>/FS_bkg_override.txt`. Edit that group table, not
   the `.migrated` legacy backups.

@@ -41,6 +41,16 @@ def combined_sources(target):
             if Path(name).name != name or name in ('.', '..', Path(target).name):
                 raise ValueError(f'Invalid combined source in {manifest}: {name}')
             result[config].add(name)
+    # A first mosaic also needs a pool: do not require an older mosaic manifest.
+    from .dedicated_background import _family
+    from nirspec_ninja.pipeline.combined_cubes import is_background_target
+    target = Path(target)
+    for sibling in sorted(target.parent.iterdir()):
+        if not sibling.is_dir() or is_background_target(sibling.name) or _family(sibling.name) != _family(target.name):
+            continue
+        for path in (sibling / 'L2b/sci').glob('*_cal.fits'):
+            h = fits.getheader(path)
+            result[str(h['GRATING']).upper(), str(h['FILTER']).upper()].add(sibling.name)
     return result
 
 
@@ -120,12 +130,17 @@ def fs_measurements(root, group, *, pixel_sources=None):
 def subtraction_pool_directory(fs_root, row):
     """Return the validated science + dedicated-sky FS pool for subtraction."""
     target = Path(fs_root).resolve().parent
-    if dedicated_fs_pointing(target) is None:
-        return None
     roots = load_pooled_roots(target)
+    from nirspec_ninja.pipeline.combined_cubes import mosaic_target
+    canonical = target.parent / mosaic_target(target.name)
+    if canonical != target and (canonical / 'backgrounds/pooling.json').is_file():
+        roots = load_pooled_roots(canonical)
     if 'FS' not in roots:
-        raise FileNotFoundError(f'Missing science + sky FS pool for {target}; '
-                                'rerun leggos_fs --backgrounds-only')
+        sources = combined_sources(target).get((row['grating'], row['filter']), set())
+        if dedicated_fs_pointing(target) is not None or len(sources) > 1:
+            raise FileNotFoundError(f'Missing contemporaneous FS pool for {target}; '
+                                    'run background_diagnostics to prepare reviewed FS pools')
+        return None
     group = next(g for g in load_background_plan(fs_root)['groups']
                  if g['id'] == row['background_group'])
     wanted = {p['id'] for p in group['pointings']}
@@ -204,14 +219,15 @@ def write_pool(directory, config, spectra, *, method, inputs, members, skipped, 
     return directory
 
 
-def load_pooled_roots(target):
+def load_pooled_roots(target, *, validate_inputs=True):
+    """Read completed pools; only saved-spectrum comparisons may omit source checks."""
     index = Path(target) / 'backgrounds/pooling.json'
     if not index.is_file():
         return {}
     saved = json.loads(index.read_text())
     if saved.get('status') != 'ok':
         raise ValueError(f'Incomplete pooled backgrounds for {target}; rerun background_diagnostics')
-    for item in saved['inputs']:
+    for item in saved['inputs'] if validate_inputs else []:
         if fingerprint(item['path']) != item:
             raise ValueError(f'Stale pooled backgrounds: {item["path"]}; rerun background_diagnostics')
     roots = {method: [Path(target) / path for path in paths]
@@ -309,6 +325,10 @@ def pool_combined_backgrounds(target, *, measure=False, **settings):
             source = target.parent / name / 'backgrounds/peripheral_IFU'
             # Direct cube-level estimates only: never reuse candidate or pooled products.
             for path in sorted(source.glob('*/' + '_'.join(config) + '_median_bkg.csv')):
+                from nirspec_ninja.pipeline.epoch_cubes import current_spectrum
+                if not current_spectrum(path):
+                    print(f'Using single-epoch peripheral spectra instead of {path}', flush=True)
+                    continue
                 metadata_path = path.with_name('_'.join(config) + '_smoothed_bkg.json')
                 metadata = json.loads(metadata_path.read_text())
                 cube = Path(metadata['input_cube'])

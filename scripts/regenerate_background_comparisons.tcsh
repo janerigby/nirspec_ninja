@@ -1,5 +1,5 @@
 #!/bin/tcsh -f
-# Compare saved backgrounds for all science targets, including FS_no1600.
+# Compatibility wrapper: compare saved backgrounds without extraction or pooling.
 # Usage: tcsh regenerate_background_comparisons.tcsh [Reduced_v3.0p] [--dry-run | other options]
 set script_dir = "$0:h"
 set repo_dir = "$script_dir/.."

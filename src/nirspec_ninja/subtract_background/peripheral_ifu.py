@@ -17,9 +17,11 @@ class NoPeripheralSkyError(ValueError):
 
 def measure_cube(cube, directory, *, pixels=50, per_pointing=2, threshold=4., padding=2,
                  coverage_fraction=.8, prism_smoothing_fraction=.02,
-                 high_smoothing_fraction=.4, medium_smoothing_fraction=.2, min_distance_arcsec=0.):
+                 high_smoothing_fraction=.4, medium_smoothing_fraction=.2, min_distance_arcsec=0., force=False):
     """Publish only the pooled estimate; keep region products in regions/."""
     cube, directory = Path(cube).resolve(), Path(directory)
+    from nirspec_ninja.pipeline.epoch_cubes import require_single_epoch
+    require_single_epoch(cube)
     settings = dict(pixels=pixels, per_pointing=per_pointing, threshold=threshold,
         padding=padding, coverage_fraction=coverage_fraction,
         prism_smoothing_fraction=prism_smoothing_fraction,
@@ -28,7 +30,7 @@ def measure_cube(cube, directory, *, pixels=50, per_pointing=2, threshold=4., pa
     stamp = dict(input_cube=str(cube), size=cube.stat().st_size,
                  mtime_ns=cube.stat().st_mtime_ns, settings=settings, algorithm_version=3)
     state = directory / 'measurement.json'
-    if state.exists():
+    if state.exists() and not force:
         saved = json.loads(state.read_text())
         if saved.get('inputs') == stamp and saved.get('status') == 'ok':
             products = [directory / name for name in saved['products']]
@@ -74,7 +76,8 @@ def measure_target(target, *, cube_dir=None, **settings):
     target = Path(target).expanduser().resolve()
     cube_dir = Path(cube_dir) if cube_dir else target / 'L3'
     measured = []
-    for cube in sorted(cube_dir.rglob('*NOBG*_s3d.fits')):
+    from nirspec_ninja.pipeline.epoch_cubes import measurement_cubes
+    for cube in measurement_cubes(cube_dir):
         if 'BGSUB' in cube.name.upper():
             continue
         try:

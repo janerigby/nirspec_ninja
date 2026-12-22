@@ -170,7 +170,7 @@ See [FS subtraction](../subtract_background/README.md) for using the reviewed cu
 The rerun tool is part of this package; the separate `JWST_pipeline` checkout
 is no longer required. With `nirspec_ninja` installed in your reduction environment:
 
-```bash
+```tcsh
 python -m nirspec_ninja.diagnostics.rerun_leggos_gradients \
   --root /path/to/reductions --targets SGAS1110 --use-bkg-overrides
 ```

@@ -1,6 +1,6 @@
 # Fixed-slit redshift work: handoff for a new chat
 
-Updated 2026-11-26. Resume from this file and `USER_PREFERENCES.md`.
+Updated 2026-11-26. Resume from this file and `AGENTS.md`.
 
 ## Latest chart refinements (2026-11-29)
 

@@ -340,6 +340,21 @@ class BackgroundOverrideTests(unittest.TestCase):
         masked = np.where(mask, np.nan, values)
         self.assertEqual(spatial_flatness(x, masked)['fractional_departure'], 0.)
 
+    def test_source_mask_padding_and_edges(self):
+        trace = dict(detected=True, bounds_flux_rows=[5.2, 10.8])
+        mask = trace_row_mask(trace, 20)
+        np.testing.assert_array_equal(np.flatnonzero(mask), np.arange(4, 13))
+        self.assertEqual(trace['source_mask_padding_rows'], 2)
+        self.assertEqual(trace['bounds_mask_rows'], [3.5, 12.5])
+        np.testing.assert_array_equal(
+            np.flatnonzero(trace_row_mask(trace, 20, source_mask_padding_rows=0)),
+            np.arange(6, 11))
+        edge = dict(detected=True, bounds_flux_rows=[0., 2.])
+        np.testing.assert_array_equal(np.flatnonzero(trace_row_mask(edge, 4)), np.arange(4))
+        self.assertFalse(trace_row_mask(dict(detected=False), 20).any())
+        with self.assertRaises(ValueError):
+            trace_row_mask(trace, 20, source_mask_padding_rows=-1)
+
     def test_single_remaining_window_is_not_perfect_flatness(self):
         x = np.linspace(0, 1, 10)
         values = np.full(10, np.nan); values[3:6] = [1., 2., 3.]

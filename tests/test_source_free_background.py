@@ -52,6 +52,8 @@ def test_products_preserve_input_and_record_science_method():
         primary = fits.PrimaryHDU()
         primary.header['GRATING'] = 'G235M'
         primary.header['FILTER'] = 'F170LP'
+        primary.header['EXPSTART'] = 60000.
+        primary.header['EXPEND'] = 60000.01
         sci = fits.ImageHDU(data, name='SCI')
         sci.header['BUNIT'] = 'MJy/sr'
         fits.HDUList([primary, sci, fits.ImageHDU(np.zeros(data.shape, np.uint32), name='DQ')]).writeto(cube)

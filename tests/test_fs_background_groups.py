@@ -215,7 +215,17 @@ class BackgroundGroupTests(unittest.TestCase):
             records, _ = sample(root)
             records[1]['start_mjd'] += 10
             records[1]['end_mjd'] += 10
+            for record in records:
+                path = root.parent / Path(record['files'][0]).name
+                fits.PrimaryHDU(header=fits.Header(dict(EXPSTART=record['start_mjd'],
+                    EXPEND=record['end_mjd']))).writeto(path)
+                record['files'] = [str(path.resolve())]
             planned = groups.prepare_background_groups(root, records, 'Target')
+            for group in planned:
+                directory = root.parent / 'backgrounds/FS' / group['id']
+                path = directory / 'PRISM_CLEAR_smoothed_bkg.csv'
+                path.write_text('fixture')
+                path.with_suffix('.json').write_text(json.dumps(dict(members=group['pointings'])))
             files = [r['files'][0] for r in records]
             output = root.parent / 'L3'
             output.mkdir()
@@ -228,6 +238,8 @@ class BackgroundGroupTests(unittest.TestCase):
             context = dict(epoch_rows=rows, fs_root=root, background_dir=root / 'application', target='Target')
             spec3 = SimpleNamespace(output_dir=str(output))
             with patch.object(workflow, 'validate_backgrounds'), \
+                    patch.object(workflow, 'load_diagnostic_background', side_effect=lambda directory, *args:
+                                 dict(used=[dict(file=str(directory / 'PRISM_CLEAR_smoothed_bkg.csv'))])), \
                     patch.object(workflow, 'clone_spec3_parameters', return_value={}), \
                     patch.object(workflow, 'build_subtracted_cube') as build, \
                     contextlib.redirect_stdout(io.StringIO()):

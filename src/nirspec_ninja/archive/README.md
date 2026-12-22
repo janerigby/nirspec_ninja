@@ -44,6 +44,12 @@ any explicit AWS source selection.
 MSA exposures need the companion FITS file named by `MSAMETFL` in the UNCAL
 header. This tool downloads it beside the UNCAL file, preserves existing files,
 and validates newly downloaded files. Non-MSA exposures are skipped.
+Missing `MSAMETFL` or a failed download emits a warning so notebook mask
+generation can continue. When the companion is absent, the notebook RATE-mask
+worker retains available fixed-slit geometry and DQ exclusions and applies
+3σ background rejection to the uncleaned RATE. It cannot project MSA slitlets
+or failed-open shutters in this fallback. This provisional mask needs inspection:
+faint or diffuse illumination may survive rejection.
 
 ```sh
 python -m nirspec_ninja.archive.download_msa_metadata /path/to/*_uncal.fits

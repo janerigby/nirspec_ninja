@@ -9,7 +9,12 @@ Their original measurement provenance and uncertainties are not recorded.
 import re
 
 # Historical pointings include SUNBURST1SKY, without a separator before SKY.
-BACKGROUND_SUFFIX = re.compile(r'(?:^|[-_.])(?:BACKGROUND|BKG|SKY)$|(?<=\d)SKY$', re.I)
+# These two OFFSET names are reviewed dedicated sky pointings. Match only
+# their suffix so family-name extraction retains the science target name.
+# Other OFFSET pointings must not be assumed to be sky.
+BACKGROUND_SUFFIX = re.compile(
+    r'(?:^|[-_.])(?:BACKGROUND|BKG|SKY)$|(?<=\d)SKY$'
+    r'|(?<=^SPT0418-47-IFU)-OFFSET$|(?<=^SPT2147-50-IFU)-OFFSET$', re.I)
 
 
 LEGGOS_TARGETS = (

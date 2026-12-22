@@ -4,12 +4,8 @@ from collections import defaultdict
 import json
 import re
 from pathlib import Path
-import numpy as np
 
 from nirspec_ninja.pipeline import leggos as pipeline
-from nirspec_ninja.pipeline.epoch_background import background_directory, validate_backgrounds
-from nirspec_ninja.pipeline.fs_background_groups import assign_background_groups, plan_background_epochs
-from nirspec_ninja.subtract_background.fs_background import load_diagnostic_background
 from nirspec_ninja.pipeline.dataset_settings import canonical_target, BACKGROUND_SUFFIX
 
 
@@ -52,25 +48,16 @@ def build_combined_cubes(args, jobs):
 
     Unique background keys force detector-level subtraction before resampling
     whenever the selected inputs use different background measurements. One
-    shared dedicated IFU spectrum is applied directly to the saved NOBG cube.
+    shared dedicated IFU spectrum can serve only one observing epoch. Mixed
+    epochs always require distinct validated backgrounds before resampling.
     """
-    assignments = json.loads(args.epoch_map.read_text()) if args.epoch_map else None
+    if args.epoch_map:
+        raise ValueError('--epoch-map is retired; observing gaps greater than two days define epochs')
     target = mosaic_target(jobs[0][0])
-    from nirspec_ninja.subtract_background.dedicated_background import (
-        default_background_source, dedicated_background_provider, find_background_directory,
-    )
-    source = getattr(args, 'background_source', 'FS')
-    if source == 'auto':
-        source = default_background_source(target)
-    if source not in ('FS', 'FS_no1600', 'FS_200', 'IFU'):
-        raise ValueError('Combined cubes support FS, FS_no1600, FS_200 or IFU backgrounds')
-    sky = None
-    if source == 'IFU':
-        sky = (getattr(args, 'dedicated_background_dir', None)
-               or find_background_directory(args.output_root / jobs[0][0]))
-        sky = Path(sky).expanduser().resolve()
-        sky_provider = dedicated_background_provider(sky)
-    rows, files, sources, backgrounds = [], [], [], {}
+    source = getattr(args, "background_source", "auto")
+    from .background_selection import select_backgrounds
+    providers = {}
+    rows, files, sources = [], [], []
     configurations = set()
     for name, _ in jobs:
         reduced = args.output_root / name
@@ -88,24 +75,15 @@ def build_combined_cubes(args, jobs):
             raise ValueError(f'{name}: no CAL files for {args.grating}')
         if set(files).intersection(selected):
             raise ValueError('Selected directories contain duplicate CAL paths')
-        fs_root = reduced / 'FS'
-        if source == 'IFU':
-            # One dedicated spectrum serves the entire mosaic, independent of
-            # science visit dates. A single key enables direct cube subtraction.
-            planned = [dict(grating=g, filter=f, epoch=str(sky), files=selected)
-                       for g, f in sorted(configurations)]
-        else:
-            planned = assign_background_groups(plan_background_epochs(selected, fs_root, assignments), fs_root)
-            if source in ('FS_no1600', 'FS_200') and not args.dry_run:
-                from nirspec_ninja.subtract_background.fs_variants import prepare_fs_variants
-                prepare_fs_variants(reduced)
-            validate_backgrounds(planned, fs_root, method=source)
+        planned, selected_provider = select_backgrounds(
+            reduced, sorted((reduced / "L2b/sci").glob("*_cal.fits")),
+            source=source, dedicated_dir=getattr(args, "dedicated_background_dir", None))
         for row in planned:
-            directory = sky if source == 'IFU' else background_directory(fs_root, row, method=source)
-            key = str(directory.resolve())
-            backgrounds[key] = directory
+            if (row["grating"], row["filter"]) not in configurations:
+                continue
+            key = row['observing_epoch'] + '/' + row['selected_background']
+            providers[key] = (selected_provider, row["epoch"])
             rows.append(dict(row, epoch=key))
-            print(f'{name}: {row["grating"]}/{row["filter"]} background {directory}', flush=True)
         files.extend(selected)
         sources.append(name)
     if len(configurations) != 1:
@@ -114,16 +92,20 @@ def build_combined_cubes(args, jobs):
     if len({Path(f).name for f in files}) != len(files):
         raise ValueError('Duplicate CAL filenames across selected pointings')
     grating, filt = next(iter(configurations))
-    if source == 'IFU':
-        # Fail before expensive cube construction if this configuration is absent.
-        sky_provider(grating, filt, np.array([1.0, 2.0]))
     output = args.output_root / target / 'L3' / 'combined' / f'{grating}-{filt}'
     print(f'Combined cube output: {output}; {len(files)} CALs from {len(sources)} pointings', flush=True)
     manifest = dict(target=target, grating=grating, filter=filt, sources=sources,
                     files=files, backgrounds=rows, cube_resolutions=args.cube_resolutions)
     manifest_path = output / 'inputs.json'
-    if manifest_path.exists() and json.loads(manifest_path.read_text()) != manifest and not args.rebuild_nobg:
-        raise ValueError('Combined inputs/settings changed; use --rebuild-nobg')
+    if manifest_path.exists() and not args.rebuild_nobg:
+        previous = json.loads(manifest_path.read_text())
+        # NOBG depends on the science inputs and cube settings, not on the
+        # subsequently applied background or its provenance representation.
+        cube_keys = ('target', 'grating', 'filter', 'sources', 'files', 'cube_resolutions')
+        changed = [key for key in cube_keys if previous.get(key) != manifest[key]]
+        if changed:
+            raise ValueError('Combined NOBG inputs/settings changed (' + ', '.join(changed) +
+                             '); use --rebuild-nobg')
     if args.dry_run:
         print('Preflight complete; no combined products written.')
         return
@@ -131,9 +113,10 @@ def build_combined_cubes(args, jobs):
     manifest_path.write_text(json.dumps(manifest, indent=2) + '\n')
 
     def provider(grating, filt, wavelength, epoch):
-        if source == 'IFU':
-            return sky_provider(grating, filt, wavelength, epoch)
-        return load_diagnostic_background(backgrounds[epoch], grating, filt, wavelength)
+        selected_provider, original_epoch = providers[epoch]
+        return selected_provider(grating, filt, wavelength, original_epoch)
+
+    provider.science_epochs = selected_provider.science_epochs
 
     offset = pipeline.make_offset_file(target, files, str(output / 'offsets.asdf'))
     for resolution in args.cube_resolutions:
@@ -158,6 +141,8 @@ def build_combined_cubes(args, jobs):
             gap_policy=args.gap_policy, rebuild_nobg=args.rebuild_nobg,
             output_tag=f'BGSUB_{source}' if source in ('FS_no1600', 'FS_200') else 'BGSUB'))
 
+    if not getattr(args, 'run_background_diagnostics', True):
+        return
     from nirspec_ninja.pipeline.background_diagnostics import refresh_background_diagnostics
     from nirspec_ninja.subtract_background.peripheral_ifu import peripheral_settings
     refresh_background_diagnostics(args.output_root / target, cube_dir=output,
@@ -170,7 +155,7 @@ def build_combined_cubes(args, jobs):
 def main(argv=None):
     """Build missing all-pointings cubes from existing CALs, reusing NOBG cubes."""
     import argparse
-    from nirspec_ninja.pipeline.leggos_fs_background_cubes import discover_reduced_targets
+    from nirspec_ninja.pipeline.background_subtract_IFUcubes import discover_reduced_targets
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument('--output-root', type=Path, default=Path(pipeline.dir_outputdata))
     parser.add_argument('--targets', nargs='+', required=True)

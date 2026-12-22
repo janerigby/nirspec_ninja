@@ -12,25 +12,63 @@ from nirspec_ninja.pipeline.fs_background_groups import load_background_plan, pl
 from nirspec_ninja.pipeline.dataset_settings import BACKGROUND_SUFFIX, reduction_role
 
 INDEX = 'fs_method_variants.json'
+SCIENCE_POINTING_DIRECTORIES = {
+    'comparison_FS': 'FS_scipointings',
+    'comparison_FS_no1600': 'FS_no1600_scipointings',
+    'comparison_FS_200': 'FS_200_scipointings',
+}
 
 
-def load_variant_roots(target):
-    """Validate prepared inputs before returning comparison/subtraction roots."""
+def rename_science_pointing_directories(target, *, dry_run=False):
+    """Rename saved science-only pools and their local JSON/CSV path references.
+
+    Keep spectra, selections, index keys and file formatting unchanged. Refuse
+    to merge old and new directories; references outside backgrounds are not edited.
+    """
+    background = Path(target) / 'backgrounds'
+    moves = [(background / old, background / new)
+             for old, new in SCIENCE_POINTING_DIRECTORIES.items()
+             if (background / old).is_dir()]
+    for source, destination in moves:
+        if destination.exists():
+            raise FileExistsError(f'Cannot rename {source}: {destination} already exists')
+    if dry_run or not moves:
+        return moves
+    for source, destination in moves:
+        source.rename(destination)
+    for path in background.rglob('*'):
+        if path.is_file() and path.suffix in ('.json', '.csv'):
+            original = path.read_bytes()
+            updated = original
+            for source, destination in moves:
+                updated = updated.replace(
+                    f'/{source.name}/'.encode(), f'/{destination.name}/'.encode())
+            if updated != original:
+                path.write_bytes(updated)
+    return moves
+
+
+def load_variant_roots(target, *, validate_inputs=True):
+    """Validate products and, normally, their extraction inputs.
+
+    Saved-background comparisons may read completed products without the original
+    input files. Subtraction and measurement callers retain input validation.
+    """
     target = Path(target)
     index = target / 'backgrounds' / INDEX
     if not index.is_file():
         return {}
     saved = json.loads(index.read_text())
     if saved.get('status') != 'ok':
-        raise ValueError(f'Incomplete FS method variants: {index}; rerun background comparisons')
-    for item in saved['inputs']:
+        raise ValueError(f'Incomplete FS method variants: {index}; run background_diagnostics to update backgrounds')
+    for item in saved['inputs'] if validate_inputs else []:
         if pools.fingerprint(item['path']) != item:
-            raise ValueError(f'Stale FS method variants: {item["path"]}; rerun background comparisons')
+            raise ValueError(f'Stale FS method variants: {item["path"]}; run background_diagnostics to update backgrounds')
     roots = {method: [target / p for p in paths] for method, paths in saved['directories'].items()}
     for paths in roots.values():
         for directory in paths:
             if not any(directory.glob('*_median_bkg.csv')) or not any(directory.glob('*_smoothed_bkg.csv')):
-                raise FileNotFoundError(f'Missing FS method variant: {directory}; rerun background comparisons')
+                raise FileNotFoundError(f'Missing FS method variant: {directory}; run background_diagnostics to update backgrounds')
     return roots
 
 
@@ -56,6 +94,7 @@ def prepare_fs_variants(target, **settings):
             return {}
         for group in plan['groups']:
             sources[(group['grating'], group['filter'])].add(target.name)
+    rename_science_pointing_directories(target)
     index = target / 'backgrounds' / INDEX
     index.parent.mkdir(parents=True, exist_ok=True)
     index.write_text(json.dumps(dict(status='building')) + '\n')
@@ -107,10 +146,10 @@ def prepare_fs_variants(target, **settings):
                             extracted[identifier] = [(label, w, v) for pid, label, w, v in spectra if pid == record['id']]
         for episode in episodes:
             for key, method, members, directory in [
-                ('comparison_FS', 'FS', science_members[episode['id']], target / 'backgrounds/comparison_FS' / episode['id']),
-                ('comparison_FS_no1600', 'FS_no1600', science_members[episode['id']], target / 'backgrounds/comparison_FS_no1600' / episode['id']),
+                ('comparison_FS', 'FS', science_members[episode['id']], target / 'backgrounds/FS_scipointings' / episode['id']),
+                ('comparison_FS_no1600', 'FS_no1600', science_members[episode['id']], target / 'backgrounds/FS_no1600_scipointings' / episode['id']),
                 ('FS_no1600', 'FS_no1600', episode['pointings'], target / 'backgrounds/FS_no1600/pooled' / episode['id']),
-                ('comparison_FS_200', 'FS_200', science_members[episode['id']], target / 'backgrounds/comparison_FS_200' / episode['id']),
+                ('comparison_FS_200', 'FS_200', science_members[episode['id']], target / 'backgrounds/FS_200_scipointings' / episode['id']),
                 ('FS_200', 'FS_200', episode['pointings'], target / 'backgrounds/FS_200/pooled' / episode['id']),
             ]:
                 all_spectra = [s for r in members for s in extracted[r['id']]]
@@ -166,3 +205,21 @@ def subtraction_directory(fs_root, row, *, method='FS_no1600'):
         raise ValueError(f'Expected one usable {method} subtraction pool for {group["id"]}; '
                          f'found {len(matches)}. Regenerate FS variants and review narrow-slit selections.')
     return matches[0]
+
+
+if __name__ == '__main__':
+    import argparse
+
+    parser = argparse.ArgumentParser(description=(
+        'Rename existing science-pointing FS directories without refitting spectra.'))
+    parser.add_argument('targets', nargs='+', type=Path, help='Target directories')
+    parser.add_argument('--dry-run', action='store_true')
+    args = parser.parse_args()
+    # Check every target for conflicting destinations before changing any target.
+    planned = [(target, rename_science_pointing_directories(target, dry_run=True))
+               for target in args.targets]
+    for target, moves in planned:
+        if not args.dry_run:
+            rename_science_pointing_directories(target)
+        for source, destination in moves:
+            print(f'{source} -> {destination}')

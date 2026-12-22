@@ -7,7 +7,7 @@ cleanup; do not restart source selection or bulk reductions automatically.
 
 ## Start here
 
-Read USER_PREFERENCES.md, docs/LEVEL3_RED_REFERENCE_KNOWN_ISSUE.md and
+Read AGENTS.md, docs/LEVEL3_RED_REFERENCE_KNOWN_ISSUE.md and
 docs/experimental/FS_OUTLIER_REJECTION_POLICY.md. The user is a scientist:
 be concise, distinguish facts from hypotheses, and preserve data formats.
 Explain why a proposed change addresses the specific failure before adopting it.

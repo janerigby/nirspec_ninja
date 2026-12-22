@@ -11,6 +11,8 @@ def make_ifu(root, counts, pixel_area, seconds):
     cube = root / 'cube.fits'
     primary = fits.PrimaryHDU()
     primary.header['EFFEXPTM'] = seconds
+    primary.header['EXPSTART'] = 60000.
+    primary.header['EXPEND'] = 60000.1
     sci = fits.ImageHDU(name='SCI')
     sci.header['PIXAR_A2'] = pixel_area
     fits.HDUList([primary, sci]).writeto(cube)
@@ -55,11 +57,11 @@ def test_comparison_plot_with_physical_exposure_table(tmp_path):
     assert len(outputs) == 1
     assert outputs[0].read_bytes()[:8] == b'\x89PNG\r\n\x1a\n'
     assert all(p.read_bytes() == data for p, data in originals.items())
-    fits = list((tmp_path/'plots/matched_smoothing').rglob('*_smoothed_bkg.json'))
+    fits = list((tmp_path/'plots/2023-02-25/matched_smoothing').rglob('*_smoothed_bkg.json'))
     assert len(fits) == 2
     assert all(np.isclose(json.loads(p.read_text())['smoothing_um'], .6) for p in fits)
     import csv
-    with (tmp_path/'plots/G235M_F170LP_background_methods_noise_metrics.csv').open() as handle:
+    with (tmp_path/'plots/2023-02-25/G235M_F170LP_background_methods_noise_metrics.csv').open() as handle:
         row = next(csv.DictReader(handle))
     assert 'matched_smoothing' in row['smoothed_csv_a']
     assert 'matched_smoothing' in row['smoothed_csv_b']

@@ -11,7 +11,7 @@ Purpose: preserve the FS source-classification, redshift, wavelength, and deferr
 - Science data/results remain at `/Users/jrrigby1/AI_experiments/FS_prism_sources_v1.0/`. No spectra, fit results, user decisions or selections were moved or recomputed during organization.
 - [RELOCATION_20261209.json](RELOCATION_20261209.json) records every move and the original file hashes.
 
-Read [USER_PREFERENCES.md](../../../USER_PREFERENCES.md) before future edits. Preserve input spectra, original CSV formats, human decisions and historical outputs. No subagents are authorized for this work.
+Read [AGENTS.md](../../../AGENTS.md) before future edits. Preserve input spectra, original CSV formats, human decisions and historical outputs. No subagents are authorized for this work.
 
 ## Why the science plots are deferred
 

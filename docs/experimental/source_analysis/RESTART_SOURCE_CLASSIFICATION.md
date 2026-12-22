@@ -7,7 +7,7 @@ Continue the exploratory source-assessment work in
 
 Start by opening [the current ASSESSMENT.md](/Users/jrrigby1/AI_experiments/Temp/FS_source_assessment/ASSESSMENT.md).
 The repository-root ASSESSMENT.md links directly to that same report.
-Read USER_PREFERENCES.md, REDSHIFT_CONTEXT.md, SOURCE_CLASSIFICATION.md, and
+Read AGENTS.md, REDSHIFT_CONTEXT.md, SOURCE_CLASSIFICATION.md, and
 src/nirspec_ninja/fixed_slit/experimental/README.md before changing anything.
 
 Our goal is to explore interesting science in serendipitous PRISM sources,

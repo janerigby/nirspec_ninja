@@ -199,7 +199,7 @@ def main():
         for folder in ['src','scripts','tests']:
             for f in (repo/folder).rglob('*'):
                 if f.is_file() and (f.suffix in ('.py','.cjs','.html')):archive.write(f,f.relative_to(repo))
-        for name in ['pyproject.toml','USER_PREFERENCES.md','FS_SAMPLE_CONTEXT.md']:
+        for name in ['pyproject.toml','AGENTS.md','FS_SAMPLE_CONTEXT.md']:
             if (repo/name).exists():archive.write(repo/name,name)
     # Preflight every relocation before changing any old path.
     for source,record in relocations.items():

@@ -32,8 +32,8 @@ def _median(values, axis):
         return np.nanmedian(values, axis=axis)
 
 
-def spatial_median(data, dq, weight=None, spatial_mask=None):
-    """Return median, robust spatial scatter, counts and masked cube.
+def _interior_validity(data, dq, weight=None):
+    """Build the inclusion-independent per-plane interior coverage mask.
 
     Erode each wavelength plane's coverage footprint by two 8-connected pixel
     layers, then reject nonfinite SCI, DO_NOT_USE, NON_SCIENCE and missing coverage.
@@ -56,21 +56,55 @@ def spatial_median(data, dq, weight=None, spatial_mask=None):
         interior = binary_erosion(binary_fill_holes(plane), structure=np.ones((3, 3), bool),
                                   iterations=2, border_value=0)
         plane &= interior
+    return valid
+
+
+def spatial_median(data, dq, weight=None, spatial_mask=None, *, _valid=None):
+    """Return median, 1.4826 MAD, counts and the interior-masked cube.
+
+    The private _valid argument reuses coverage within one cube's extractions;
+    spatial selections are applied to a new mask, never to the shared mask.
+    """
+    data = np.asarray(data, dtype=float)
+    valid = _interior_validity(data, dq, weight) if _valid is None else _valid
     if spatial_mask is not None:
         mask = np.asarray(spatial_mask)
         if mask.dtype != bool or mask.shape != data.shape[1:]:
             raise ValueError('Spatial inclusion mask must be boolean with shape (y, x)')
-        valid &= mask[None, :, :]
+        valid = valid & mask[None, :, :]
     masked = np.where(valid, data, np.nan)
-    median = _median(masked, (1, 2))
-    scatter = 1.4826 * _median(np.abs(masked - median[:, None, None]), (1, 2))
+    # Peripheral patches contain very few of the cube's spatial pixels. Outside
+    # the inclusion mask every value is NaN, so omit those columns from the
+    # reductions while retaining the full masked cube for spatial diagnostics.
+    samples = masked.reshape(len(data), -1) if spatial_mask is None else masked[:, mask]
+    median = _median(samples, 1)
+    scatter = 1.4826 * _median(np.abs(samples - median[:, None]), 1)
     return median, scatter, valid.sum(axis=(1, 2)), masked
+
+
+def _prepare_extraction(cube_path):
+    """Load immutable inputs once for a single cube's candidate extractions."""
+    from nirspec_ninja.pipeline.epoch_cubes import require_single_epoch
+    require_single_epoch(cube_path)
+    wave = cube_wavelengths(cube_path)
+    with fits.open(cube_path) as hdus:
+        header = hdus[0].header
+        scale = u.Unit(hdus['SCI'].header['BUNIT']).to(u.MJy / u.sr)
+        data = hdus['SCI'].data * scale
+        valid = _interior_validity(data, hdus['DQ'].data,
+                                  hdus['WMAP'].data if 'WMAP' in hdus else None)
+        grating, filt = header['GRATING'].strip(), header['FILTER'].strip()
+        date_obs = header.get('DATE-OBS')
+    with cube_path.open('rb') as handle:
+        digest = hashlib.file_digest(handle, 'sha256').hexdigest()
+    return dict(cube_path=cube_path, wave=wave, data=data, valid=valid,
+                grating=grating, filt=filt, date_obs=date_obs, digest=digest)
 
 
 def extract_background(cube_path, output_dir=None, *, spatial_mask=None,
                        background_source='dedicated_IFU',
                        prism_smoothing_fraction=.02, high_smoothing_fraction=.4,
-                       medium_smoothing_fraction=.2):
+                       medium_smoothing_fraction=.2, _prepared=None):
     """Save raw/smoothed 1D spectra, spatial diagnostics and input provenance.
 
     CSV spectrum columns match the existing FS diagnostic spectra. A separate
@@ -78,15 +112,14 @@ def extract_background(cube_path, output_dir=None, *, spatial_mask=None,
     inferred from a resampled cube. Inputs are never modified.
     """
     cube_path = Path(cube_path).expanduser().resolve()
-    wave = cube_wavelengths(cube_path)
-    with fits.open(cube_path) as hdus:
-        header = hdus[0].header
-        grating, filt = header['GRATING'].strip(), header['FILTER'].strip()
-        scale = u.Unit(hdus['SCI'].header['BUNIT']).to(u.MJy / u.sr)
-        median, scatter, counts, masked = spatial_median(
-            hdus['SCI'].data * scale, hdus['DQ'].data,
-            hdus['WMAP'].data if 'WMAP' in hdus else None, spatial_mask)
-        date_obs = header.get('DATE-OBS')
+    prepared = _prepare_extraction(cube_path) if _prepared is None else _prepared
+    if prepared['cube_path'] != cube_path:
+        raise ValueError('Prepared extraction belongs to a different cube')
+    wave = prepared['wave']
+    grating, filt, date_obs = prepared['grating'], prepared['filt'], prepared['date_obs']
+    digest = prepared['digest']
+    median, scatter, counts, masked = spatial_median(
+        prepared['data'], None, spatial_mask=spatial_mask, _valid=prepared['valid'])
     if len(wave) != len(median):
         raise ValueError('Wavelength axis does not match SCI')
     if np.isfinite(median).sum() < 2:
@@ -110,8 +143,6 @@ def extract_background(cube_path, output_dir=None, *, spatial_mask=None,
                fmt=['%.18e', '%.18e', '%d'])
     if spatial_mask is not None:
         np.save(str(stem) + '_spatial_mask.npy', spatial_mask)
-    with cube_path.open('rb') as handle:
-        digest = hashlib.file_digest(handle, 'sha256').hexdigest()
     spectrum.with_suffix('.json').write_text(json.dumps(dict(
         source=background_source, input_cube=str(cube_path), sha256=digest,
         grating=grating, filter=filt, date_obs=date_obs, units='MJy/sr',
@@ -141,8 +172,15 @@ def _plot(masked, wave, median, smooth, scale_um, title, destination):
     axes = fig.subplots(2, 2)
     # Subtract the common spectrum before collapsing wavelength so changing
     # spectral coverage cannot masquerade as a spatial brightness gradient.
-    residual = masked - median[:, None, None]
-    spatial = _median(residual, 0)
+    # Omit empty rows/columns during reductions for small peripheral patches.
+    # Restore the original image/profile extent so the diagnostic is unchanged.
+    occupied = np.isfinite(masked).any(axis=0)
+    yy, xx = np.nonzero(occupied)
+    yslice = slice(yy.min(), yy.max() + 1)
+    xslice = slice(xx.min(), xx.max() + 1)
+    residual = masked[:, yslice, xslice] - median[:, None, None]
+    spatial = np.full(masked.shape[1:], np.nan)
+    spatial[yslice, xslice] = _median(residual, 0)
     finite = spatial[np.isfinite(spatial)]
     limit = max(float(np.percentile(np.abs(finite), 98)), 1e-12)
     im = axes[0, 0].imshow(spatial, origin='lower', cmap='RdBu_r', vmin=-limit, vmax=limit)
@@ -150,7 +188,8 @@ def _plot(masked, wave, median, smooth, scale_um, title, destination):
     fig.colorbar(im, ax=axes[0, 0], label='MJy/sr')
     for ax, axis, label in [(axes[0, 1], 1, 'x'), (axes[1, 0], 2, 'y')]:
         # First median over the other spatial dimension, then wavelength.
-        profile = _median(_median(residual, axis), 0)
+        profile = np.full(masked.shape[3 - axis], np.nan)
+        profile[xslice if axis == 1 else yslice] = _median(_median(residual, axis), 0)
         ax.plot(np.arange(len(profile)), profile, color='black')
         ax.axhline(0, color='grey', linewidth=.7)
         ax.set(xlabel=f'{label} (spaxel)', ylabel='Residual (MJy/sr)', title=f'{label} gradient')
@@ -169,8 +208,8 @@ def discover_cubes(inputs):
     for entry in inputs:
         path = Path(entry).expanduser().resolve()
         if path.is_dir():
-            found = sorted(cube for cube in (path / 'L3').rglob('*_s3d.fits')
-                           if 'BGSUB' not in cube.name.upper())
+            from nirspec_ninja.pipeline.epoch_cubes import measurement_cubes
+            found = measurement_cubes(path / 'L3')
             if not found:
                 raise FileNotFoundError(f'No unsubtracted *_s3d.fits cubes under {path / "L3"}')
         elif path.is_file() and path.name.endswith('_s3d.fits'):

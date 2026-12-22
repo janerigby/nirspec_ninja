@@ -11,6 +11,7 @@ import argparse
 from pathlib import Path
 import shutil
 import sys
+import warnings
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
@@ -27,7 +28,9 @@ def download_metadata(uncal):
 
     filename = str(header.get("MSAMETFL", "")).strip()
     if filename.upper() in ("", "N/A", "NONE", "NULL"):
-        raise ValueError(f"{uncal}: missing MSAMETFL")
+        warnings.warn(f"{uncal}: missing MSAMETFL; RATE mask generation will use "
+                      "available geometry and sigma rejection without MSA slitlets.", RuntimeWarning)
+        return
     if Path(filename).name != filename:
         raise ValueError(f"{uncal}: MSAMETFL must be a filename: {filename!r}")
 
@@ -45,6 +48,10 @@ def download_metadata(uncal):
         # Reject error pages or other responses that are not FITS files.
         fits.getheader(temporary, ext=0)
         temporary.replace(destination)
+    except OSError as error:
+        warnings.warn(f"{uncal}: could not download MSA metadata {filename}: {error}; "
+                      "RATE mask generation will use available geometry and sigma rejection.",
+                      RuntimeWarning)
     finally:
         temporary.unlink(missing_ok=True)
     print(f"Downloaded: {destination}")

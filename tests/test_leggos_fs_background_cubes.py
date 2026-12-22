@@ -1,13 +1,14 @@
 """Packaged cube launcher preflight and stage selection; no reductions."""
 import contextlib
 import io
+import json
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from astropy.io import fits
-from nirspec_ninja.pipeline import leggos_fs_background_cubes as cli
+from nirspec_ninja.pipeline import background_subtract_IFUcubes as cli
 
 
 class BackgroundCubeLauncherTests(unittest.TestCase):
@@ -20,12 +21,15 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
         for index, name in enumerate(names):
             caldir = self.output / name / 'L2b' / 'sci'
             caldir.mkdir(parents=True)
-            fits.PrimaryHDU(header=fits.Header({'GRATING': 'PRISM', 'FILTER': 'CLEAR'})).writeto(
-                caldir / f'position{index}_cal.fits')
+            with fits.open(self.output / self.name / 'L2b/sci/test_cal.fits') as hdus:
+                hdus.writeto(caldir / f'position{index}_cal.fits')
         sky = self.output / 'SUNBURST1SKY' / 'L3'
         sky.mkdir(parents=True)
         (sky / 'PRISM_CLEAR_smoothed_bkg.csv').write_text(
             'wavelength_um,median_bkg_MJy_sr,interpolated\n1,0.1,0\n2,0.2,0\n')
+        sky_cube = sky / 'sky_s3d.fits'
+        fits.PrimaryHDU(header=fits.Header(dict(EXPSTART=60000., EXPEND=60000.001))).writeto(sky_cube)
+        (sky / 'PRISM_CLEAR_smoothed_bkg.json').write_text(json.dumps(dict(input_cube=str(sky_cube))))
         with patch.object(cli.pipeline, 'make_offset_file', return_value=None), \
                 patch.object(cli.pipeline, 'apply_pipeline_parameters'), \
                 patch.object(cli.pipeline, 'run_jwst_spec3') as run, \
@@ -34,7 +38,7 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
         run.assert_called_once()
         context = run.call_args.kwargs['fs_background_context']
         self.assertEqual(len({r['epoch'] for r in context['epoch_rows']}), 1)
-        estimate = context['background_provider']('PRISM', 'CLEAR', np.array([1., 2.]), str(sky))
+        estimate = context['background_provider']('PRISM', 'CLEAR', np.array([1., 2.]), context['epoch_rows'][0]['epoch'])
         np.testing.assert_allclose(estimate['brightness'], [.1, .2])
         self.assertEqual(estimate['used'][0]['source'], 'dedicated_IFU_smoothed')
         association = Path(run.call_args.args[1])
@@ -52,6 +56,9 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
         self.assertIn('BGSUB', subtract.call_args.args[2].name)
 
     def setUp(self):
+        diagnostics = patch('nirspec_ninja.pipeline.background_diagnostics.refresh_background_diagnostics')
+        diagnostics.start()
+        self.addCleanup(diagnostics.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
@@ -66,7 +73,8 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
             caldir / 'test_cal.fits')
         self.curve = reduced / 'FS' / 'diagnostics' / 'PRISM_CLEAR_smoothed_bkg.csv'
         self.curve.parent.mkdir(parents=True)
-        self.curve.write_text('wavelength_um,median_bkg_MJy_sr,interpolated\n1,0.1,0\n')
+        self.curve.write_text('wavelength_um,median_bkg_MJy_sr,interpolated\n1,0.1,0\n2,0.2,0\n')
+        self.curve.with_suffix('.json').write_text(json.dumps(dict(members=[dict(start_mjd=60000., end_mjd=60000.001)])))
         self.args = ['--output-root', str(self.output),
                      '--pids', '03843', '--targets', self.name]
 
@@ -78,7 +86,7 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
     def test_missing_background_stops_before_reduction(self):
         self.curve.unlink()
         with patch.object(cli.pipeline, 'run_pipeline') as run:
-            with self.assertRaisesRegex(FileNotFoundError, 'Missing saved FS background'):
+            with self.assertRaisesRegex(FileNotFoundError, 'Expected FS background missing'):
                 cli.main(self.args)
         run.assert_not_called()
 
@@ -100,13 +108,13 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
         self.assertEqual(run.call_args.args, ('SGAS1110',))
         kwargs = run.call_args.kwargs
         for stage in ('rundet1', 'runspec2', 'clean_data', 'runfs_spec2', 'runfs_spec3',
-                      'runfs_extract', 'runfs_gradients', 'runfs_sources'):
+                      'runfs_extract', 'runfs_gradients', 'runfs_sources', 'run_background_diagnostics'):
             self.assertIs(kwargs[stage], False, stage)
         for stage in ('runspec3', 'run_bgsub', 'runfs_background'):
             self.assertIs(kwargs[stage], True, stage)
         self.assertIs(kwargs['reuse_calibrated'], True)
         self.assertNotIn('input_directories', kwargs)
-        self.assertEqual(kwargs['background_source'], 'FS')
+        self.assertEqual(kwargs['background_source'], 'auto')
         self.assertEqual(kwargs['cube_resolutions'], (.1, .05))
         self.assertEqual(kwargs['output_target'], self.name)
 
@@ -141,6 +149,7 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
         curve = second / 'FS' / 'diagnostics' / self.curve.name
         curve.parent.mkdir(parents=True)
         curve.write_text(self.curve.read_text())
+        curve.with_suffix('.json').write_text(self.curve.with_suffix('.json').read_text())
         return ['--output-root', str(self.output), '--targets', self.name, second.name,
                 ]
 
@@ -150,6 +159,37 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
             cli.main(args + ['--dry-run'])
         run.assert_not_called()
         self.assertFalse((self.output / 'SGAS1110').exists())
+
+    def test_background_manifest_changes_do_not_require_nobg_rebuild(self):
+        args = self.combined_args()
+        with patch.object(cli.pipeline, 'make_offset_file', return_value=None), \
+                patch.object(cli.pipeline, 'apply_pipeline_parameters'), \
+                patch.object(cli.pipeline, 'run_pipeline'), \
+                patch.object(cli.pipeline, 'run_jwst_spec3'), \
+                contextlib.redirect_stdout(io.StringIO()):
+            cli.main(args)
+        path = self.output / 'SGAS1110/L3/combined/PRISM-CLEAR/inputs.json'
+        saved = json.loads(path.read_text())
+        saved['backgrounds'] = [dict(epoch='legacy-background-key')]
+        path.write_text(json.dumps(saved))
+        original = path.read_bytes()
+        with patch.object(cli.pipeline, 'run_pipeline') as individual, \
+                patch.object(cli.pipeline, 'run_jwst_spec3') as combined, \
+                contextlib.redirect_stdout(io.StringIO()):
+            cli.main(args + ['--dry-run'])
+        individual.assert_not_called()
+        combined.assert_not_called()
+        self.assertEqual(path.read_bytes(), original)
+
+        for key, value in [('files', saved['files'][:-1]), ('cube_resolutions', [.05])]:
+            with self.subTest(changed=key):
+                changed = dict(saved, **{key: value})
+                path.write_text(json.dumps(changed))
+                with patch.object(cli.pipeline, 'run_pipeline') as individual, \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    with self.assertRaisesRegex(ValueError, key + r'.*--rebuild-nobg'):
+                        cli.main(args + ['--dry-run'])
+                individual.assert_not_called()
 
     def test_combined_uses_union_and_separate_background_assignments(self):
         from unittest.mock import Mock
@@ -201,7 +241,7 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
         args = self.combined_args()
         self.curve.unlink()
         with patch.object(cli.pipeline, 'run_jwst_spec3') as run:
-            with self.assertRaisesRegex(FileNotFoundError, 'Missing saved FS background'):
+            with self.assertRaisesRegex(FileNotFoundError, 'Expected FS background missing'):
                 cli.main(args)
         run.assert_not_called()
 
@@ -256,11 +296,12 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
             curve = reduced / 'FS' / 'diagnostics' / self.curve.name
             curve.parent.mkdir(parents=True)
             curve.write_text(self.curve.read_text())
+            curve.with_suffix('.json').write_text(self.curve.with_suffix('.json').read_text())
         with patch.object(cli.pipeline, 'run_pipeline') as individual, \
                 patch('nirspec_ninja.pipeline.combined_cubes.build_combined_cubes') as combined, \
                 contextlib.redirect_stdout(io.StringIO()) as output:
-            cli.main(['--output-root', str(self.output), '--targets', *names])
-        self.assertEqual(individual.call_count, 5)
+            cli.main(['--output-root', str(self.output), '--targets', *names, '--background-source', 'FS'])
+        self.assertEqual(individual.call_count, 4)
         self.assertEqual(combined.call_count, 2)
         options, members = combined.call_args.args
         self.assertEqual((options.grating, options.filter), ('PRISM', 'CLEAR'))
@@ -269,7 +310,7 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
         self.assertEqual(mosaic_target('J1241+2219-A'), 'J1241+2219')
         self.assertEqual(mosaic_target('NEW-GALAXY'), 'NEW-GALAXY')
         self.assertEqual(mosaic_target('SPT0418-47'), 'SPT0418-47')
-        self.assertIn('J1241+2219-BACKGROUND', output.getvalue())
+        self.assertNotIn('J1241+2219-BACKGROUND:', output.getvalue())
 
 
 if __name__ == '__main__':

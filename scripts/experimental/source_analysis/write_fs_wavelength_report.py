@@ -102,7 +102,7 @@ for name in ['measure_fs_wavelength_complexes.py','check_fs_wavelength_sensitivi
 context=Path(__file__).resolve().parents[3]/'docs/experimental/source_analysis/WAVELENGTH_ASSESSMENT_CONTEXT.md'
 context.write_text(f'''# FS wavelength assessment restart — 2026-12-07
 
-Purpose: empirical wavelength audit requested before resuming Balmer/Paschen science. Read USER_PREFERENCES.md. No subagents authorized. Deferred science restart: RESTART_BALMER_PASCHEN_LUMINOSITY.md.
+Purpose: empirical wavelength audit requested before resuming Balmer/Paschen science. Read AGENTS.md. No subagents authorized. Deferred science restart: RESTART_BALMER_PASCHEN_LUMINOSITY.md.
 
 Current final report: {OUT}/REPORT.md. Parent README marks the initial exploratory scan superseded. Scripts assess_fs_wavelengths.py, measure_fs_wavelength_complexes.py, summarize_fs_wavelengths.py, check_fs_wavelength_sensitivity.py, write_fs_wavelength_report.py reproduce the analysis. All inputs/human selections/production model settings are unchanged.
 

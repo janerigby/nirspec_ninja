@@ -3,6 +3,41 @@ from nirspec_ninja.pipeline.execution import close_pipeline_result as _close_pip
 
 from os.path import basename
 import traceback
+import sys
+import shlex
+
+
+def _reference_read_diagnostic(error):
+    """Explain a FITS array read failure without declaring corruption proven."""
+    if not isinstance(error, ValueError) or 'cannot reshape array' not in str(error):
+        return ''
+    reference = None
+    reading_fits = False
+    tb = error.__traceback__
+    while tb is not None:
+        frame = tb.tb_frame
+        module = frame.f_globals.get('__name__', '')
+        if module == 'jwst.dark_current.dark_current_step':
+            reference = frame.f_locals.get('dark_name')
+        if module.startswith('astropy.io.fits.'):
+            reading_fits = True
+        tb = tb.tb_next
+    if not reference or not reading_fits:
+        return ''
+    from pathlib import Path
+    name = Path(reference).name
+    command = ('crds sync --jwst --files ' + shlex.quote(name)
+               + ' --check-files --check-sha1sum --repair-files')
+    return (
+        'Possible truncated or corrupt dark-current calibration reference.\n'
+        f'Reference file: {reference}\n'
+        'Astropy could not read enough values for the FITS array dimensions.\n'
+        'Check the reference size and checksum against CRDS; this failure alone '
+        'does not prove corruption.\n'
+        'With CRDS_PATH set to the same cache used by the pipeline, run:\n'
+        f'{command}\n'
+        'After repairing the reference, rerun the failed exposure.\n\n'
+    )
 
 def simple_task_to_multiprocess(arg1, arg2, arg3):
     return arg1 + 1
@@ -13,8 +48,11 @@ def _record_failure(directory, filename, stage):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True) 
     path = directory / (filename + '_pipecrash.txt') 
-    path.write_text(traceback.format_exc()) 
+    diagnostic = _reference_read_diagnostic(sys.exc_info()[1])
+    path.write_text(diagnostic + traceback.format_exc())
     print(f'\n *** {stage} failed ***') 
+    if diagnostic:
+        print(diagnostic, end='')
     traceback.print_exc() 
     print('Full traceback saved to:', path) 
 
@@ -22,6 +60,7 @@ def _record_failure(directory, filename, stage):
 def run_jwst_det1(uncal_file, output_dir, paramdict, save_rateints=False):
     """Run Detector1 with cleaning skipped; return RATE path or None.
 
+    Inputs flagged DATAPROB=True are skipped and return None.
     Explicit step settings take precedence over fallback defaults. This notebook
     workflow requires ramp fitting and saved RATE output, with cleaning in Spec2.
     """
@@ -31,8 +70,14 @@ def run_jwst_det1(uncal_file, output_dir, paramdict, save_rateints=False):
     started = perf_counter() 
     source = Path(uncal_file).expanduser().resolve()
     outdir = Path(output_dir).expanduser().resolve()
+    from astropy.io import fits
+    skipped = False
     success = False 
     try: 
+        if fits.getheader(source, ext=0).get('DATAPROB', False):
+            skipped = True
+            print(f'Skip {source.name}: DATAPROB=True', flush=True)
+            return None
         from jwst.pipeline.calwebb_detector1 import Detector1Pipeline 
         outdir.mkdir(parents=True, exist_ok=True) 
         params = deepcopy(paramdict) 
@@ -65,7 +110,7 @@ def run_jwst_det1(uncal_file, output_dir, paramdict, save_rateints=False):
         return None 
     finally:
         print(f'Exposure {source.name} | {perf_counter() - started:.1f} s | ' 
-              f'{"SUCCESS" if success else "FAILURE"}', flush=True) 
+              f'{"SKIPPED" if skipped else "SUCCESS" if success else "FAILURE"}', flush=True)
 
 
 def make_rate_custom_mask(rate_file, input_dir, paramdict=None):
@@ -93,8 +138,36 @@ def make_rate_custom_mask(rate_file, input_dir, paramdict=None):
                       mask_illumination_nsigma=5.0, mask_grating_extrapolate=True)
         if paramdict is not None:
             params.update(deepcopy(paramdict))
+        # Missing shutter metadata prevents MOS WCS assignment. Keep independent
+        # fixed-slit geometry, then reject scene outliers on the uncleaned RATE.
+        with datamodels.open(source) as rate:
+            name = str(rate.meta.instrument.msa_metadata_file or '').strip()
+            msa_file = Path(name)
+            if not msa_file.is_absolute():
+                msa_file = Path(input_dir).expanduser() / msa_file
+            fallback = (rate.meta.exposure.type == 'NRS_MSASPEC'
+                        and (name.upper() in ('', 'N/A', 'NONE', 'NULL')
+                             or not msa_file.is_file()))
+        if fallback:
+            import warnings
+            warnings.warn(
+                f'{source}: MSA metadata unavailable ({name!r}); using fixed-slit '
+                'geometry, available DQ, and 3-sigma RATE rejection. MSA slitlet '
+                'and projected failed-open masks are unavailable; faint or diffuse '
+                'illumination may remain in the background mask.', RuntimeWarning)
+            params.update(exp_type_override='NRS_FIXEDSLIT', mask_MSA=False,
+                          mask_IFU=False, mask_failed_open=False)
         make_custom_NIRSpec_mask(str(source), str(mask_path), **params,
                                 overwrite=True, input_dir=str(Path(input_dir).expanduser().resolve()))
+        if fallback:
+            from nirspec_ninja.masks.custom_nirspec_mask_2 import refine_mask_file_from_rate
+            from stdatamodels.jwst.datamodels import dqflags
+            with datamodels.open(source) as rate:
+                dq = None if rate.dq is None else rate.dq.copy()
+                if dq is not None:
+                    dq[(dq & dqflags.pixel['MSA_FAILED_OPEN']) != 0] |= dqflags.pixel['DO_NOT_USE']
+                refine_mask_file_from_rate(mask_path, rate.data, nsigma=3.0,
+                                           pixel_dq=dq)
         if not mask_path.is_file(): 
             raise FileNotFoundError(f'Mask generation did not produce {mask_path}') 
         print(mask_path) 

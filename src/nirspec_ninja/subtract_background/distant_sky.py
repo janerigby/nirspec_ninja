@@ -18,7 +18,7 @@ from jwst import datamodels
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 
-from .ifu_background import spatial_median, _median, extract_background, discover_cubes
+from .ifu_background import spatial_median, _median, extract_background, discover_cubes, _prepare_extraction
 from .source_free_background import source_mask
 
 
@@ -173,12 +173,13 @@ def analyze_cube(cube_path, output_dir=None, *, pixels=50, per_pointing=2,
                      high_smoothing_fraction=high_smoothing_fraction,
                      medium_smoothing_fraction=medium_smoothing_fraction)
     results = []
+    prepared = _prepare_extraction(cube_path)
     for region in regions:
         name = region['name'].replace(' ', '_')
         mask_path = out / f'{name}_inclusion_mask.npy'
         np.save(mask_path, region['mask'])
         result = extract_background(cube_path, out / name, spatial_mask=region['mask'],
-                                    background_source='peripheral_IFU', **smoothing)
+                                    background_source='peripheral_IFU', _prepared=prepared, **smoothing)
         entry = {k: v for k, v in region.items() if k != 'mask'}
         entry.update(mask_path=str(mask_path), spectrum_path=result['spectrum_path'],
             min_spaxels=int(result['n_spaxels'][result['n_spaxels'] > 0].min()),
@@ -188,7 +189,7 @@ def analyze_cube(cube_path, output_dir=None, *, pixels=50, per_pointing=2,
     pooled_mask = np.logical_or.reduce([region['mask'] for region in regions])
     np.save(out / 'All_candidates_inclusion_mask.npy', pooled_mask)
     pooled_result = extract_background(cube_path, out / 'All_candidates', spatial_mask=pooled_mask,
-                                       background_source='peripheral_IFU', **smoothing)
+                                       background_source='peripheral_IFU', _prepared=prepared, **smoothing)
     report['combined'] = dict(pixels=int(pooled_mask.sum()),
         estimator='median of pooled valid spaxels at each wavelength',
         spectrum_path=pooled_result['spectrum_path'],
@@ -203,13 +204,30 @@ def analyze_cube(cube_path, output_dir=None, *, pixels=50, per_pointing=2,
     np.save(out / 'bright_reference_mask.npy', supported)
     np.save(out / 'eligible_mask.npy', eligible)
     (out / 'selection.json').write_text(json.dumps(report, indent=2) + '\n')
+    np.savez_compressed(out / "diagnostic_images.npz", white=white,
+                        line_image=lines["image"], footprint=footprint,
+                        eligible=eligible, distance=distance, supported=supported)
+    diagnostic = plot_candidates(out, report, regions, results, pooled_result,
+                                 white, lines["image"], footprint, eligible, distance, supported)
+    return report, diagnostic
+
+
+def plot_candidates(out, report, regions, results, pooled_result,
+                    white, line_image, footprint, eligible, distance, supported):
+    """Draw the candidate page from measured spectra and saved image arrays."""
+    config = Path(report["combined"]["spectrum_path"]).name.removesuffix("_smoothed_bkg.csv")
+    pixels, threshold = report["pixels_per_candidate"], report["threshold"]
+    padding, coverage_fraction = report["padding_pixels"], report["coverage_fraction"]
+    marker_wavelengths = report["line_marker_wavelengths_um"]
+    pooled_mask = np.logical_or.reduce([region["mask"] for region in regions])
     spectrum_count = len(regions) + 1
-    fig = Figure(figsize=(14, 7 + 3.4 * int(np.ceil(spectrum_count / 2))), layout='constrained')
+    spectrum_panel_count = spectrum_count + 1  # Final smoothed-curve comparison.
+    fig = Figure(figsize=(14, 7 + 3.4 * int(np.ceil(spectrum_panel_count / 2))), layout='constrained')
     FigureCanvasAgg(fig)
-    rows = 2 + int(np.ceil(spectrum_count / 2))
+    rows = 2 + int(np.ceil(spectrum_panel_count / 2))
     axes = fig.subplots(rows, 2)
     for ax, image, title in ((axes[0, 0], white, 'White light'),
-                             (axes[1, 0], lines['image'], 'Continuum-subtracted emission lines')):
+                             (axes[1, 0], line_image, 'Continuum-subtracted emission lines')):
         good = image[np.isfinite(image)]
         vmax = max(float(np.percentile(abs(good), 95)), 1e-12) if good.size else 1.
         im = ax.imshow(image, origin='lower', cmap='gray_r', vmin=0, vmax=vmax)
@@ -235,31 +253,82 @@ def analyze_cube(cube_path, output_dir=None, *, pixels=50, per_pointing=2,
             yy, xx = np.mean(np.argwhere(region['mask']), axis=0)
             ax.text(xx, yy, str(i + 1), color=color, fontsize=10, fontweight='bold',
                     bbox=dict(facecolor='white', alpha=.8, edgecolor='none', pad=1))
-    spectrum_entries = [(None, pooled_result)] + list(zip(regions, results))
+    spectrum_entries = list(zip(regions, results)) + [(None, pooled_result)]
+    # Include the central 95% of every curve on a common scale, so isolated
+    # outliers do not obscure differences between candidate backgrounds.
+    bounds = []
+    for _, result in spectrum_entries:
+        for key in ('median', 'brightness'):
+            values = np.asarray(result[key])
+            finite = values[np.isfinite(values)]
+            if finite.size:
+                bounds.append(np.percentile(finite, [2.5, 97.5]))
+    if bounds:
+        lower = min(bound[0] for bound in bounds)
+        upper = max(bound[1] for bound in bounds)
+        y_padding = .05 * (upper - lower if upper > lower else max(abs(lower), 1.))
+        spectrum_ylim = (lower - y_padding, upper + y_padding)
+    else:
+        spectrum_ylim = (0., 1.)
     for i, (region, result) in enumerate(spectrum_entries):
         ax = axes[2:].flat[i]
-        color = colors[(i - 1) % len(colors)] if region is not None else 'grey'
-        ax.plot(result['wavelength'], result['median'], color=color, lw=.65, label='Unsmoothed')
-        ax.plot(result['wavelength'], result['brightness'], color='black', lw=1.2, label='Smoothed')
+        color = colors[i % len(colors)] if region is not None else 'grey'
+        ax.step(result['wavelength'], result['median'], where='mid', color=color, lw=.65, label='Unsmoothed')
+        ax.step(result['wavelength'], result['brightness'], where='mid', color='black', lw=1.2, label='Smoothed')
         for wavelength in marker_wavelengths:
             if result['wavelength'][0] <= wavelength <= result['wavelength'][-1]:
                 ax.axvline(wavelength, color='grey', linewidth=.7, linestyle=':', zorder=0)
-        title = (f'{i}: {region["name"]}; {region["pixels"]} pixels\n'
-                 f'Bright-emission separation: {region["min_distance_arcsec"]:.2f}–{region["max_distance_arcsec"]:.2f} arcsec'
+        title = (f'{i + 1}: {region["name"]}; {region["pixels"]} pixels\n'
+                 f'Distance from arc: {region["min_distance_arcsec"]:.2f} -- {region["max_distance_arcsec"]:.2f} arcsec'
                  if region is not None else
                  f'All {len(regions)} candidates pooled: {int(pooled_mask.sum())} spatial pixels\n'
                  'Background estimated from unmasked pixels')
         ax.set(title=title,
-               xlabel='Wavelength (μm)', ylabel='MJy/sr')
+               xlabel='Wavelength (μm)', ylabel='MJy/sr', ylim=spectrum_ylim)
         ax.legend(fontsize=8)
-    for i in range(spectrum_count, len(axes[2:].flat)):
+    ax = axes[2:].flat[spectrum_count]
+    for i, (region, result) in enumerate(spectrum_entries):
+        color = colors[i % len(colors)] if region is not None else 'grey'
+        curve_label = f'{i + 1}: {region["name"]}' if region is not None else 'All candidates pooled'
+        ax.step(result['wavelength'], result['brightness'], where='mid',
+                color=color, lw=1.2, label=curve_label)
+    ax.set(title='Smoothed background comparison', xlabel='Wavelength (μm)',
+           ylabel='MJy/sr', ylim=spectrum_ylim)
+    ax.legend(fontsize=9)
+    for i in range(spectrum_panel_count, len(axes[2:].flat)):
         axes[2:].flat[i].set_visible(False)
     fig.suptitle(f'{config}: peripheral IFU: background estimated from unmasked pixels\n'
                  f'{pixels} pixels per patch; threshold {threshold:g}; padding {padding}; '
                  f'≥{coverage_fraction:.0%} spectral coverage\nDistance ranking does not establish source-free sky', fontsize=11)
     diagnostic = out / f'{config}_distant_candidates.png'
     fig.savefig(diagnostic, dpi=150)
-    return report, diagnostic
+    return diagnostic
+
+
+def replot_candidates(directory):
+    """Redraw a saved candidate page; never select regions or measure spectra."""
+    directory = Path(directory)
+    cache = directory / 'diagnostic_images.npz'
+    if not cache.is_file():
+        raise FileNotFoundError(f'Missing saved diagnostic images: {cache}; run --redo-all once to save plot inputs')
+    report = json.loads((directory / 'selection.json').read_text())
+    from .compare_backgrounds import read_spectrum
+
+    def spectrum(path):
+        path = Path(path)
+        wave, smooth, _ = read_spectrum(path)
+        raw_wave, raw, _ = read_spectrum(path.with_name(path.name.replace('_smoothed_bkg.csv', '_median_bkg.csv')))
+        if not np.array_equal(wave, raw_wave):
+            raise ValueError(f'Raw/smoothed wavelength grids differ: {path}')
+        return dict(wavelength=wave, median=raw, brightness=smooth)
+
+    regions = [dict(entry, mask=np.load(entry['mask_path'], allow_pickle=False))
+               for entry in report['candidates']]
+    results = [spectrum(entry['spectrum_path']) for entry in report['candidates']]
+    pooled_result = spectrum(report['combined']['spectrum_path'])
+    with np.load(cache, allow_pickle=False) as images:
+        return plot_candidates(directory, report, regions, results, pooled_result,
+                               **{key: images[key] for key in images.files})
 
 
 def main(argv=None):

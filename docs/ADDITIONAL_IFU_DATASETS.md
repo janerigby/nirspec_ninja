@@ -39,7 +39,7 @@ For direct Python calls, supply `target='SUNBURST'` and `input_directories=[...]
 
 Check discovery first:
 
-```bash
+```tcsh
 python -m nirspec_ninja.pipeline.leggos_targets \
   --input-root "$RAW_ROOT" --output-root "$REDUCED_ROOT" \
   --pids 2566 2555 --skip-background-subtraction --dry-run
@@ -49,17 +49,17 @@ Remove `--dry-run` to calibrate, build unsubtracted reference cubes, and prepare
 fixed-slit sky selections. Review the resulting
 `FS/backgrounds/<group>/FS_bkg_override.txt` files and diagnostic curves, then:
 
-```bash
-python -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
+```tcsh
+python -m nirspec_ninja.pipeline.background_subtract_IFUcubes \
   --output-root "$REDUCED_ROOT" --pids 2566 2555 --dry-run
 ```
 
-Remove `--dry-run` to apply the saved fixed-slit backgrounds. This reuses the
-calibrations rather than rerunning early stages. The full-target driver also
-defaults to FS subtraction when `--skip-background-subtraction` is omitted; multi-epoch data
-can stop after preparation to request review. Explicit epoch assignments may be
-needed for ambiguous adjacent-date visits, using the existing cube launcher's
-`--epoch-map` option.
+Remove `--dry-run` to apply the validated saved backgrounds. This reuses the
+calibrations rather than rerunning early stages. Every launcher defaults to
+contemporaneous dedicated IFU sky, otherwise reviewed FS pools. Epochs split at
+gaps greater than two days; cross-epoch backgrounds raise an error. Review the
+generated aligned selection tables before running. See
+[background selection](BACKGROUND_SELECTION.md).
 
 Program IDs accept `2566`, `02566`, or `PID02566`. Without `--pids`, the
 full-target driver discovers all PID directories under the input root. The input

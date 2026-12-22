@@ -2,7 +2,7 @@
 
 Organization update (2026-12-09): this dated record moved here from its former location. Read [CONTEXT.md](CONTEXT.md) for current state; root paths and older sample totals below may be historical.
 
-Updated2026-11-30. Start with USER_PREFERENCES.md and
+Updated2026-11-30. Start with AGENTS.md and
 [ASSESSMENT.md](/Users/jrrigby1/AI_experiments/Temp/FS_source_assessment/ASSESSMENT.md).
 The repository-root ASSESSMENT.md is a symlink to this current report.
 RESTART_SOURCE_CLASSIFICATION.md is a ready-to-use restart prompt.

@@ -81,6 +81,25 @@ def run_epoch_background(spec3, association_file, context):
     if set(file_epochs(selected)) != set(members):
         raise ValueError('Association members do not match the header epoch plan')
     configurations = {(r['grating'], r['filter']) for r in selected}
+    from .background_selection import intervals, episodes, validate_times
+    actual_epochs = {config: episodes(intervals(f for r in selected
+        if (r['grating'], r['filter']) == config for f in r['files'])) for config in configurations}
+    supplied_ranges = getattr(context.get('background_provider'), 'science_epochs', None)
+    if isinstance(supplied_ranges, dict):
+        actual_epochs = {config: supplied_ranges[config] for config in configurations}
+    # Provider keys must never collapse physically separate observing epochs.
+    for config in configurations:
+        assigned = {}
+        for row in selected:
+            if (row['grating'], row['filter']) != config:
+                continue
+            for start, end in intervals(row['files']):
+                matches = [i for i, (a, b) in enumerate(actual_epochs[config]) if a <= start and end <= b]
+                if len(matches) != 1:
+                    raise ValueError('Science exposure has ambiguous epoch membership')
+                assigned.setdefault(row['epoch'], set()).update(matches)
+        if any(len(indices) != 1 for indices in assigned.values()):
+            raise ValueError('One background assignment cannot serve multiple observing epochs')
     # An association subset (e.g. WOPR-only) can contain just one of the epochs.
     for row in selected:
         row['application_method'] = ('cube' if len({r['epoch'] for r in selected
@@ -93,9 +112,28 @@ def run_epoch_background(spec3, association_file, context):
         if not matches:
             raise ValueError(f'No background assignment for {grating}/{filt}/{epoch}')
         return load_diagnostic_background(background_directory(fs_root, matches[0], method=background_method), grating, filt, wavelength)
-    provider = context.get('background_provider') or provider
+    raw_provider = context.get('background_provider') or provider
+    def provider(grating, filt, wavelength, epoch):
+        estimate = raw_provider(grating, filt, wavelength, epoch)
+        matching = [r for r in selected if (r['grating'], r['filter'], r['epoch']) == (grating, filt, epoch)]
+        start = min(a for r in matching for a, _ in intervals(r['files']))
+        ranges = actual_epochs[grating, filt]
+        index = next(i for i, (a, b) in enumerate(ranges) if a <= start <= b)
+        if not estimate.get('used') or any(not item.get('file') for item in estimate['used']):
+            raise ValueError('Background provider must supply files with verifiable temporal provenance')
+        for item in estimate['used']:
+            validate_times(item['file'], ranges, index)
+            item.update(science_files=sorted(f for r in matching for f in r['files']),
+                        science_epoch=matching[0].get('observing_epoch', Time(ranges[index][0], format='mjd').isot[:10]),
+                        background_epoch=matching[0].get('observing_epoch', Time(ranges[index][0], format='mjd').isot[:10]))
+        return estimate
     if not context.get('background_provider'):
         validate_backgrounds(selected, fs_root, method=background_method)
+    # Validate all providers before building even a missing NOBG cube.
+    import numpy as np
+    from astropy.time import Time
+    for row in selected:
+        provider(row['grating'], row['filter'], np.array([1., 2.]), row['epoch'])
     parameters = clone_spec3_parameters(spec3)
     output = Path(spec3.output_dir)
     def existing_cubes():

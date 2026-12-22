@@ -3,7 +3,7 @@
 Organization update (2026-12-09): this dated record moved here from its former location. Read [CONTEXT.md](CONTEXT.md) for current state; root paths and older sample totals below may be historical.
 
 Updated for the user's 2026-12-05 restart. This replaces the earlier 45-source
-selection. Read USER_PREFERENCES.md before editing. Preserve spectra, extraction
+selection. Read AGENTS.md before editing. Preserve spectra, extraction
 calculations, user selections, CSV conventions, and previous results.
 
 ## Active request

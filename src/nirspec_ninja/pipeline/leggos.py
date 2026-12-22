@@ -330,9 +330,14 @@ def run_jwst_spec3(spec3, input_file, fs_background_context=None, ifu_background
     """Build cubes, then measure dedicated sky or apply saved FS backgrounds."""
     if ifu_background_context is not None and fs_background_context is not None:
         raise ValueError('Dedicated IFU sky measurement requires unsubtracted cubes')
+    from nirspec_ninja.pipeline.epoch_cubes import ensure_epoch_cubes
+    from nirspec_ninja.subtract_background.fs_background import clone_spec3_parameters
+    epoch_parameters = clone_spec3_parameters(spec3)
     if fs_background_context is not None and 'epoch_rows' in fs_background_context:
         from nirspec_ninja.pipeline.epoch_background import run_epoch_background
-        return run_epoch_background(spec3, input_file, fs_background_context)
+        result = run_epoch_background(spec3, input_file, fs_background_context)
+        ensure_epoch_cubes(spec3, input_file, epoch_parameters)
+        return result
     if fs_background_context is not None:
         # Save pristine step settings before Spec3 changes step output options.
         spec3.output_file = None
@@ -343,11 +348,12 @@ def run_jwst_spec3(spec3, input_file, fs_background_context=None, ifu_background
         check_pipeline_step_statuses(result, input_file)
     finally:
         close_pipeline_result(result)
+    measurement_cubes = ensure_epoch_cubes(spec3, input_file, epoch_parameters)
     if ifu_background_context is not None:
         from nirspec_ninja.subtract_background.ifu_background import extract_background
         association = json.loads(Path(input_file).read_text())
         product = association['products'][0]['name']
-        cubes = sorted(Path(spec3.output_dir).glob(product + '*_s3d.fits'))
+        cubes = measurement_cubes
         if not cubes:
             raise FileNotFoundError(f'No dedicated-background IFU cubes for {product}')
         for cube in cubes:
@@ -688,9 +694,9 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
         only runs the prism data through spec3 pipeline (things break trying to do all data here)
     clean_data = whether or not to run the "cleaning" step before stage 3 (turn off to save time when only running spec3)
     run_bgsub = apply subtraction (default True); background_source='auto' by default.
-        auto selects dedicated IFU smooth spectra for WAZ/J1241+2219 and SUNBURST
-        (PID02555 uses sibling SUNBURST1SKY/L3), and FS for other targets.
-        background_source='FS' explicitly overrides these target defaults.
+        auto prefers dedicated IFU sky in the same >2-day-gap observing epoch,
+        otherwise using reviewed contemporaneous FS pools. Missing expected sky
+        is an error. background_selection.csv preserves editable choices.
     Use run_bgsub=False for preparation before reviewing fixed-slit sky selections.
     peripheral_ifu_pixels / peripheral_ifu_regions_per_pointing = 50 pixels per patch,
         two patches per pointing by default; peripheral_ifu_min_distance_arcsec = optional
@@ -750,8 +756,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
         raise ValueError(f'cores2use must be a positive integer; got {cores2use!r}')
     if fs_background_gap_policy not in ('flag', 'withhold'):
         raise ValueError(f'Unknown FS background gap policy: {fs_background_gap_policy}')
-    from nirspec_ninja.subtract_background.dedicated_background import default_background_source
-    selected_background_source = (default_background_source(output_target)
+    selected_background_source = ('FS'
                                   if str(background_source).lower() == 'auto' else background_source)
     use_dedicated_background = str(selected_background_source).upper() == 'IFU'
     fs_background_method = {'fs_no1600': 'FS_no1600', 'fs_200': 'FS_200'}.get(
@@ -934,13 +939,6 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
         print('Dedicated-background directory: building sky cubes and fixed-slit products.')
         # Measure the sky itself, even when its BKGDTARG header is False.
         run_bgsub = runfs_background = False
-    elif use_dedicated_background and runfs_background and background_provider is None:
-        from nirspec_ninja.subtract_background.dedicated_background import (
-            dedicated_background_provider, find_background_directory,
-        )
-        background_provider = dedicated_background_provider(
-            dedicated_background_dir or find_background_directory(output_path))
-        print('Using smoothed dedicated IFU background for science subtraction.', flush=True)
     from functools import partial
     run_ifu_spec3 = (partial(run_jwst_spec3, ifu_background_context=dict(
         prism_smoothing_fraction=prism_smoothing_fraction,
@@ -966,9 +964,6 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
                 from nirspec_ninja.pipeline.fs_background_groups import plan_background_epochs
                 rows = plan_background_epochs(ifu_cals, Path(output_path) / 'FS', epoch_assignments)
                 write_epoch_table(rows, Path(output_path) / 'background_epochs.csv')
-                if runfs_background and background_provider is None and any(r['method'] == 'detector' for r in rows):
-                    raise RuntimeError('FS background groups prepared. Review backgrounds/FS/ selections '
-                                       'and curves, then run leggos_fs_background_cubes to apply them.')
 
     fs_background_context = None
     if run_bgsub:
@@ -980,19 +975,19 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
                              'background_provider with a spectrum for each epoch')
     if runfs_background:
         from nirspec_ninja.pipeline.epochs import plan_epochs, write_epoch_table
-        from nirspec_ninja.pipeline.epoch_background import validate_backgrounds
         from nirspec_ninja.pipeline.fs_background_groups import plan_background_epochs
         epoch_rows = plan_background_epochs(sorted(product_caldir.glob('*_cal.fits')),
                                             Path(output_path) / 'FS', epoch_assignments)
         diagnostic_dir = Path(output_path) / 'FS' / 'diagnostics'
         if background_provider is None:
-            from nirspec_ninja.pipeline.fs_background_groups import assign_background_groups
-            epoch_rows = assign_background_groups(epoch_rows, Path(output_path) / 'FS')
             if fs_background_method in ('FS_no1600', 'FS_200'):
                 from nirspec_ninja.subtract_background.fs_variants import prepare_fs_variants
                 prepare_fs_variants(Path(output_path), prism_smoothing_fraction=prism_smoothing_fraction,
                     high_smoothing_fraction=high_smoothing_fraction, medium_smoothing_fraction=medium_smoothing_fraction)
-            validate_backgrounds(epoch_rows, Path(output_path) / 'FS', method=fs_background_method)
+            from nirspec_ninja.pipeline.background_selection import select_backgrounds
+            epoch_rows, background_provider = select_backgrounds(
+                Path(output_path), sorted(product_caldir.glob('*_cal.fits')),
+                source=background_source, dedicated_dir=dedicated_background_dir)
         write_epoch_table(epoch_rows, Path(output_path) / 'background_epochs.csv')
         background_dir = (Path(output_path) / 'background' if background_provider is not None
                           else Path(output_path) / 'FS' / 'background')

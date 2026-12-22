@@ -44,6 +44,8 @@ def cube(path):
         model.meta.bunit_data = 'MJy/sr'
         model.meta.instrument.grating = 'G235H'
         model.meta.instrument.filter = 'F170LP'
+        model.meta.exposure.start_time = Time('2024-02-27T01:00:00').mjd
+        model.meta.exposure.end_time = Time('2024-02-27T01:00:00').mjd + .001
         model.dq[0, 0, 0] = 1
         model.save(path)
     return wave
@@ -68,13 +70,12 @@ class EpochTests(unittest.TestCase):
             self.assertEqual(len(red[0]['files']), 2)
             self.assertEqual(next(r for r in rows if r['grating'] == 'G140H')['method'], 'cube')
 
-    def test_ambiguous_dates_need_explicit_assignments_and_missing_headers_fail(self):
+    def test_adjacent_dates_share_epoch_and_missing_headers_fail(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             files = [calibration(root, 'a.fits', '2024-02-27T23:59:00'),
                      calibration(root, 'b.fits', '2024-02-28T00:10:00', '003')]
-            with self.assertRaisesRegex(ValueError, 'Ambiguous'):
-                plan_epochs(files)
+            self.assertEqual({r['epoch'] for r in plan_epochs(files)}, {'2024-02-27'})
             rows = plan_epochs(files, {'03843/002/001': '2024-02-27', '03843/003/001': '2024-02-27'})
             self.assertTrue(all(r['method'] == 'cube' for r in rows))
             fits.PrimaryHDU().writeto(root / 'invalid.fits')
@@ -113,6 +114,11 @@ class CubeTests(unittest.TestCase):
             wave = cube(source)
             original_bytes = source.read_bytes()
             background = estimate(wave, [1., 2., np.nan, 4.])
+            curve = root / 'background.csv'
+            curve.write_text('fixture')
+            start = Time('2024-02-27T01:00:00').mjd
+            curve.with_suffix('.json').write_text(json.dumps(dict(members=[dict(start_mjd=start, end_mjd=start + .001)])))
+            background['used'][0]['file'] = str(curve)
             bg.subtract_cube_background(source, background, output)
             self.assertEqual(source.read_bytes(), original_bytes)
             np.testing.assert_array_equal(bg.cube_wavelengths(output), wave)
@@ -130,6 +136,10 @@ class CubeTests(unittest.TestCase):
                 self.assertEqual(result.data[1, 0, 0], 8.)
             self.assertIsNone(bg.subtract_cube_background(source, background, output, 'withhold'))
             self.assertFalse(output.exists())
+            background['brightness'][:] = np.nan
+            background['used'][0]['source'] = 'dedicated_IFU_smoothed'
+            with self.assertRaisesRegex(ValueError, 'no usable coverage'):
+                bg.subtract_cube_background(source, background, output)
 
     def test_existing_nobg_single_epoch_runs_no_spec3_and_custom_provider_is_supported(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -141,7 +151,12 @@ class CubeTests(unittest.TestCase):
             association = root / 'asn.json'
             association.write_text(json.dumps(dict(products=[dict(name='TARGET_NOBG',
                 members=[dict(expname=str(cal), exptype='science')])])))
-            provider = Mock(return_value=estimate(wave, [1., 2., 3., 4.]))
+            curve = root / 'G235H_F170LP_smoothed_bkg.csv'
+            curve.write_text('fixture')
+            curve.with_suffix('.json').write_text(json.dumps(dict(members=[dict(start_mjd=fits.getheader(cal)['EXPSTART'], end_mjd=fits.getheader(cal)['EXPEND'])])))
+            background = estimate(wave, [1., 2., 3., 4.])
+            background['used'][0]['file'] = str(curve)
+            provider = Mock(return_value=background)
             spec3 = Mock(output_dir=str(root))
             with patch.object(workflow, 'clone_spec3_parameters', return_value={}):
                 workflow.run_epoch_background(spec3, str(association), dict(epoch_rows=rows,
@@ -174,14 +189,19 @@ class CubeTests(unittest.TestCase):
             association.write_text(json.dumps(dict(products=[dict(name='TARGET_NOBG',
                 members=[dict(expname=str(p), exptype='science') for p in files])])) )
             spec3 = Mock(output_dir=str(root))
-            provider = Mock()
+            def provider(grating, filt, wave, epoch):
+                row = next(r for r in rows if r['epoch'] == epoch)
+                curve = root / (epoch + '.csv')
+                curve.write_text('fixture')
+                curve.with_suffix('.json').write_text(json.dumps(dict(members=[dict(start_mjd=fits.getheader(row['files'][0])['EXPSTART'], end_mjd=fits.getheader(row['files'][0])['EXPEND'])])))
+                return dict(wavelength=wave, used=[dict(file=str(curve))])
             with patch.object(workflow, 'clone_spec3_parameters', return_value={}), \
                     patch.object(workflow, 'build_subtracted_cube') as build:
                 workflow.run_epoch_background(spec3, str(association), dict(epoch_rows=rows,
                     fs_root=root/'FS', background_provider=provider, background_dir=root/'reports', target='TARGET'))
             spec3.run.assert_not_called()
             self.assertEqual(build.call_args.kwargs['epoch_by_file'], file_epochs(rows))
-            self.assertIs(build.call_args.kwargs['background_provider'], provider)
+            self.assertTrue(callable(build.call_args.kwargs['background_provider']))
 
 
 if __name__ == '__main__':

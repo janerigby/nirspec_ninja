@@ -244,8 +244,8 @@ def fit_background_group(fs_root, group, *, detect_traces=True, jbt_background=T
                 origin, span = usable[0], usable[-1] - usable[0]
                 axis.axvline((trace['center'] - origin) / span, color='tab:green', ls=':')
                 if mark != -1:
-                    lo, hi = [(bound - origin) / span for bound in trace['bounds_flux_rows']]
-                    axis.axvspan(lo, hi, color='tab:green', alpha=.18, label='Mask: ±3 Gaussian σ')
+                    lo, hi = [(bound - origin) / span for bound in trace.get('bounds_mask_rows', trace['bounds_flux_rows'])]
+                    axis.axvspan(lo, hi, color='tab:green', alpha=.18, label='Mask: ±3 Gaussian σ + 2 rows/side')
                     axis.legend(fontsize=7)
             records.append(dict(pointing_id=pid, label=label, slit=name, value=mark,
                                 file=str(path.resolve()), trace=trace, range_um=interval,
@@ -354,7 +354,7 @@ def fit_background_group(fs_root, group, *, detect_traces=True, jbt_background=T
         smoothing_um=scale, measured_wavelength_span_um=float(np.ptp(wave[np.isfinite(median)])),
         high_smoothing_fraction=high_smoothing_fraction,
         medium_smoothing_fraction=medium_smoothing_fraction, prism_smoothing_fraction=prism_smoothing_fraction,
-        source_mask_gaussian_sigma=3., extrapolation=False,
+        source_mask_gaussian_sigma=3., source_mask_padding_rows=2, extrapolation=False,
         uncertainty='not estimated; science ERR unchanged')
     curve.with_suffix('.json').write_text(json.dumps(metadata, indent=2) + '\n')
     (output / 'gradient_summary.json').write_text(json.dumps(records, indent=2) + '\n')
@@ -436,19 +436,7 @@ def assign_background_groups(rows, fs_root):
 def plan_background_epochs(files, fs_root, assignments=None):
     """Keep legacy epoch labels, using explicit groups to resolve nearby dates."""
     from nirspec_ninja.pipeline.epochs import plan_epochs
-    if not (Path(fs_root) / 'background_groups.json').exists():
-        return plan_epochs(files, assignments)
-    dates = {}
-    for filename in files:
-        h = fits.getheader(filename)
-        sequence = '/'.join(str(h[k]).zfill(n) for k, n in
-                            (('PROGRAM', 5), ('OBSERVTN', 3), ('VISIT', 3)))
-        date = str(h['DATE-OBS'])
-        dates[sequence] = min(date, dates.get(sequence, date))
-    dates.update(assignments or {})
-    # Every date label is now explicit; actual background routing is governed
-    # by exposure/group membership, not the legacy adjacent-date ambiguity rule.
-    return plan_epochs(files, dates)
+    return plan_epochs(files, assignments)
 
 
 def validate_group_fit(directory, grating, filt):

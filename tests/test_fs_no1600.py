@@ -43,6 +43,8 @@ def test_wide_and_sky_exclusions_are_independent_and_production_FS_unchanged(tmp
     original.parent.mkdir(parents=True);original.write_text('Existing FS product\n')
     with patch.object(pools, 'fs_measurements', side_effect=measurements):
         roots = prepare_fs_variants(target)
+    assert roots['comparison_FS'][0].parent.name == 'FS_scipointings'
+    assert roots['comparison_FS_no1600'][0].parent.name == 'FS_no1600_scipointings'
     np.testing.assert_allclose(values(roots['comparison_FS'][0]), 3.)
     np.testing.assert_allclose(values(roots['comparison_FS_no1600'][0]), 2.)
     np.testing.assert_allclose(values(roots['FS_no1600'][0]), 3.)
@@ -78,13 +80,14 @@ def test_five_method_png_metrics_and_science_only_discovery(tmp_path):
         for kind in ['median','smoothed']:
             v=5.+.1*np.sin(wave*40) if kind=='median' else np.full_like(wave,5.)
             np.savetxt(directory/f'PRISM_CLEAR_{kind}_bkg.csv',np.column_stack([wave,v]),delimiter=',',header='wavelength_um,median_bkg_MJy_sr',comments='')
+        (directory/'PRISM_CLEAR_smoothed_bkg.json').write_text(json.dumps(dict(members=[dict(start_mjd=60000., end_mjd=60000.1)])))
     (sky/'L3').mkdir()
     roots=locate_method_directories(target)
     assert roots['FS']==variants['comparison_FS']
     assert roots['FS_no1600']==variants['comparison_FS_no1600']
     outputs=compare_methods(roots,target/'backgrounds/comparisons')
     assert len(outputs)==1 and outputs[0].read_bytes().startswith(b'\x89PNG')
-    with (target/'backgrounds/comparisons/PRISM_CLEAR_background_methods_noise_metrics.csv').open() as h:
+    with (target/'backgrounds/comparisons/2023-02-25/PRISM_CLEAR_background_methods_noise_metrics.csv').open() as h:
         rows=list(csv.DictReader(h))
     assert len(rows)==10  # all pairs of five methods, same CSV schema
     assert set(r['method_a'] for r in rows)|set(r['method_b'] for r in rows)=={'FS','FS_no1600','FS_200','peripheral IFU','dedicated IFU pointing'}

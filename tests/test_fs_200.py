@@ -29,6 +29,7 @@ def test_fs_200_filters_before_pooling_and_preserves_provenance(tmp_path):
                 for slit, v in slits], [pools.fingerprint(root / 'reviewed.txt')], []
     with patch.object(pools, 'fs_measurements', side_effect=measurements):
         roots = prepare_fs_variants(target)
+    assert roots['comparison_FS_200'][0].parent.name == 'FS_200_scipointings'
     np.testing.assert_allclose(values(roots['comparison_FS_200'][0]), 2.)
     np.testing.assert_allclose(values(roots['FS_200'][0]), 6.)
     for key in ('comparison_FS_200', 'FS_200'):
@@ -113,6 +114,7 @@ def test_png_fs_methods_are_optional_but_all_metrics_remain(tmp_path, include_ot
             values = 2. + .1 * wave + (.01 * np.sin(wave * 20 + i) if kind == 'median' else 0.)
             np.savetxt(directory / f'PRISM_CLEAR_{kind}_bkg.csv', np.column_stack((wave, values)),
                        delimiter=',', header='wavelength_um,median_bkg_MJy_sr', comments='')
+        (directory / "PRISM_CLEAR_smoothed_bkg.json").write_text(json.dumps(dict(members=[dict(start_mjd=60000., end_mjd=60000.1)])))
     captured = {}
     savefig = Figure.savefig
     def capture(figure, *args, **kwargs):
@@ -124,9 +126,9 @@ def test_png_fs_methods_are_optional_but_all_metrics_remain(tmp_path, include_ot
         outputs = compare_methods(directories, tmp_path / 'plots', include_other_fs=include_other_fs)
     assert outputs[0].read_bytes().startswith(b'\x89PNG')
     expected = set(METHODS) if include_other_fs else {'FS_200', 'peripheral IFU', 'dedicated IFU pointing'}
-    assert {label.rsplit(' ', 1)[0] for label in captured['labels']} == expected
+    assert {label.split(' (')[0].rsplit(' ', 1)[0] for label in captured['labels']} == expected
     assert set(captured['columns']) == {'Statistic'} | expected
-    with (tmp_path / 'plots/PRISM_CLEAR_background_methods_noise_metrics.csv').open() as handle:
+    with (tmp_path / 'plots/2023-02-25/PRISM_CLEAR_background_methods_noise_metrics.csv').open() as handle:
         rows = list(csv.DictReader(handle))
     assert len(rows) == 10
     assert {row['method_a'] for row in rows} | {row['method_b'] for row in rows} == set(METHODS)

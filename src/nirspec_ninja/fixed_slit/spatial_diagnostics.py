@@ -96,10 +96,25 @@ def diagnostic_trace(slit, threshold=2.5, enclosed_flux=float(erf(3 / np.sqrt(2)
     return record
 
 
-def trace_row_mask(trace, nrows):
-    """Exclude row centers within the detected source's enclosed-flux bounds."""
+def trace_row_mask(trace, nrows, source_mask_padding_rows=2):
+    """Exclude enclosed-flux rows plus whole spatial rows on either side.
+
+    Padding is applied to the discrete mask, so fractional fitted bounds do
+    not change the number of additional excluded rows. Slit edges clip it.
+    """
+    if (not isinstance(source_mask_padding_rows, (int, np.integer))
+            or source_mask_padding_rows < 0):
+        raise ValueError('source_mask_padding_rows must be a nonnegative integer')
+    trace['source_mask_padding_rows'] = int(source_mask_padding_rows)
     if not trace.get('detected'):
         return np.zeros(nrows, dtype=bool)
     lo, hi = trace['bounds_flux_rows']
     rows = np.arange(nrows)
-    return (rows >= lo) & (rows <= hi)
+    mask = (rows >= lo) & (rows <= hi)
+    indices = np.flatnonzero(mask)
+    if indices.size:
+        start = max(0, indices[0] - source_mask_padding_rows)
+        stop = min(nrows, indices[-1] + source_mask_padding_rows + 1)
+        mask[start:stop] = True
+        trace['bounds_mask_rows'] = [float(start) - .5, float(stop) - .5]
+    return mask

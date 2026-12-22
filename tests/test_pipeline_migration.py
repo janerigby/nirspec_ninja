@@ -5,12 +5,49 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from astropy.io import fits
 
 from nirspec_ninja.pipeline import notebook_workers as workers
 from nirspec_ninja.pipeline import multiprocessing as logistics
 
 
 class PipelineMigrationTests(unittest.TestCase):
+    def test_truncated_dark_report_identifies_reference_and_preserves_traceback(self):
+        # Reproduce the relevant library stack without a multi-GB reference.
+        fits_namespace = {'__name__': 'astropy.io.fits.file'}
+        exec('def readarray():\n    raise ValueError("cannot reshape array of size 10 into shape (88,2048,2048)")',
+             fits_namespace)
+        dark_namespace = {'__name__': 'jwst.dark_current.dark_current_step',
+                          'readarray': fits_namespace['readarray']}
+        exec('def process():\n    dark_name = "/cache/jwst_nirspec_dark_0488.fits"\n    readarray()',
+             dark_namespace)
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                dark_namespace['process']()
+            except ValueError:
+                workers._record_failure(tmp, 'example_uncal', 'Detector1')
+            report = (Path(tmp) / 'example_uncal_pipecrash.txt').read_text()
+        self.assertIn('Possible truncated or corrupt dark-current', report)
+        self.assertIn('/cache/jwst_nirspec_dark_0488.fits', report)
+        self.assertIn('--check-files --check-sha1sum --repair-files', report)
+        self.assertIn('Traceback (most recent call last)', report)
+        self.assertIn('ValueError: cannot reshape array', report)
+
+    def test_unrelated_reshape_error_has_no_reference_diagnosis(self):
+        try:
+            raise ValueError('cannot reshape array of size 10 into shape (3,4)')
+        except ValueError as error:
+            self.assertEqual(workers._reference_read_diagnostic(error), '')
+
+    def test_det1_skips_dataprob_before_pipeline_configuration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'example_uncal.fits'
+            fits.PrimaryHDU(header=fits.Header({'DATAPROB': True})).writeto(source)
+            with patch('jwst.pipeline.calwebb_detector1.Detector1Pipeline.build_config') as config:
+                self.assertIsNone(workers.run_jwst_det1(source, tmp, {}))
+            config.assert_not_called()
+            self.assertEqual(list(Path(tmp).iterdir()), [source])
+
     def test_workers_are_importable_by_spawned_processes(self):
         # Imports in a fresh interpreter matter for macOS and notebook workers.
         with multiprocessing.get_context('spawn').Pool(1) as pool:
@@ -20,6 +57,7 @@ class PipelineMigrationTests(unittest.TestCase):
     def test_det1_still_skips_cleaning_without_mutating_parameters(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / 'example_uncal.fits'
+            fits.PrimaryHDU().writeto(source)
             out = Path(tmp) / 'example_rate.fits'
             params = {'jump': {'expand_large_events': True}}
             pipeline = SimpleNamespace(save_model=lambda *a, **k: None,
@@ -41,6 +79,8 @@ class PipelineMigrationTests(unittest.TestCase):
             with self.subTest(params=params), \
                  tempfile.TemporaryDirectory() as tmp, \
                  patch('jwst.pipeline.calwebb_detector1.Detector1Pipeline.build_config') as config:
+                fits.PrimaryHDU(header=fits.Header({'DATAPROB': False})).writeto(
+                    Path(tmp) / 'example_uncal.fits')
                 self.assertIsNone(workers.run_jwst_det1(
                     Path(tmp) / 'example_uncal.fits', tmp, params))
                 config.assert_not_called()
@@ -167,7 +207,30 @@ class PipelineMigrationTests(unittest.TestCase):
             context.assert_called_once_with('jwst')
             mappings.assert_called_once_with('jwst_test.pmap')
             self.assertTrue(command.call_args.kwargs['check'])
-            self.assertIn('--sync-references', command.call_args.args[0])
+            args = command.call_args.args[0]
+            self.assertIn('--dataset-files', args)
+            self.assertIn('--check-files', args)
+            self.assertIn('--check-sha1sum', args)
+            self.assertIn('--repair-files', args)
+            self.assertNotIn('--all', args)
+
+    def test_crds_repair_requires_clean_second_verification(self):
+        import subprocess
+        failed = subprocess.CalledProcessError(1, 'crds.sync')
+        with patch.object(logistics.subprocess, 'run',
+                          side_effect=[failed, None]) as run:
+            logistics._sync_verified_references(['example.fits'], 'jwst_test.pmap')
+        self.assertEqual(run.call_count, 2)
+        self.assertIn('--repair-files', run.call_args_list[0].args[0])
+        self.assertNotIn('--repair-files', run.call_args_list[1].args[0])
+        with patch.object(logistics.subprocess, 'run', side_effect=failed):
+            with self.assertRaises(subprocess.CalledProcessError):
+                logistics._sync_verified_references(['example.fits'], 'jwst_test.pmap')
+
+    def test_legacy_predownload_also_verifies_references(self):
+        with patch.object(logistics, '_sync_verified_references') as verify:
+            logistics.predownload_crds(['example.fits'], 'jwst_test.pmap')
+        verify.assert_called_once_with(['example.fits'], 'jwst_test.pmap')
 
     def test_scheduler_preserves_sequential_results(self):
         self.assertEqual(logistics.run_pipeline_tasks(

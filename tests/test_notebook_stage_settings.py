@@ -30,6 +30,45 @@ def stage_settings(marker):
 
 
 class NotebookStageSettingsTests(unittest.TestCase):
+    def test_missing_msa_uses_geometry_then_rate_rejection(self):
+        from stdatamodels.jwst.datamodels import dqflags
+        from nirspec_ninja.archive.download_msa_metadata import download_metadata
+        with tempfile.TemporaryDirectory() as tmp, datamodels.ImageModel(
+                data=np.random.default_rng(4).normal(10, 1, (32, 32)).astype('f4')) as model:
+            source = Path(tmp) / 'example_rate.fits'
+            model.meta.exposure.type = 'NRS_MSASPEC'
+            model.meta.cal_step.clean_flicker_noise = 'SKIPPED'
+            model.data[10, 10] = 1000
+            model.dq = np.zeros((32, 32), dtype=np.uint32)
+            model.dq[11, 11] = dqflags.pixel['DO_NOT_USE']
+            model.dq[12, 12] = dqflags.pixel['MSA_FAILED_OPEN']
+            def geometry(src, dest, **kwargs):
+                with datamodels.ImageModel(data=np.ones((32, 32), dtype='f4')) as mask:
+                    mask.data[0, :] = 0
+                    mask.save(dest)
+            for name in (None, 'missing_msa.fits'):
+                with self.subTest(name=name):
+                    model.meta.instrument.msa_metadata_file = name
+                    model.save(source)
+                    original = source.read_bytes()
+                    if name is None:
+                        with self.assertWarnsRegex(RuntimeWarning, 'missing MSAMETFL'):
+                            download_metadata(source)
+                    with patch('nirspec_ninja.masks.custom_nirspec_mask_2.make_custom_NIRSpec_mask',
+                               side_effect=geometry) as builder, \
+                            self.assertWarnsRegex(RuntimeWarning, 'MSA metadata unavailable'):
+                        result = workers.make_rate_custom_mask(source, tmp)
+                    self.assertIsNotNone(result)
+                    self.assertEqual(builder.call_args.kwargs['exp_type_override'], 'NRS_FIXEDSLIT')
+                    self.assertFalse(builder.call_args.kwargs['mask_failed_open'])
+                    with datamodels.open(result) as mask:
+                        self.assertFalse(mask.data[0, :].any())
+                        self.assertEqual(mask.data[10, 10], 0)
+                        self.assertEqual(mask.data[11, 11], 0)
+                        self.assertEqual(mask.data[12, 12], 0)
+                        self.assertGreater(mask.data.sum(), 800)
+                    self.assertEqual(source.read_bytes(), original)
+
     def test_mask_defaults_and_overrides_preserve_input_and_output_handling(self):
         explicit = stage_settings('if RUN_MASKS')['mask_param_nested_dict']
         cases = [None, {}, explicit,

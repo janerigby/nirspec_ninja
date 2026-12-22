@@ -144,7 +144,7 @@ class DatasetSettingsTests(unittest.TestCase):
                         contextlib.redirect_stdout(io.StringIO()):
                     leggos.run_pipeline(target, reuse_calibrated=True, output_root=root,
                                         rundet1=False, runspec2=False, clean_data=False,
-                                        run_bgsub=False, cube_resolutions=(.1,),
+                                        run_bgsub=False, cube_resolutions=(.1,), run_background_diagnostics=False,
                                         runfs_spec2=False, runfs_spec3=False, runfs_extract=False,
                                         runfs_gradients=False, runfs_sources=False)
                 settings = apply.call_args.args[1]['cube_build']

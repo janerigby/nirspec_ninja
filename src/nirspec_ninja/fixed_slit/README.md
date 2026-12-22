@@ -149,8 +149,8 @@ successful detection significance as `trace_sig2` in the CSV header.
 The multiprocessor notebook's `run_extract` worker explicitly enables detection.
 CSV metadata use `##KEYWORD  VALUE`: `trace_sig2` is corrected significance in
 sigma, and `non-flat` is spatial non-flatness in percent. The non-flatness measurement
-uses the same common-wavelength profile, pixel/edge masks, and 99%-flux source
-mask as the gradient plots, so the extracted spectra can be screened for strong
+uses the same common-wavelength profile, pixel/edge masks, and ±3 Gaussian sigma
+source mask plus two whole rows on each side as the gradient plots, so the extracted spectra can be screened for strong
 remaining gradients. `-1` overrides from diagnostic tables are not applied by
 this notebook extractor. CAL inputs are assessed on their combined 2D image;
 S2Ds use their original SCI/ERR/DQ and wavelength arrays.

@@ -8,10 +8,30 @@ import numpy as np
 from astropy.io import fits
 from jwst import datamodels
 
-from nirspec_ninja.subtract_background.ifu_background import extract_background, spatial_median, main
+from nirspec_ninja.subtract_background.ifu_background import extract_background, spatial_median, main, _median, _prepare_extraction
 
 
 class TestIFUBackground(unittest.TestCase):
+    def test_sparse_statistics_match_full_cube_reductions(self):
+        rng = np.random.default_rng(17)
+        data = rng.normal(size=(21, 19, 23))
+        data[5] = np.nan
+        data[2, 8, 9] = np.nan
+        dq = np.zeros(data.shape, dtype=np.uint32)
+        dq[3, 7, 8] = datamodels.dqflags.pixel['DO_NOT_USE']
+        weight = np.ones(data.shape)
+        weight[4, :, :8] = 0
+        mask = np.zeros(data.shape[1:], bool)
+        mask[6:11, 7:12] = True
+        # Exercise odd/even counts, holes, empty planes and an empty selection.
+        for selection in (mask, np.zeros_like(mask), np.ones_like(mask), None):
+            median, scatter, counts, masked = spatial_median(data, dq, weight, selection)
+            expected = _median(masked, (1, 2))
+            expected_scatter = 1.4826 * _median(abs(masked - expected[:, None, None]), (1, 2))
+            np.testing.assert_array_equal(median, expected)
+            np.testing.assert_array_equal(scatter, expected_scatter)
+            np.testing.assert_array_equal(counts, np.isfinite(masked).sum(axis=(1, 2)))
+
     def test_pointing_directory_cli_uses_existing_cubes_and_standard_outputs(self):
         with tempfile.TemporaryDirectory() as directory:
             pointing = Path(directory) / 'J1241+2219-BACKGROUND'
@@ -20,12 +40,13 @@ class TestIFUBackground(unittest.TestCase):
             cubes = [level3 / f'Level3_NOBG_{config}_s3d.fits'
                      for config in ('g235m-f170lp', 'g395m-f290lp')]
             for cube in cubes:
-                cube.touch()
+                grating, filt = cube.name.split('_')[-2].upper().split('-')
+                fits.PrimaryHDU(header=fits.Header(dict(GRATING=grating, FILTER=filt, EXPSTART=60000., EXPEND=60000.01))).writeto(cube)
             (level3 / 'Level3_FSBGSUB_g235m-f170lp_s3d.fits').touch()
             with patch('nirspec_ninja.subtract_background.ifu_background.extract_background',
                        return_value={'spectrum_path': 'background.csv'}) as extract:
                 main([str(pointing)])
-            self.assertEqual([call.args[0] for call in extract.call_args_list], cubes)
+            self.assertEqual([call.args[0] for call in extract.call_args_list], [p.resolve() for p in cubes])
             # None selects the same sibling <cube-stem>_background/ as the pipeline.
             self.assertTrue(all(call.args[1] is None for call in extract.call_args_list))
 
@@ -75,6 +96,8 @@ class TestIFUBackground(unittest.TestCase):
             primary = fits.PrimaryHDU()
             primary.header['GRATING'] = 'G235M'
             primary.header['FILTER'] = 'F170LP'
+            primary.header['EXPSTART'] = 60000.
+            primary.header['EXPEND'] = 60000.01
             science = fits.ImageHDU(data, name='SCI')
             science.header['BUNIT'] = 'Jy/sr'
             fits.HDUList([primary, science,
@@ -83,6 +106,19 @@ class TestIFUBackground(unittest.TestCase):
             original = path.read_bytes()
             with patch('nirspec_ninja.subtract_background.ifu_background.cube_wavelengths', return_value=wave):
                 result = extract_background(path, root / 'products')
+            with patch('nirspec_ninja.subtract_background.ifu_background.cube_wavelengths', return_value=wave) as wavelengths:
+                prepared = _prepare_extraction(path.resolve())
+                validity = prepared['valid'].copy()
+                selection = np.zeros(data.shape[1:], bool)
+                selection[3, 3] = True
+                extract_background(path, root / 'patch', spatial_mask=selection, _prepared=prepared)
+                reused = extract_background(path, root / 'reused', _prepared=prepared)
+                wavelengths.assert_called_once()
+                np.testing.assert_array_equal(prepared['valid'], validity)
+            for key in ('wavelength', 'median', 'brightness', 'spatial_scatter', 'n_spaxels', 'interpolated'):
+                np.testing.assert_array_equal(result[key], reused[key])
+            with self.assertRaisesRegex(ValueError, 'different cube'):
+                extract_background(root / 'another.fits', _prepared=prepared)
             good = np.arange(len(wave)) != 50
             np.testing.assert_allclose(result['median'][good], 1 + wave[good])
             self.assertEqual(result['n_spaxels'][50], 0)

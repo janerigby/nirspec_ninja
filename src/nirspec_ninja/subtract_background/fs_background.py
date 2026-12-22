@@ -600,7 +600,7 @@ def clone_spec3_parameters(pipeline):
     return parameters
 
 
-def write_background_header(filename, used):
+def write_background_header(filename, used, application=None):
     """Record background origin and input files in the corrected cube header."""
     origins = set()
     files = set()
@@ -616,6 +616,23 @@ def write_background_header(filename, used):
         header = hdus[0].header
         header['BGSOURCE'] = (next(iter(origins)) if len(origins) == 1 else 'MIXED' if origins else 'SUPPLIED',
                               'Background measurement method')
+        if application:
+            header['BGAPPLY'] = (application, 'Background subtraction stage: CUBE or DETECTOR')
+        epochs = sorted({item['science_epoch'] for item in used if item.get('science_epoch')})
+        if epochs:
+            header['BGEPOCH'] = (epochs[0] if len(epochs) == 1 else 'MULTIPLE', 'Science/background observing epoch')
+            header['BGNEPOCH'] = (len(epochs), 'Number of observing epochs; gap >2 days')
+        header['BGTGAP'] = (2., 'Epoch boundary: observing gap greater than days')
+        tables = sorted({item['selection_table'] for item in used if item.get('selection_table')})
+        if tables:
+            header['BGSELECT'] = (tables[0] if len(tables) == 1 else 'MULTIPLE', 'Selection table; resolved choices in HISTORY')
+        seen = set()
+        for item in used:
+            record = {key: item[key] for key in ('science_epoch', 'background_epoch', 'science_files', 'epoch_science_files', 'file', 'sha256', 'selection_table', 'selection') if key in item}
+            encoded = json.dumps(record, sort_keys=True)
+            if encoded not in seen:
+                header.add_history('Background assignment: ' + encoded)
+                seen.add(encoded)
         if files:
             header['BGFILE'] = (next(iter(files)) if len(files) == 1 else 'MULTIPLE',
                                 'Background input; see HISTORY for multiple files')
@@ -642,9 +659,23 @@ def subtract_cube_background(reference_cube, background, output_file, gap_policy
     if not np.array_equal(background['wavelength'], wavelength):
         raise ValueError('Background wavelengths must match the cube WCS')
     brightness = np.asarray(background['brightness'], dtype=float)
+    paths = {item['file'] for item in background.get('used', []) if item.get('file')}
+    if not paths or any(not item.get('file') for item in background.get('used', [])):
+        raise ValueError('Cube subtraction requires background files with verifiable temporal provenance')
+    if paths:
+        from nirspec_ninja.pipeline.background_selection import cube_intervals, science_ranges, validate_times
+        cube_times = cube_intervals(reference_cube)
+        ranges = science_ranges(background['used'], cube_times)
+        matched = [i for i, (a, b) in enumerate(ranges) if all(a <= start and end <= b for start, end in cube_times)]
+        if len(matched) != 1:
+            raise ValueError('Direct cube subtraction cannot combine multiple observing epochs')
+        for path in paths:
+            validate_times(path, ranges, matched[0])
     if brightness.shape != wavelength.shape:
         raise ValueError('Background spectrum shape differs from cube wavelength axis')
     missing = ~np.isfinite(brightness)
+    if missing.all() and any(item.get('source') == 'dedicated_IFU_smoothed' for item in background['used']):
+        raise ValueError('Expected dedicated IFU background has no usable coverage on the science cube')
     provenance = dict(method='cube', epoch=epoch, reference_cube=str(reference_cube.resolve()),
                       background=background['used'], missing_bins=int(missing.sum()),
                       uncertainty='not propagated; science ERR unchanged', gap_policy=gap_policy)
@@ -666,7 +697,7 @@ def subtract_cube_background(reference_cube, background, output_file, gap_policy
         cube.dq[missing, :, :] |= datamodels.dqflags.pixel['DO_NOT_USE']
         cube.meta.cal_step.master_background = 'COMPLETE'
         cube.save(str(output_file))
-    write_background_header(output_file, background['used'])
+    write_background_header(output_file, background['used'], 'CUBE')
     provenance['status'] = 'subtracted; gaps flagged' if missing.any() else 'subtracted'
     report.write_text(json.dumps(provenance, indent=2) + '\n')
     return str(output_file.resolve())
@@ -744,6 +775,8 @@ def build_subtracted_cube(reference_cube, association_file, pipeline_parameters,
         diagnostic_estimate = load_diagnostic_background(diagnostic_spectra_dir,
                                                         header['GRATING'], header['FILTER'], wavelength)
     supplied_estimates = {}
+    from nirspec_ninja.pipeline.background_selection import intervals, episodes, science_ranges, validate_times
+    science_times = episodes(intervals(members))
     for filename in members:
         epoch = (epoch_by_file or {}).get(filename)
         if epoch_by_file is not None and epoch is None:
@@ -756,6 +789,24 @@ def build_subtracted_cube(reference_cube, association_file, pipeline_parameters,
         if key not in estimates:
             estimates[key] = estimate_background(matches, trace_records, wavelength) if supplied is None else supplied
         estimate = estimates[key]
+        if (not np.isfinite(estimate['brightness']).any() and
+            any(item.get('source') == 'dedicated_IFU_smoothed' for item in estimate['used'])):
+            raise ValueError('Expected dedicated IFU background has no usable coverage on the science exposures')
+        start, end = intervals([filename])[0]
+        index = next(i for i, (a, b) in enumerate(science_times) if a <= start and end <= b)
+        if supplied is not None:
+            full_ranges = science_ranges(estimate.get('used', []), intervals(members))
+            full_index = next(i for i, (a, b) in enumerate(full_ranges) if a <= start and end <= b)
+            if not estimate.get('used') or any(not item.get('file') for item in estimate['used']):
+                raise ValueError('Background provider requires files with verifiable temporal provenance')
+            for item in estimate['used']:
+                validate_times(item['file'], full_ranges, full_index)
+        from astropy.time import Time
+        for item in estimate['used']:
+            label = Time(science_times[index][0], format='mjd').isot[:10]
+            item.setdefault('science_epoch', label)
+            item.setdefault('background_epoch', label)
+            item['science_files'] = sorted(set(item.get('science_files', []) + [filename]))
         bg_file = save_background_spectrum(estimate, spectra_dir / (key + '_background'))
         start, end = exposure_interval(filename)
         missing = int(np.sum(~np.isfinite(estimate['brightness'])))
@@ -838,7 +889,7 @@ def build_subtracted_cube(reference_cube, association_file, pipeline_parameters,
             record['status'] = 'FAILED: cube wavelength grid mismatch'
         write_background_report(records, background_dir)
         raise RuntimeError(f'Background-subtracted cube grid differs from {reference_cube.name}')
-    write_background_header(result, [item for record in records for item in record['used']])
+    write_background_header(result, [item for record in records for item in record['used']], 'DETECTOR')
     for record in records:
         record['status'] = 'subtracted; gaps flagged' if record['missing_bins'] else 'subtracted'
         record['subtracted_cube'] = str(result.resolve())

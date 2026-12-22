@@ -24,8 +24,8 @@ from .paths import fs_background_root, dedicated_spectra_root
 
 def method_colors(method, count):
     """Keep methods distinct; use modest shade differences for multiple groups."""
-    base = np.array({'FS': (0., 0., 0.), 'FS_no1600': (0., .447, .698),
-                     'FS_200': (.8, .475, .655),
+    base = np.array({'FS': (.5, .5, .5), 'FS_no1600': (0., .447, .698),
+                     'FS_200': (0., 0., 0.),
                      'peripheral IFU': (0., .5, 0.),
                      'dedicated IFU pointing': (.85, 0., 0.)}[method])
     blend = np.linspace(0., .3, count)[:, None]
@@ -80,6 +80,9 @@ def find_spectra(directory, *, pooled_peripheral=False, allow_empty=False):
     """Group raw/smoothed CSV pairs by configuration and containing directory."""
     result = defaultdict(dict)
     for path in sorted(Path(directory).rglob('*_bkg.csv')):
+        from nirspec_ninja.pipeline.epoch_cubes import current_spectrum
+        if not current_spectrum(path, dedicated=not pooled_peripheral):
+            continue
         if pooled_peripheral and ('All_candidates' in path.parent.parts
                 or any(part.startswith('P') and '_candidate_' in part for part in path.parent.parts)):
             continue
@@ -341,7 +344,7 @@ def optional_dedicated_directory(target=None, directory=None):
         raise
 
 
-def locate_method_directories(target=None, *, fs_dir=None, peripheral_dir=None, ifu_dir=None):
+def locate_method_directories(target=None, *, fs_dir=None, peripheral_dir=None, ifu_dir=None, saved_only=False):
     """Discover available methods; a dedicated pointing is optional, never guessed."""
     target = Path(target).expanduser().resolve() if target else None
     roots = {}
@@ -361,7 +364,6 @@ def locate_method_directories(target=None, *, fs_dir=None, peripheral_dir=None, 
         # Combined cubes retain the actual contributing reduction directories.
         # Reuse that provenance in standalone comparisons, just as the cube
         # builder passes fs_dirs during its initial diagnostic refresh.
-        import json
         fs_roots = [roots['FS']] if 'FS' in roots else []
         for manifest in sorted((target / 'L3' / 'combined').glob('*/inputs.json')):
             for name in json.loads(manifest.read_text())['sources']:
@@ -393,7 +395,7 @@ def locate_method_directories(target=None, *, fs_dir=None, peripheral_dir=None, 
         roots['dedicated IFU pointing'] = dedicated
     from .pool_backgrounds import load_pooled_roots
     if target is not None and (target / 'backgrounds/pooling.json').is_file():
-        pooled = load_pooled_roots(target)
+        pooled = load_pooled_roots(target, validate_inputs=not saved_only)
         if fs_dir is None:
             roots.pop('FS', None)
             if 'FS' in pooled:
@@ -404,7 +406,7 @@ def locate_method_directories(target=None, *, fs_dir=None, peripheral_dir=None, 
                 roots['peripheral IFU'] = pooled['peripheral IFU']
     from .fs_variants import load_variant_roots
     if target is not None and fs_dir is None:
-        variants = load_variant_roots(target)
+        variants = load_variant_roots(target, validate_inputs=not saved_only)
         if variants:
             roots.pop('FS', None)
             if variants.get('comparison_FS'):
@@ -458,7 +460,6 @@ def spatial_pixel_summary(method, pair, spectrum, intervals):
             break
     members = pair['median'].parent / 'members.json'
     if counts is None and method in ('FS', 'FS_no1600', 'FS_200') and members.is_file():
-        import json
         from .pool_backgrounds import fs_measurements
         from .paths import fs_root_for_group
         from nirspec_ninja.diagnostics.fs_gradients import spatial_pixel_counts
@@ -500,7 +501,6 @@ def method_table(available, residuals, *, smoothing_scales=None, methods=TABLE_M
             values = [*sky_exposure_summary(method, pair, spectrum, intervals),
                       f'{scatter:#.3g}' if np.isfinite(scatter) else '—',
                       f'{ratio:.3g}' if np.isfinite(ratio) else '—']
-            import json
             metadata_path = pair['median'].with_name(pair['median'].name.replace('_median_bkg.csv', '_smoothed_bkg.json'))
             metadata = json.loads(metadata_path.read_text()) if metadata_path.is_file() else {}
             scale = (smoothing_scales[pair['median']] if smoothing_scales is not None
@@ -540,17 +540,94 @@ def matched_comparison_fits(available, loaded, grating, **fractions):
     return scale, intervals, fits, residuals
 
 
+
+def spectrum_epoch(pair):
+    """Return a single observing-episode interval, never split a mixed cube.
+
+    Prefer recorded member times or the input cube's exposure bounds. The
+    dated FS group directory is a fallback for older saved products.
+    """
+    from astropy.io import fits
+    from astropy.time import Time
+    path = pair['median']
+    meta_path = path.with_name(path.name.replace('_median_bkg.csv', '_smoothed_bkg.json'))
+    metadata = json.loads(meta_path.read_text()) if meta_path.is_file() else {}
+    members = metadata.get('members', [])
+    intervals = [(float(m['start_mjd']), float(m['end_mjd'])) for m in members
+                 if isinstance(m, dict) and 'start_mjd' in m and 'end_mjd' in m]
+    if intervals and len(intervals) != len(members):
+        return None
+    if not intervals and metadata.get('input_cube'):
+        cube = Path(metadata['input_cube'])
+        if cube.is_file():
+            if metadata.get('sha256'):
+                from nirspec_ninja.pipeline.background_selection import _cube_digest
+                stat = cube.stat()
+                if _cube_digest(str(cube.resolve()), stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns) != metadata['sha256']:
+                    raise ValueError(f'Saved IFU background no longer matches its cube: {path}; '
+                                     'run background_diagnostics --redo-all')
+            header = fits.getheader(cube)
+            if 'EXPSTART' in header and 'EXPEND' in header:
+                from nirspec_ninja.pipeline.background_selection import cube_intervals
+                try:
+                    intervals = cube_intervals(cube)
+                except ValueError:
+                    return None
+    if not intervals and metadata.get('pooled'):
+        # A pool lacking member times cannot be assigned from one input alone.
+        return None
+    if not intervals:
+        match = re.search(r'(?:^|/)bg_(\d{4}-\d{2}-\d{2})_', str(path))
+        if match:
+            start = float(Time(match[1]).mjd)
+            intervals = [(start, start + 1.)]
+    if not intervals or any(not np.isfinite([a, b]).all() or b < a for a, b in intervals):
+        return None
+    intervals.sort()
+    start, end = intervals[0]
+    # Broad cube bounds cannot prove which epoch supplied each pixel.
+    if any(b - a > 2. for a, b in intervals):
+        return None
+    for lo, hi in intervals[1:]:
+        if lo - end > 2.:
+            return None
+        end = max(end, hi)
+    return start, end
+
+
+def epoch_comparisons(available):
+    """Partition spectra into episodes separated by >2 days; omit unknowns."""
+    from astropy.time import Time
+    dated = []
+    for method, pairs in available.items():
+        for key, pair in pairs:
+            interval = spectrum_epoch(pair)
+            if interval is None:
+                print(f"Omitting comparison input with unknown or mixed epoch: {pair['median']}", flush=True)
+                continue
+            dated.append((*interval, method, key, pair))
+    groups = []
+    end = None
+    for start, stop, method, key, pair in sorted(dated, key=lambda item: item[:2]):
+        if end is None or start - end > 2.:
+            groups.append((Time(start, format='mjd').isot[:10], defaultdict(list)))
+        groups[-1][1][method].append((key, pair))
+        end = max(end, stop) if end is not None else stop
+    return groups
+
+
 def compare_methods(directories, output_dir, *, target_name=None, include_other_fs=False,
                     prism_smoothing_fraction=.02, high_smoothing_fraction=.4,
-                    medium_smoothing_fraction=.2):
+                    medium_smoothing_fraction=.2, plots_only=False):
     """Compare shapes and residual structure across available methods.
 
     New multi-method filenames/schema leave legacy two-method files intact.
     CSV pairwise metrics retain their schema. The chart table uses the
     measured wavelength support common to every displayed spectrum. Comparison
-    fits share one scale per configuration; subtraction fits remain unchanged.
+    fits share one scale per configuration and epoch; subtraction fits remain unchanged.
     PNGs show only FS_200 among FS methods unless include_other_fs is True.
-    All measured methods remain in the fit products and noise-metric CSVs.
+    Only spectra with a verified single epoch enter comparisons. Unknown or
+    mixed-epoch spectra are omitted. Outputs live in observing-date subdirectories.
     """
     from itertools import combinations
     directories = {method: ([Path(root) for root in directories[method]]
@@ -567,76 +644,127 @@ def compare_methods(directories, output_dir, *, target_name=None, include_other_
               for pair in group.values() for path in pair.values()}
     outputs = []
     out = Path(output_dir)
+    jobs = []
     for config in configs:
         available = {method: [(key, pair) for key, pair in group.items() if key[:2] == config]
                      for method, group in spectra.items()}
         available = {method: pairs for method, pairs in available.items() if pairs}
+        jobs.extend((config, date, group) for date, group in epoch_comparisons(available))
+    # Retain older configuration-wide comparisons for provenance, but remove
+    # them from the active output location: they can mix observing episodes.
+    legacy = [path for config in configs for suffix in ('_comparison.png', '_noise_metrics.csv')
+              if (path := out / ('_'.join(config) + '_background_methods' + suffix)).is_file()]
+    if legacy and not plots_only:
+        from datetime import datetime, timezone
+        archive = out / 'legacy_cross_epoch' / datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+        archive.mkdir(parents=True)
+        for path in legacy:
+            path.rename(archive / path.name)
+        print(f'Archived older configuration-wide comparisons: {archive}', flush=True)
+    for config, epoch_date, available in jobs:
+        out = Path(output_dir) / epoch_date
         print(f'{"_".join(config)} comparison methods: ' + ', '.join(available), flush=True)
         if len(available) < 2:
             print(f'Skipping {"_".join(config)} comparison: fewer than two measured methods')
             continue
-        matched = matched_comparison_fits(available, loaded, config[0],
-            prism_smoothing_fraction=prism_smoothing_fraction,
-            high_smoothing_fraction=high_smoothing_fraction,
-            medium_smoothing_fraction=medium_smoothing_fraction)
-        if matched is None:
-            print(f'Skipping {"_".join(config)} comparison: no common measured wavelength span')
-            continue
-        scale, smoothing_intervals, comparison_fits, residuals = matched
-        comparison_paths = {}
-        for method, pairs in available.items():
-            for i, (_, pair) in enumerate(pairs, 1):
-                directory = out / 'matched_smoothing' / '_'.join(config) / f'{method.replace(" ", "_")}_{i}'
-                directory.mkdir(parents=True, exist_ok=True)
-                destination = directory / ('_'.join(config) + '_smoothed_bkg.csv')
-                wave, smooth, gaps = comparison_fits[pair['median']]
-                np.savetxt(destination, np.column_stack((wave, smooth, gaps.astype(int))), delimiter=',',
-                           header='wavelength_um,median_bkg_MJy_sr,interpolated', comments='')
-                destination.with_suffix('.json').write_text(json.dumps(dict(
-                    source='comparison-only matched smoothing', input_raw=str(pair['median'].resolve()),
-                    smoothing_um=scale, common_intervals_um=smoothing_intervals,
-                    span_definition='outer endpoints of common measured raw coverage; gaps excluded from fit constraints',
-                    prism_smoothing_fraction=prism_smoothing_fraction,
-                    high_smoothing_fraction=high_smoothing_fraction,
-                    medium_smoothing_fraction=medium_smoothing_fraction), indent=2) + '\n')
-                comparison_paths[pair['median']] = destination
-        identifiers, rows = {}, []
-        for method, pairs in available.items():
-            for i, (_, pair) in enumerate(pairs, 1):
-                identifiers[pair['median']] = f'{method} {i}'
-        for method_a, method_b in combinations(available, 2):
-            for _, pair_a in available[method_a]:
-                for _, pair_b in available[method_b]:
-                    old = compare_noise(residuals[pair_a['median']], residuals[pair_b['median']])
-                    row = dict(grating=config[0], filter=config[1],
-                        method_a=method_a, method_b=method_b,
-                        spectrum_a=identifiers[pair_a['median']], spectrum_b=identifiers[pair_b['median']],
-                        median_csv_a=str(pair_a['median'].resolve()), smoothed_csv_a=str(comparison_paths[pair_a['median']].resolve()),
-                        median_csv_b=str(pair_b['median'].resolve()), smoothed_csv_b=str(comparison_paths[pair_b['median']].resolve()))
-                    for key, value in old.items():
-                        if key.startswith('fs_'):
-                            key = 'a_' + key[3:]
-                        elif key.startswith('ifu_'):
-                            key = 'b_' + key[4:]
-                        else:
-                            key = key.replace('_fs_over_ifu', '_a_over_b')
-                        row[key] = value
-                    rows.append(row)
+        if plots_only:
+            comparison_fits, residuals, scales = {}, {}, []
+            for method, pairs in available.items():
+                for i, (_, pair) in enumerate(pairs, 1):
+                    saved = (out / "matched_smoothing" / "_".join(config)
+                             / f'{method.replace(" ", "_")}_{i}'
+                             / ("_".join(config) + "_smoothed_bkg.csv"))
+                    if not saved.is_file():
+                        raise FileNotFoundError(f"Missing saved comparison fit: {saved}; run --compare-saved-backgrounds once")
+                    meta = json.loads(saved.with_suffix(".json").read_text())
+                    if meta["input_raw"] != str(pair["median"].resolve()):
+                        raise ValueError(f"Saved comparison fit has different input: {saved}")
+                    comparison_fits[pair["median"]] = read_spectrum(saved)
+                    residuals[pair["median"]] = residual_spectrum(loaded[pair["median"]], comparison_fits[pair["median"]])
+                    scales.append(meta["smoothing_um"])
+            if len(set(scales)) != 1:
+                raise ValueError("Saved comparison fits have inconsistent smoothing scales")
+            scale = scales[0]
+        else:
+            matched = matched_comparison_fits(available, loaded, config[0],
+                prism_smoothing_fraction=prism_smoothing_fraction,
+                high_smoothing_fraction=high_smoothing_fraction,
+                medium_smoothing_fraction=medium_smoothing_fraction)
+            if matched is None:
+                print(f'Skipping {"_".join(config)} comparison: no common measured wavelength span')
+                continue
+            scale, smoothing_intervals, comparison_fits, residuals = matched
         out.mkdir(parents=True, exist_ok=True)
-        stem = out / ('_'.join(config) + '_background_methods')
-        metrics = Path(str(stem) + '_noise_metrics.csv')
-        with metrics.open('w', newline='') as handle:
-            writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
-            writer.writeheader()
-            writer.writerows(rows)
+        stem = out / ("_".join(config) + "_background_methods")
+        identifiers = {pair["median"]: f"{method} {i} ({epoch_date})"
+                       for method, pairs in available.items()
+                       for i, (_, pair) in enumerate(pairs, 1)}
+        if not plots_only:
+            comparison_paths = {}
+            for method, pairs in available.items():
+                for i, (_, pair) in enumerate(pairs, 1):
+                    directory = out / 'matched_smoothing' / '_'.join(config) / f'{method.replace(" ", "_")}_{i}'
+                    directory.mkdir(parents=True, exist_ok=True)
+                    destination = directory / ('_'.join(config) + '_smoothed_bkg.csv')
+                    wave, smooth, gaps = comparison_fits[pair['median']]
+                    np.savetxt(destination, np.column_stack((wave, smooth, gaps.astype(int))), delimiter=',',
+                               header='wavelength_um,median_bkg_MJy_sr,interpolated', comments='')
+                    destination.with_suffix('.json').write_text(json.dumps(dict(
+                        source='comparison-only matched smoothing', input_raw=str(pair['median'].resolve()),
+                        smoothing_um=scale, common_intervals_um=smoothing_intervals,
+                        span_definition='outer endpoints of common measured raw coverage; gaps excluded from fit constraints',
+                        prism_smoothing_fraction=prism_smoothing_fraction,
+                        high_smoothing_fraction=high_smoothing_fraction,
+                        medium_smoothing_fraction=medium_smoothing_fraction), indent=2) + '\n')
+                    comparison_paths[pair['median']] = destination
+            identifiers, rows = {}, []
+            for method, pairs in available.items():
+                for i, (_, pair) in enumerate(pairs, 1):
+                    identifiers[pair['median']] = f'{method} {i} ({epoch_date})'
+            for method_a, method_b in combinations(available, 2):
+                for _, pair_a in available[method_a]:
+                    for _, pair_b in available[method_b]:
+                        old = compare_noise(residuals[pair_a['median']], residuals[pair_b['median']])
+                        row = dict(grating=config[0], filter=config[1],
+                            method_a=method_a, method_b=method_b,
+                            spectrum_a=identifiers[pair_a['median']], spectrum_b=identifiers[pair_b['median']],
+                            median_csv_a=str(pair_a['median'].resolve()), smoothed_csv_a=str(comparison_paths[pair_a['median']].resolve()),
+                            median_csv_b=str(pair_b['median'].resolve()), smoothed_csv_b=str(comparison_paths[pair_b['median']].resolve()))
+                        for key, value in old.items():
+                            if key.startswith('fs_'):
+                                key = 'a_' + key[3:]
+                            elif key.startswith('ifu_'):
+                                key = 'b_' + key[4:]
+                            else:
+                                key = key.replace('_fs_over_ifu', '_a_over_b')
+                            row[key] = value
+                        rows.append(row)
+            out.mkdir(parents=True, exist_ok=True)
+            stem = out / ('_'.join(config) + '_background_methods')
+            metrics = Path(str(stem) + '_noise_metrics.csv')
+            with metrics.open('w', newline='') as handle:
+                writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+                writer.writeheader()
+                writer.writerows(rows)
         plot_methods = tuple(method for method in TABLE_METHODS
                              if include_other_fs or method not in ('FS', 'FS_no1600'))
         displayed = {method: pairs for method, pairs in available.items() if method in plot_methods}
         if not displayed:
             print(f'Skipping {"_".join(config)} PNG: no selected display methods available')
             continue
-        table_cells, table_intervals = method_table(displayed, residuals, methods=plot_methods,
-            smoothing_scales={path: scale for path in comparison_fits})
+        summary = Path(str(stem) + "_plot_summary.json")
+        summary_key = ",".join(plot_methods)
+        if plots_only:
+            if not summary.is_file():
+                raise FileNotFoundError(f"Missing saved comparison summary: {summary}; run --compare-saved-backgrounds once")
+            saved_summary = json.loads(summary.read_text())
+            if summary_key not in saved_summary:
+                raise ValueError(f"Missing summary for selected display methods: {summary}; run --compare-saved-backgrounds with the same display options")
+            table_cells, table_intervals = saved_summary[summary_key]
+        else:
+            table_cells, table_intervals = method_table(displayed, residuals, methods=plot_methods,
+                smoothing_scales={path: scale for path in comparison_fits})
+            summary.write_text(json.dumps({summary_key: [table_cells, table_intervals]}, indent=2) + "\n")
         table_height = 3.1 + .6 * max(len(pairs) for pairs in displayed.values())
         fig = Figure(figsize=(16, 11 + table_height), layout='constrained')
         FigureCanvasAgg(fig)
@@ -713,7 +841,7 @@ def compare_methods(directories, output_dir, *, target_name=None, include_other_
             + ('—: missing method or insufficient samples; not recorded: source geometry or integration time unavailable.'
                if table_intervals else 'No wavelength coverage is common to all displayed spectra; summary statistics are undefined.'),
             transform=table_ax.transAxes, fontsize=8, va='top')
-        fig.suptitle((f'{display_target} — ' if display_target else '') + ' / '.join(config) + ' background methods')
+        fig.suptitle((f'{display_target} — ' if display_target else '') + ' / '.join(config) + f' background methods — {epoch_date}')
         destination = Path(str(stem) + '_comparison.png')
         fig.savefig(destination, dpi=150)
         outputs.append(destination)

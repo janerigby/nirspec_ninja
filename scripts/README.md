@@ -136,10 +136,16 @@ interpretation. Inputs and existing extraction products are preserved.
 
 ## Regenerate background method comparisons
 
-`regenerate_background_comparisons.tcsh [Reduced_v3.0p] [options]` prepares
-science-only FS and FS_no1600 spectra and refreshes comparison PNGs for every
-science target. It uses existing reviewed S2Ds and IFU spectra; it does not
-subtract data or rebuild cubes. The default reduction root is
-`~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p`. Pass `--dry-run` to list targets,
-`--targets NAME ...` to restrict them, or `--reuse-variants` to validate/reuse
-prepared pools. Failures are recorded in `fs_no1600_comparison_summary.json`.
+Use `python -m nirspec_ninja.pipeline.background_diagnostics --output-root PATH`.
+The default updates backgrounds and comparisons; `--redo-all` forces remeasurement;
+`--compare-saved-backgrounds` redraws comparisons without extraction or pooling.
+`--plots-only` redraws peripheral IFU pages and method comparisons without
+extraction, pooling, or refitting. `replot_backgrounds.tcsh` wraps this mode.
+Older outputs need one full refresh to save the plot inputs first.
+See the [background workflow](../src/nirspec_ninja/subtract_background/README.md#leggos-workflow-prepare-and-subtract-backgrounds).
+
+`redo_backgrounds.tcsh` and `regenerate_background_comparisons.tcsh` remain
+compatibility wrappers for the latter two modes. Their default reduction root
+is `~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p`. The comparison wrapper now uses
+saved backgrounds even without `--reuse-variants`; use the default mode after
+changing slit selections. Its existing summary file is retained.

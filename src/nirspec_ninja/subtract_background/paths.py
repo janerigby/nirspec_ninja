@@ -18,8 +18,9 @@ def fs_root_for_group(directory):
 
 def dedicated_output(cube):
     cube = Path(cube)
-    if cube.parent.name == 'L3':
-        target = cube.parent.parent
+    level3 = next((p for p in cube.parents if p.name == 'L3'), None)
+    if level3 is not None:
+        target = level3.parent
         return target / 'backgrounds' / 'dedicated_IFU' / target.name / cube.stem
     return cube.parent / (cube.stem + '_background')
 

@@ -9,12 +9,10 @@ from astropy.time import Time
 
 
 def plan_epochs(files, assignments=None):
-    """Group each grating/filter independently, keeping midnight visits intact.
+    """Group observing sequences by gaps greater than two days per configuration.
 
-    A sequence is PROGRAM/OBSERVTN/VISIT. Sequences starting on the same UTC
-    date share an epoch. Adjacent-date sequences are ambiguous and require
-    explicit sequence->date assignments; widely separated dates are distinct.
-    Assignments may also explicitly join sequences into one reviewed epoch.
+    Legacy date assignments may label episodes but cannot join separate episodes
+    or split a contemporaneous episode. Midnight does not define a boundary.
     """
     assignments = assignments or {}
     sequences = defaultdict(list)
@@ -38,28 +36,46 @@ def plan_epochs(files, assignments=None):
         sequences[(configuration, key)].append(dict(file=path, start=start, end=end))
     rows = []
     for (configuration, key), members in sorted(sequences.items()):
-        start = min(m['start'] for m in members)
-        end = max(m['end'] for m in members)
-        epoch = assignments.get(key, Time(start, format='mjd').isot[:10])
-        date.fromisoformat(epoch)  # Directory names must be ISO dates.
-        rows.append(dict(grating=configuration[0], filter=configuration[1],
-                         sequence=key, epoch=epoch, start=Time(start, format='mjd').isot,
-                         end=Time(end, format='mjd').isot,
-                         files=sorted(m['file'] for m in members)))
+        partitions = []
+        end = None
+        for member in sorted(members, key=lambda m: m['start']):
+            if end is None or member['start'] - end > 2.:
+                partitions.append([])
+            partitions[-1].append(member)
+            end = max(end, member['end']) if end is not None else member['end']
+        for partition in partitions:
+            start = min(m['start'] for m in partition)
+            end = max(m['end'] for m in partition)
+            epoch = assignments.get(key, Time(start, format='mjd').isot[:10])
+            date.fromisoformat(epoch)
+            rows.append(dict(grating=configuration[0], filter=configuration[1],
+                             sequence=key, epoch=epoch, start=Time(start, format='mjd').isot,
+                             end=Time(end, format='mjd').isot,
+                             files=sorted(m['file'] for m in partition)))
     groups = defaultdict(list)
     for row in rows:
         groups[(row['grating'], row['filter'])].append(row)
     for configuration, group in groups.items():
         ordered = sorted(group, key=lambda r: r['start'])
-        for left, right in zip(ordered, ordered[1:]):
-            # This is an ambiguity guard, not an automatic time-gap epoch rule.
-            gap = (datetime.fromisoformat(right['start']) -
-                   datetime.fromisoformat(left['end'])).total_seconds() / 86400
-            if left['epoch'] != right['epoch'] and gap < 2 and not all(
-                    r['sequence'] in assignments for r in (left, right)):
-                raise ValueError(f'Ambiguous adjacent-date sequences for {configuration}: '
-                                 f'{left["sequence"]}, {right["sequence"]}; '
-                                 'supply explicit --epoch-map assignments')
+        episodes = []
+        end = None
+        for row in ordered:
+            start = datetime.fromisoformat(row['start'])
+            if end is None or (start - end).total_seconds() > 2 * 86400:
+                episodes.append([])
+            episodes[-1].append(row)
+            end = max(end, datetime.fromisoformat(row['end'])) if end else datetime.fromisoformat(row['end'])
+        labels = set()
+        for episode in episodes:
+            explicit = {assignments[r['sequence']] for r in episode if r['sequence'] in assignments}
+            if len(explicit) > 1:
+                raise ValueError('Epoch assignments split a contemporaneous episode')
+            label = next(iter(explicit)) if explicit else episode[0]['start'][:10]
+            if label in labels:
+                raise ValueError('Epoch assignments cannot join episodes separated by more than two days')
+            labels.add(label)
+            for row in episode:
+                row['epoch'] = label
         method = 'cube' if len({r['epoch'] for r in group}) == 1 else 'detector'
         for row in group:
             row['method'] = method

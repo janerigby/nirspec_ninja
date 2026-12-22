@@ -61,7 +61,7 @@ def main(argv=None):
                         dest='skip_background_subtraction', action='store_true',
                         help='Run calibration, cubes and fixed-slit diagnostics without applying background subtraction (--prepare-only is a legacy alias)')
     parser.add_argument('--background-source', choices=['auto', 'FS', 'FS_no1600', 'FS_200', 'IFU', 'expected'], default='auto',
-                        help='auto uses dedicated IFU sky for WAZ/J1241+2219 and SUNBURST, FS otherwise')
+                        help='auto prefers contemporaneous dedicated IFU sky, otherwise reviewed FS pools; epochs split at gaps >2 days')
     parser.add_argument('--dedicated-background-dir', type=Path)
     parser.add_argument('--combine-pointings', action=argparse.BooleanOptionalAction, default=True,
                         help='Build all-pointings cubes for auto/FS/IFU backgrounds (default: enabled)')

@@ -2,7 +2,7 @@
 
 Organization update (2026-12-09): this dated record moved here from its former location. Read [CONTEXT.md](CONTEXT.md) for current state; root paths and older sample totals below may be historical.
 
-Purpose: empirical wavelength audit requested before resuming Balmer/Paschen science. Read USER_PREFERENCES.md. No subagents authorized. Deferred science restart: RESTART_BALMER_PASCHEN_LUMINOSITY.md.
+Purpose: empirical wavelength audit requested before resuming Balmer/Paschen science. Read AGENTS.md. No subagents authorized. Deferred science restart: RESTART_BALMER_PASCHEN_LUMINOSITY.md.
 
 Current final report: /Users/jrrigby1/AI_experiments/FS_prism_sources_v1.0/reports/wavelength_empirical_20261207/refined/REPORT.md. Parent README marks the initial exploratory scan superseded. Scripts assess_fs_wavelengths.py, measure_fs_wavelength_complexes.py, summarize_fs_wavelengths.py, check_fs_wavelength_sensitivity.py, write_fs_wavelength_report.py reproduce the analysis. All inputs/human selections/production model settings are unchanged.
 

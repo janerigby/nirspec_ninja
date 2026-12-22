@@ -12,6 +12,7 @@ dependencies = ["jwst>=3.0.0", "numpy", "astropy", "gwcs", "stdatamodels", "scip
 [project.scripts]
 nirspec-leggos-fs = "nirspec_ninja.pipeline.leggos_fs:main"
 nirspec-leggos-fs-background-cubes = "nirspec_ninja.pipeline.leggos_fs_background_cubes:main"
+nirspec-background-subtract-ifucubes = "nirspec_ninja.pipeline.background_subtract_IFUcubes:main"
 nirspec-leggos-targets = "nirspec_ninja.pipeline.leggos_targets:main"
 nirspec-leggos-extract-fs-sources = "nirspec_ninja.pipeline.leggos_extract_fs_sources:main"
 nirspec-rerun-leggos-gradients = "nirspec_ninja.diagnostics.rerun_leggos_gradients:main"

@@ -384,8 +384,11 @@ def render_chart(args, exposures=None, group_key=None):
         label = name.replace('NRS_FULL_', '').replace('NRS_', '').replace('_SLIT', '')
         if args.FSzoom:
             if name in central_names:
-                ax.annotate(label, (np.mean(x[:-1]), np.max(y)), xytext=(0, 7),
-                            textcoords='offset points', ha='center', color=color, fontsize=8,
+                below = name == 'NRS_S1600A1_SLIT'
+                ax.annotate(label, (np.mean(x[:-1]), np.min(y) if below else np.max(y)),
+                            xytext=(0, -7 if below else 7),
+                            textcoords='offset points', ha='center',
+                            va='top' if below else 'baseline', color=color, fontsize=8,
                             bbox=dict(facecolor='black', edgecolor='none', alpha=.5, pad=1))
         elif name in label_positions:
             ax.annotate(label, (np.mean(x[:-1]), np.mean(y[:-1])),

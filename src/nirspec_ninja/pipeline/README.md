@@ -8,12 +8,13 @@ script use shared helpers while keeping their own reduction settings.
 The full-target launcher automatically adds all-pointings cubes for shared
 grating/filter configurations after science reduction. Use
 `--no-combine-pointings` to disable this, or `--skip-background-subtraction` to defer it.
-With `--background-source auto`, Sunburst and J1241/WAZ mosaics use their
-dedicated IFU sky spectra. Sky pointings are excluded from science mosaics.
+With `--background-source auto`, all targets prefer contemporaneous dedicated
+IFU sky, otherwise reviewed FS pools. Epochs split at gaps greater than two days.
+See [selection tables and provenance](../../../docs/BACKGROUND_SELECTION.md). Sky pointings are excluded from science mosaics.
 
 To build missing Sunburst mosaics from existing calibrated exposures:
 
-```bash
+```tcsh
 python -u -m nirspec_ninja.pipeline.combined_cubes \
   --targets SUNBURST-POS1 SUNBURST-POS2 SUNBURST-POS3 \
   --background-source IFU
@@ -21,7 +22,8 @@ python -u -m nirspec_ninja.pipeline.combined_cubes \
 
 Outputs are under `SUNBURST/L3/combined/<GRATING>-<FILTER>/`, at 0.1 arcsec
 by default. The first run builds each missing NOBG mosaic once, then applies
-the saved `SUNBURST1SKY` spectrum directly to that cube. Later runs reuse
+the validated same-epoch sky. Mixed epochs require separate backgrounds applied
+to CAL exposures before resampling. Later runs reuse
 NOBG cubes and refresh BGSUB cubes without resampling. `--dry-run` validates
 inputs; `--rebuild-nobg` rebuilds cubes after input or cube-setting changes.
 This command runs no Detector1, Spec2, or fixed-slit reductions. Dedicated
@@ -39,11 +41,28 @@ PRISM cube stage. These are identified by a sky-only reduction role (`L2b/bkg`)
 or a pointing name ending in `-BACKGROUND`, `-BKG` or `-SKY` (also accepting `_`
 and `.` separators). This handles dedicated pointings whose headers retain
 `BKGDTARG=False`. Their IFU cubes are left unsubtracted for sky measurement.
+The reviewed names `SPT0418-47-IFU-OFFSET` and `SPT2147-50-IFU-OFFSET`
+are also recognized as dedicated sky; other `-OFFSET` names are not.
 For each grating/filter and spatial scale, CSVs, provenance and a diagnostic
 PNG go under `L3/<cube-stem>_background/`. The existing PRISM/H/M smoothing
-settings also control these fits. Science cube background selection is
-unchanged; dedicated sky spectra are not automatically applied to science.
+settings also control these fits. Science subtraction prefers these spectra when they match the science epoch.
+A missing expected spectrum is an error.
 See [dedicated IFU background measurement](../subtract_background/README.md#measure-a-dedicated-ifu-background).
+
+For a new dataset, keep each science and dedicated sky pointing in a separate
+raw target directory. Name the sky directory `<science-family>-SKY`,
+`<science-family>-BACKGROUND`, or `<science-family>-BKG`. The batch launcher
+preserves these directory names in the reduction output. FITS `BKGDTARG`
+also separates exposures into science and background calibration roles;
+directory naming identifies a dedicated sky pointing even when that keyword
+is false. There is no separate classification for “sky” versus “dedicated sky”
+pointings: peripheral IFU sky is measured from a science cube, not declared as
+a separate pointing.
+
+The default `auto` selection prefers a contemporaneous dedicated IFU pointing
+for every target. `--dedicated-background-dir` can specify another sky directory;
+its epoch must still match. Review the generated `background_selection.csv`
+before applying subtraction. See the [background selection guide](../../../docs/BACKGROUND_SELECTION.md).
 
 See [installation and notebook setup](../../../INSTALL.md) before running.
 Set worker counts and scientific parameters in the workflow you use.
@@ -58,14 +77,14 @@ The dedicated IFU background-cube launcher keeps this stage disabled.
 To extract sources from all existing LEGGOS reductions without rerunning the
 reduction or background diagnostics:
 
-```bash
+```tcsh
 python -u -m nirspec_ninja.pipeline.leggos_extract_fs_sources
 ```
 
 The default root is `~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p`. To select an
 object or another reduction root:
 
-```bash
+```tcsh
 python -u -m nirspec_ninja.pipeline.leggos_extract_fs_sources \
   --root /path/to/reduction-root --targets SGAS1110-IFU-POS1
 ```
@@ -131,7 +150,7 @@ pointing_id S200A2 S400A1 S1600A1 S200A1
 <pointing-b-id> 0 1 -1 0
 ```
 
-`1` excludes the fitted source out to ±3 Gaussian sigma, `0` excludes the
+`1` excludes the fitted source out to ±3 Gaussian sigma plus two whole rows on each side, `0` excludes the
 measurement, and `-1` uses the whole otherwise-valid slit. Slit medians are
 combined with equal weight per pointing/slit over their union of wavelength
 coverage, then smoothed. Extra dithers do not add votes. Edge extrapolation
@@ -198,7 +217,7 @@ target and a grating/filter configuration. It discovers every configuration
 from CAL FITS headers; no pointing list or grating options are required:
 
 ```sh
-python -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
+python -m nirspec_ninja.pipeline.background_subtract_IFUcubes \
   --output-root /path/to/reductions --dry-run
 ```
 
@@ -224,15 +243,15 @@ pixel scales and `--rebuild-nobg` when changing the selected inputs or settings.
 The cube-only driver and its LEGGOS dependencies are maintained in this package;
 the old `JWST_pipeline` directory is not required. In your JWST environment:
 
-```bash
-python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes --dry-run
-python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes
+```tcsh
+python -u -m nirspec_ninja.pipeline.background_subtract_IFUcubes --dry-run
+python -u -m nirspec_ninja.pipeline.background_subtract_IFUcubes
 ```
 
 To select one target/position and the existing reduction directory:
 
-```bash
-python -u -m nirspec_ninja.pipeline.leggos_fs_background_cubes \
+```tcsh
+python -u -m nirspec_ninja.pipeline.background_subtract_IFUcubes \
   --targets SGAS1110-IFU-POS1 --output-root /path/to/reductions
 ```
 
@@ -245,15 +264,13 @@ CAL inputs, offsets, or cube settings; legacy cubes do not carry a complete
 input/settings fingerprint. Matching product names identify reusable cubes.
 
 Before processing, FITS headers produce `background_epochs.csv` at the reduction
-root. Each target/position and grating/filter is considered independently.
-PROGRAM/OBSERVTN/VISIT identify observing sequences; the earliest exposure's
-UTC date names the epoch, so crossing midnight does not split a sequence.
-Sequences starting on the same date share an epoch. Distinct dates separated
-by weeks/months have separate backgrounds. For migrated reductions,
-`FS/background_groups.json` explicitly resolves nearby visits and dates into
-background groups; midnight does not force a split. Legacy reductions without
-a group manifest retain the adjacent-date ambiguity checks and `--epoch-map`.
-Missing or inconsistent time headers stop processing.
+root. Epochs split at observing gaps greater than two days, independently per
+grating/filter; midnight does not split an epoch. The shared selector creates
+one aligned, editable `background_selection.csv` at the reduction root, with a
+`target` column. Existing choices are preserved when new targets are appended.
+Every selected sky must belong to the science epoch. Unknown times, mixed-epoch
+backgrounds, and missing expected dedicated spectra stop processing.
+See [selection, overrides, and cube provenance](../../../docs/BACKGROUND_SELECTION.md).
 
 For a single background group, its reviewed
 `backgrounds/FS/<group-id>/GRATING_FILTER_smoothed_bkg.csv` is evaluated on the
@@ -340,7 +357,11 @@ after updating the package so new workers use the updated code.
   mask generation, Spec2, Spec3, and fixed-slit extraction.
 - [multiprocessing](multiprocessing) provides `run_pipeline_tasks`,
   `preflight_crds`, and `predownload_crds` for process scheduling and reference
-  preparation. Scientific settings remain in the calling workflow.
+  preparation. Both reference helpers check input-selected reference sizes and
+  checksums against CRDS and repair damaged cached files before processing.
+  If repairs are needed, a second verification must pass before workers start.
+  Checksums read each selected reference in full, so checks take longer on slow
+  storage. Scientific settings remain in the calling workflow.
 - [execution.py](execution.py) applies parameter dictionaries and checks step failures.
 - [associations.py](associations.py) provides `writel3asn` for Level 3 science
   and background associations.
@@ -478,12 +499,12 @@ coverage. This stage does not change the chosen subtraction background.
 Run only measurement/comparison across every saved-cube target, without
 rerunning the reduction:
 
-```bash
+```tcsh
 python -m nirspec_ninja.pipeline.background_diagnostics \
   --output-root ~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p
 ```
 
-Add `--comparison-only` to reuse saved spectra, `--measure-only` for extraction
+Add `--reuse-saved-ifu-spectra` to reuse saved spectra, `--measure-only` for extraction
 alone, or `--dry-run` to list targets. All PIDs with NOBG cubes are included.
 Selection controls are `--peripheral-pixels` (50), `--peripheral-regions` (2),
 and `--peripheral-min-distance` (0 arcsec: no fixed minimum). See the

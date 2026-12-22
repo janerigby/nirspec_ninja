@@ -1,6 +1,6 @@
 # Restart summary — 2026-11-23
 
-Before editing, read [USER_PREFERENCES.md](USER_PREFERENCES.md), especially the requirement to check before changing downstream file formats.
+Before editing, read [AGENTS.md](AGENTS.md), especially the requirement to check before changing downstream file formats.
 
 ## Current state
 

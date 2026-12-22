@@ -392,28 +392,23 @@ class CubeWorkflowTests(unittest.TestCase):
                        delimiter=',', header='wavelength_um,median_bkg_MJy_sr,interpolated', comments='')
             saved.with_suffix('.json').write_text(json.dumps(dict(grating='G140M', filter='F100LP',
                 units='MJy/sr', contributing_slits=['S200A1'])))
-            observed.clear()
-            with patch.object(bg, 'cube_wavelengths', return_value=wave), \
-                 patch.object(nirspec, 'nrs_ifu_wcs', return_value=[SliceWcs()]), \
-                 patch('jwst.pipeline.Spec3Pipeline', CubeBuilder), \
-                 patch.object(bg, 'estimate_background', side_effect=AssertionError('raw background used')):
-                bg.build_subtracted_cube(reference, association, {'steps': {'master_background': {'skip': False}}},
-                                         [], None, tmp / 'reports', 'TARGET',
-                                         diagnostic_spectra_dir=diagnostics)
-            for (_, values, status), sky in zip(observed, [10., 200.]):
-                np.testing.assert_allclose(values, sky + 3., atol=1e-5)
-                self.assertEqual(status, 'COMPLETE')
-            manifest = json.loads((tmp / 'reports' / 'background_report.json').read_text())
-            self.assertTrue(all(r['background_source'] == 'diagnostic_smoothed_FS' for r in manifest))
+            with patch.object(bg, 'cube_wavelengths', return_value=wave):
+                with self.assertRaisesRegex(ValueError, 'observing membership'):
+                    bg.build_subtracted_cube(reference, association, {}, [], None, tmp / 'reports',
+                                             'TARGET', diagnostic_spectra_dir=diagnostics)
             # The generalized measurement interface must apply a different
             # supplied spectrum to each epoch before combining the exposures.
             epochs = {str(files[0]): '2023-02-25', str(files[1]): '2023-06-05'}
             def provider(grating, filt, wavelength, epoch):
                 level = {'2023-02-25': 10., '2023-06-05': 200.}[epoch]
+                path = diagnostics / (epoch + '.csv')
+                path.write_text('fixture')
+                start = 60000. if epoch == '2023-02-25' else 60100.
+                path.with_suffix('.json').write_text(json.dumps(dict(members=[dict(start_mjd=start, end_mjd=start + .001)])))
                 return dict(wavelength=wavelength, brightness=np.full(len(wavelength), level),
                             uncertainty=np.full(len(wavelength), np.nan),
                             n_slits=np.ones(len(wavelength), int), n_rows=np.zeros(len(wavelength), int),
-                            used=[dict(source='supplied_test', slit='external')])
+                            used=[dict(source='supplied_test', slit='external', file=str(path))])
             observed.clear()
             with patch.object(bg, 'cube_wavelengths', return_value=wave), \
                  patch.object(nirspec, 'nrs_ifu_wcs', return_value=[SliceWcs()]), \

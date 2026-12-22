@@ -27,6 +27,8 @@ class DedicatedIFUBackgroundTests(unittest.TestCase):
             spec3 = Mock(output_dir=str(root))
             settings = dict(medium_smoothing_fraction=.3)
             with patch.object(leggos, 'check_pipeline_step_statuses'), \
+                    patch('nirspec_ninja.subtract_background.fs_background.clone_spec3_parameters', return_value={}), \
+                    patch('nirspec_ninja.pipeline.epoch_cubes.ensure_epoch_cubes', return_value=cubes), \
                     patch.object(leggos, 'close_pipeline_result') as close, \
                     patch('nirspec_ninja.subtract_background.ifu_background.extract_background',
                           return_value={'spectrum_path': 'background.csv'}) as extract, \
@@ -43,6 +45,8 @@ class DedicatedIFUBackgroundTests(unittest.TestCase):
             association = root / 'asn.json'
             association.write_text(json.dumps({'products': [{'name': 'missing'}]}))
             with patch.object(leggos, 'check_pipeline_step_statuses'), \
+                    patch('nirspec_ninja.subtract_background.fs_background.clone_spec3_parameters', return_value={}), \
+                    patch('nirspec_ninja.pipeline.epoch_cubes.ensure_epoch_cubes', return_value=[]), \
                     patch.object(leggos, 'close_pipeline_result'):
                 with self.assertRaisesRegex(FileNotFoundError, 'No dedicated-background IFU cubes'):
                     leggos.run_jwst_spec3(Mock(output_dir=str(root)), association,
@@ -65,7 +69,7 @@ class DedicatedIFUBackgroundTests(unittest.TestCase):
                         contextlib.redirect_stdout(io.StringIO()):
                     leggos.run_pipeline(name, output_root=root, reuse_calibrated=True,
                         rundet1=False, runspec2=False, clean_data=False,
-                        run_bgsub=False, runfs_background=expected,
+                        run_bgsub=False, runfs_background=expected, run_background_diagnostics=False,
                         cube_resolutions=(.1,), runfs_spec2=False, runfs_spec3=False,
                         runfs_extract=False, runfs_gradients=False, runfs_sources=False,
                         medium_smoothing_fraction=.3)

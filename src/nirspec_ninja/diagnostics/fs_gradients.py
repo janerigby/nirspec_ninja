@@ -608,12 +608,12 @@ def make_fs_gradient_report(fs_root, output_dir, target, jbt_background=True,
             rows = np.flatnonzero(~excluded)
             origin, span = rows[0], rows[-1] - rows[0]
             center = (trace['center'] - origin) / span
-            lower, upper = [(bound - origin) / span for bound in trace['bounds_flux_rows']]
+            lower, upper = [(bound - origin) / span for bound in trace.get('bounds_mask_rows', trace['bounds_flux_rows'])]
             axis.axvline(center, color='tab:green', ls=':', lw=1.8,
                          label=f"Trace center ({trace['significance']:.1f}σ)")
             if not override:
                 axis.axvspan(lower, upper, color='tab:green', alpha=.18,
-                             label='Mask: ±3 Gaussian σ (99.73% flux)')
+                             label='Mask: ±3 Gaussian σ + 2 rows/side')
             else:
                 title += ' — whole slit override'
         elif detect_traces and trace['status'] != 'ok':
@@ -676,7 +676,7 @@ def make_fs_gradient_report(fs_root, output_dir, target, jbt_background=True,
                                        median_good=None if median is None else
                                        [float(v) if np.isfinite(v) else None for v in median],
                                        note='Median across good slits, then across normalized spatial rows. '
-                                            'Regions within ±3 fitted Gaussian sigma (99.73% flux) are excluded. '
+                                            'Regions within ±3 fitted Gaussian sigma plus two whole rows per side are excluded. '
                                             'Equal slit weights; interpolated normalized rows, not sky registration. '
                                             'Each slit uses its own common wavelength interval.'))
     jbt_models = {}
@@ -847,6 +847,7 @@ def make_fs_gradient_report(fs_root, output_dir, target, jbt_background=True,
         grating_smoothing_fraction=grating_smoothing_fraction if grating_smoothing_um is None else None,
         prism_smoothing='robust cubic smoothing spline' if prism_smoothing_fraction is not None else 'none',
         prism_smoothing_fraction=prism_smoothing_fraction,
+        source_mask_gaussian_sigma=3., source_mask_padding_rows=2,
         smoothed_curve_used_when_FS_selected=True), indent=2) + '\n')
     figure.clear()
     print(f'Fixed-slit gradient diagnostics: {plot_path}')

@@ -5,7 +5,7 @@ Purpose: resume the user's dust/SFR comparison only after resolving empirical wa
 ## Requested comparison
 Fit one CCM89 Rv=3.1 / case-B model (T=15000 K, ne=100 cm^-3) for intrinsic L(Halpha) and Av using (1) Balmer lines only and (2) the same Balmer lines plus Paschen lines. Compare these luminosities. User explicitly corrected an earlier interpretation using separate line-pair estimators. Large points use Halpha_best with propagated joint-bootstrap uncertainties; smaller points use Halpha_low/high. Endpoint values are sensitivity refits, not uncertainty bounds. Preserve negative Av as diagnostics and nondetection reporting conventions.
 
-Inputs: /Users/jrrigby1/AI_experiments/FS_prism_sources_v1.0/reports/paschen_selected_pp04/halpha_endpoint_refits/{hydrogen_fluxes.csv,Halpha_fluxes.csv,hydrogen_bootstrap_samples_by_source.pkl}. Read its README.md and repository USER_PREFERENCES.md, PASCHEN_SAMPLE_CONTEXT.md.
+Inputs: /Users/jrrigby1/AI_experiments/FS_prism_sources_v1.0/reports/paschen_selected_pp04/halpha_endpoint_refits/{hydrogen_fluxes.csv,Halpha_fluxes.csv,hydrogen_bootstrap_samples_by_source.pkl}. Read its README.md and repository AGENTS.md, PASCHEN_SAMPLE_CONTEXT.md.
 
 ## Existing outputs and scripts
 - scripts/experimental/source_analysis/compare_balmer_combined_luminosity.py: flux-space two-parameter GLS using full joint-bootstrap covariance; all detected Balmer / Balmer+Paschen lines; 100 joint bootstrap refits; full endpoint flux vectors propagated, selection fixed. 24 source spectra. Outputs under input root /balmer_vs_balmer_paschen/: comparison.csv, joint_bootstrap_results.pkl, source_key.csv, excluded_sources.csv, line_residuals.csv, PNG/PDF plots, REPORT.md.

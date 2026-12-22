@@ -75,8 +75,9 @@ has an input/provenance JSON, a measurement-count CSV, and a diagnostic PNG.
 `backgrounds/pooling.json` identifies the authoritative comparison inputs;
 changes to recorded inputs invalidate the saved pools. Other per-cube estimates
 remain available but are excluded from the combined target's method comparison.
-These pooled products currently serve background diagnostics and comparisons;
-they do not change subtraction in existing or newly built science cubes.
+Pooled FS products supply the FS subtraction method as well as comparisons.
+Peripheral IFU pools remain comparison products. Preparing pools does not modify
+existing science cubes; rerun subtraction to apply the reviewed measurements.
 
 From `Reduced_v3.0p`, refresh Sunburst source peripheral measurements, pool both
 methods, and remake comparisons using:
@@ -85,7 +86,7 @@ methods, and remake comparisons using:
 python -m nirspec_ninja.pipeline.background_diagnostics --output-root . --targets SUNBURST --peripheral-pixels 50
 ```
 
-With `--comparison-only`, saved peripheral estimates are reused, FS measurements
+With `--reuse-saved-ifu-spectra`, saved peripheral estimates are reused, FS measurements
 are re-extracted for pooling, and the comparisons are regenerated. No Detector1,
 Spec2, or Spec3 processing is run. Source FS group plans, reviewed selections,
 and fit settings must exist; refit source FS backgrounds first if absent.

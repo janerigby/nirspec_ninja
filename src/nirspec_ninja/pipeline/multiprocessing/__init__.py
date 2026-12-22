@@ -10,8 +10,27 @@ from multiprocessing.pool import Pool
 
 _crds_preflight_context = None
 
+
+def _sync_verified_references(fits_files, context):
+    """Download and verify only input-selected references before workers run."""
+    command = [
+        sys.executable, '-m', 'crds.sync', '--jwst',
+        '--contexts', context, '--fetch-references',
+        '--check-files', '--check-sha1sum',
+        '--dataset-files', *map(str, fits_files),
+    ]
+    try:
+        subprocess.run([*command, '--repair-files'], check=True)
+    except subprocess.CalledProcessError:
+        # CRDS counts a detected mismatch as an error even after repairing it.
+        # Require a clean verification before allowing workers to proceed.
+        print('CRDS sync reported errors; verifying again after attempted repairs.',
+              flush=True)
+        subprocess.run(command, check=True)
+
+
 def preflight_crds(input_files, stage_name):
-    """Cache CRDS mappings and input-specific best references before a pool."""
+    """Cache and verify input-selected CRDS references before a pool."""
     global _crds_preflight_context
     if _crds_preflight_context is None:
         import crds
@@ -36,23 +55,16 @@ def preflight_crds(input_files, stage_name):
         print(f'CRDS bestrefs preflight: no FITS inputs for {stage_name}')
         return context
 
-    crds_executable = os.path.join(os.path.dirname(sys.executable), 'crds')
-    command = [
-        crds_executable, 'bestrefs',
-        '--new-context', context,
-        '--sync-mappings', '1',
-        '--sync-references', '1',
-        '--files', *fits_files,
-    ]
     print(
         f'CRDS bestrefs preflight: checking {len(fits_files)} '
         f'{stage_name} input file(s).\n'
-        'CRDS will now download any missing reference files. Some NIRSpec '
+        'CRDS will download missing references and check file sizes and checksums, '
+        'repairing damaged cached files. Some NIRSpec '
         'references are several GB, so this may take a while and may appear '
         'inactive. The worker pool will start only after all downloads finish.',
         flush=True,
     )
-    subprocess.run(command, check=True)
+    _sync_verified_references(fits_files, context)
     print(
         f'CRDS bestrefs preflight complete for {stage_name}; starting workers.',
         flush=True,
@@ -87,8 +99,9 @@ def run_pipeline_tasks(worker, tasks, cores2use):
 
 def predownload_crds(myfiles, context="jwst_1584.pmap"):
     # Download all needed JWST CRDS files *before* calling the pipeline.  Prevents collisions when multiprocessing
-    subprocess.run(["crds", "bestrefs","--new-context", context,
-        "--files", *map(str, myfiles), "--sync-references=1",], check=True)
+    files = list(myfiles)
+    if files:
+        _sync_verified_references(files, context)
 
 
 
