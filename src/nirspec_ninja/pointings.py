@@ -187,6 +187,13 @@ def plan_pointings(files, mode='auto', max_separation=1., attitude_files=None):
     for record in records:
         record['files'] = sorted(str(p.resolve()) for e in record.pop('exposures')
                                  for p in paired.get(exposure_identity(e[0]), []))
+        if record['files']:
+            # Placement uses one representative attitude; temporal provenance
+            # must cover every CAL actually included, on both detectors.
+            times = [exposure_times((p, None, None, None, None, None, fits.getheader(p)))
+                     for p in record['files']]
+            record['start_mjd'] = min(start for start, end in times)
+            record['end_mjd'] = max(end for start, end in times)
     return [record for record in records if record['files']]
 
 

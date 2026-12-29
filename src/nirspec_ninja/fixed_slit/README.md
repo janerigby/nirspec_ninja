@@ -422,3 +422,19 @@ background exposure, separates transverse groups only for detection, and writes
 separate corrected S2D/background products. The median extractor itself is
 unchanged; no S2D DQ extension or external-mask reader is added. See
 [run switches, products and limits](../pipeline/README.md#nod-aware-background-s2ds).
+
+### Screening the full slit for background contamination
+
+To reject backgrounds containing an edge source, use `exclude_edges=False` in
+`median_combine_level3_nirspecFS2()` or its directory wrapper. This searches all
+valid spatial pixels; SCI/ERR/DQ validity checks remain. `exclude_edges=True`
+(the direct-function default) retains the existing `clip_nan` row exclusions.
+The screening choice changes `trace_sig2`, but preserves extraction values,
+non-flatness calculations, and CSV formatting. CAL screening uses a separate
+untrimmed median image. Edge detections still require scientific review because
+edge artifacts can resemble sources.
+
+`pipeline.notebook_workers.run_extract()` defaults to `exclude_edges=False`,
+so the notebook needs no change. Pass `exclude_edges=True` to that helper to
+restore conservative screening. Discrete source extraction keeps its existing
+row exclusions in either mode.

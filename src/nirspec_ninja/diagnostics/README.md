@@ -3,6 +3,47 @@
 These tools measure whether 1/f cleaning reduces detector noise and whether
 spatial gradients in fixed-slit spectra could affect extraction or sky estimates.
 
+## Inspect adaptive trace modeling
+
+See [Diagnosing the adaptive trace method](DIAGNOSING_ADAPTIVE_TRACE_METHOD.md) for a
+panel-by-panel explanation using Cosmic Eye slice 11.
+
+The five-panel IFU slice plots show how adaptive trace modeling combines a
+smooth spatial model with residual corrections before cube construction
+(Law & Clarke, [doi:10.3847/1538-3881/ae589a](https://doi.org/10.3847/1538-3881/ae589a)).
+A shows linearly interpolated data; B shows the full spline model; C shows
+original data minus the spline evaluated at detector positions, then linearly
+interpolated. D shows the combined image, with a thin orange outline around
+the region using spline plus residuals. Elsewhere D retains linear interpolation.
+E shows combined output minus linear interpolation alone, isolating the change
+from spline-plus-residual treatment without another fit or cube build. Its
+symmetric asinh scale covers the full difference range by default; gray marks
+pixels where either output is missing.
+
+LEGGOS automatically writes one PNG per IFU slice under
+`diagnostics/adaptive_trace/` beside the saved Spec3 intermediate FITS files.
+Slices with no selected spline are labeled as linear only in D, with zero
+difference in E wherever comparison is possible. Existing up-to-date
+plots are reused; plotting errors warn without aborting science processing.
+
+To plot existing diagnostics:
+
+```tcsh
+python -m nirspec_ninja.diagnostics.adaptive_trace /path/exposure_nrs1_a3001 --slices 9 11 13
+```
+
+The prefix must have matching `_linear_interp`, `_spline_full`,
+`_spline_residual`, `_spline_used`, and `_crf` FITS files. The CRF `REGIONS`
+extension supplies slice boundaries. Python callers can use
+`plot_trace_slices(prefix, output_dir, slices=[11], intensity_limits=(0, 8))`.
+A/B/D share intensity limits; by default their upper limit is the slice's
+99th percentile in the linear image. C defaults to ±3 in the saved SCI units.
+Bright values can be clipped by these display limits.
+
+The combination includes residual noise and assumes `psf_optimal=False`.
+It precedes later DQ masking, pixel replacement, and cube construction; these
+qualitative plots do not establish flux conservation or absence of cube artifacts.
+
 ## Compare noise before and after cleaning
 
 Use the original RATE, the cleaned RATE, and the exposure's custom background mask:

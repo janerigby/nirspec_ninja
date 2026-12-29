@@ -3,6 +3,7 @@
 Supply a reduced target directory, or --fs-dir and --ifu-dir. No spectra are
 resampled or combined: each group and cube scale is plotted independently.
 """
+from nirspec_ninja.pipeline.cube_layout import combined_manifests
 import argparse
 import json
 import csv
@@ -19,7 +20,7 @@ from nirspec_ninja.pipeline.dataset_settings import canonical_target, BACKGROUND
 
 PATTERN = re.compile(r'^(PRISM|G\d{3}[MH])_([A-Z0-9]+)_(median|smoothed)_bkg\.csv$', re.I)
 SKY_SUFFIX = BACKGROUND_SUFFIX
-from .paths import fs_background_root, dedicated_spectra_root
+from .paths import fs_background_root, dedicated_spectra_root, spectrum_files
 
 
 def method_colors(method, count):
@@ -47,13 +48,8 @@ def locate_directories(target, fs_dir=None, ifu_dir=None):
             raise ValueError('Supply a target directory or --fs-dir and --ifu-dir')
         fs_dir = target / 'FS'
     fs_dir = Path(fs_dir).expanduser().resolve()
-    # Prefer authoritative shared fits to retained legacy curves.
-    if fs_background_root(fs_dir).is_dir():
+    if fs_dir.name == 'FS' and fs_dir.parent.name != 'backgrounds':
         fs_dir = fs_background_root(fs_dir)
-    elif (fs_dir / 'backgrounds').is_dir():
-        fs_dir = fs_dir / 'backgrounds'
-    elif (fs_dir / 'diagnostics').is_dir():
-        fs_dir = fs_dir / 'diagnostics'
     if ifu_dir is None:
         if target is None:
             raise ValueError('--ifu-dir is required without a target directory')
@@ -79,7 +75,7 @@ def locate_directories(target, fs_dir=None, ifu_dir=None):
 def find_spectra(directory, *, pooled_peripheral=False, allow_empty=False):
     """Group raw/smoothed CSV pairs by configuration and containing directory."""
     result = defaultdict(dict)
-    for path in sorted(Path(directory).rglob('*_bkg.csv')):
+    for path in spectrum_files(directory):
         from nirspec_ninja.pipeline.epoch_cubes import current_spectrum
         if not current_spectrum(path, dedicated=not pooled_peripheral):
             continue
@@ -350,13 +346,9 @@ def locate_method_directories(target=None, *, fs_dir=None, peripheral_dir=None, 
     roots = {}
     fs = Path(fs_dir).expanduser().resolve() if fs_dir else (target / 'FS' if target else None)
     if fs is not None:
-        if fs_background_root(fs).is_dir():
+        if fs.name == 'FS' and fs.parent.name != 'backgrounds':
             fs = fs_background_root(fs)
-        elif (fs / 'backgrounds').is_dir():
-            fs = fs / 'backgrounds'
-        elif (fs / 'diagnostics').is_dir():
-            fs = fs / 'diagnostics'
-        if fs.is_dir() and any(fs.rglob('*_smoothed_bkg.csv')):
+        if fs.is_dir() and bool(spectrum_files(fs, '*_smoothed_bkg.csv')):
             roots['FS'] = fs
         elif fs_dir:
             raise FileNotFoundError(f'No FS spectra in {fs}')
@@ -365,16 +357,14 @@ def locate_method_directories(target=None, *, fs_dir=None, peripheral_dir=None, 
         # Reuse that provenance in standalone comparisons, just as the cube
         # builder passes fs_dirs during its initial diagnostic refresh.
         fs_roots = [roots['FS']] if 'FS' in roots else []
-        for manifest in sorted((target / 'L3' / 'combined').glob('*/inputs.json')):
+        for manifest in combined_manifests(target):
             for name in json.loads(manifest.read_text())['sources']:
                 source = Path(name)
                 if source.name != name or name in ('.', '..'):
                     raise ValueError(f'Invalid source directory in {manifest}: {name}')
                 source_fs = target.parent / name / 'FS'
                 directory = fs_background_root(source_fs, existing=True)
-                if not directory.is_dir():
-                    directory = source_fs / 'diagnostics'
-                if directory.is_dir() and any(directory.rglob('*_smoothed_bkg.csv')):
+                if directory.is_dir() and bool(spectrum_files(directory, '*_smoothed_bkg.csv')):
                     fs_roots.append(directory)
         if fs_roots:
             unique = list(dict.fromkeys(fs_roots))
@@ -382,20 +372,21 @@ def locate_method_directories(target=None, *, fs_dir=None, peripheral_dir=None, 
     peripheral = (Path(peripheral_dir).expanduser().resolve() if peripheral_dir
                   else target / 'backgrounds' / 'peripheral_IFU' if target else None)
     if peripheral is not None:
-        if peripheral.is_dir() and any(peripheral.rglob('*_smoothed_bkg.csv')):
+        if peripheral.is_dir() and bool(spectrum_files(peripheral, '*_smoothed_bkg.csv')):
             roots['peripheral IFU'] = peripheral
         elif peripheral_dir:
             raise FileNotFoundError(f'No peripheral IFU spectra in {peripheral}')
     dedicated = optional_dedicated_directory(target, ifu_dir)
     if dedicated is not None:
         dedicated = dedicated_spectra_root(dedicated)
-    if dedicated is not None and not any(dedicated.rglob('*_smoothed_bkg.csv')):
+    if dedicated is not None and not bool(spectrum_files(dedicated, '*_smoothed_bkg.csv')):
         dedicated = None
     if dedicated is not None:
         roots['dedicated IFU pointing'] = dedicated
-    from .pool_backgrounds import load_pooled_roots
-    if target is not None and (target / 'backgrounds/pooling.json').is_file():
-        pooled = load_pooled_roots(target, validate_inputs=not saved_only)
+    from .pool_backgrounds import load_pooled_roots, pool_owner
+    owner = pool_owner(target) if target is not None else None
+    if owner is not None and (owner / 'backgrounds/pooling.json').is_file():
+        pooled = load_pooled_roots(owner, validate_inputs=not saved_only)
         if fs_dir is None:
             roots.pop('FS', None)
             if 'FS' in pooled:
@@ -406,7 +397,7 @@ def locate_method_directories(target=None, *, fs_dir=None, peripheral_dir=None, 
                 roots['peripheral IFU'] = pooled['peripheral IFU']
     from .fs_variants import load_variant_roots
     if target is not None and fs_dir is None:
-        variants = load_variant_roots(target, validate_inputs=not saved_only)
+        variants = load_variant_roots(owner, validate_inputs=not saved_only)
         if variants:
             roots.pop('FS', None)
             if variants.get('comparison_FS'):
@@ -650,17 +641,6 @@ def compare_methods(directories, output_dir, *, target_name=None, include_other_
                      for method, group in spectra.items()}
         available = {method: pairs for method, pairs in available.items() if pairs}
         jobs.extend((config, date, group) for date, group in epoch_comparisons(available))
-    # Retain older configuration-wide comparisons for provenance, but remove
-    # them from the active output location: they can mix observing episodes.
-    legacy = [path for config in configs for suffix in ('_comparison.png', '_noise_metrics.csv')
-              if (path := out / ('_'.join(config) + '_background_methods' + suffix)).is_file()]
-    if legacy and not plots_only:
-        from datetime import datetime, timezone
-        archive = out / 'legacy_cross_epoch' / datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
-        archive.mkdir(parents=True)
-        for path in legacy:
-            path.rename(archive / path.name)
-        print(f'Archived older configuration-wide comparisons: {archive}', flush=True)
     for config, epoch_date, available in jobs:
         out = Path(output_dir) / epoch_date
         print(f'{"_".join(config)} comparison methods: ' + ', '.join(available), flush=True)

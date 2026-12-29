@@ -9,6 +9,7 @@ from astropy.io import fits
 from jwst import datamodels
 
 from nirspec_ninja.subtract_background.ifu_background import extract_background, spatial_median, main, _median, _prepare_extraction
+from nirspec_ninja.subtract_background.ifu_background import _interior_validity
 
 
 class TestIFUBackground(unittest.TestCase):
@@ -106,7 +107,8 @@ class TestIFUBackground(unittest.TestCase):
             original = path.read_bytes()
             with patch('nirspec_ninja.subtract_background.ifu_background.cube_wavelengths', return_value=wave):
                 result = extract_background(path, root / 'products')
-            with patch('nirspec_ninja.subtract_background.ifu_background.cube_wavelengths', return_value=wave) as wavelengths:
+            with patch('nirspec_ninja.subtract_background.ifu_background.cube_wavelengths', return_value=wave) as wavelengths, \
+                 patch('nirspec_ninja.subtract_background.ifu_background._interior_validity', wraps=_interior_validity) as coverage:
                 prepared = _prepare_extraction(path.resolve())
                 validity = prepared['valid'].copy()
                 selection = np.zeros(data.shape[1:], bool)
@@ -114,6 +116,7 @@ class TestIFUBackground(unittest.TestCase):
                 extract_background(path, root / 'patch', spatial_mask=selection, _prepared=prepared)
                 reused = extract_background(path, root / 'reused', _prepared=prepared)
                 wavelengths.assert_called_once()
+                coverage.assert_called_once()
                 np.testing.assert_array_equal(prepared['valid'], validity)
             for key in ('wavelength', 'median', 'brightness', 'spatial_scatter', 'n_spaxels', 'interpolated'):
                 np.testing.assert_array_equal(result[key], reused[key])

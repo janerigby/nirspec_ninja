@@ -31,26 +31,22 @@ class PrismSmoothingTests(unittest.TestCase):
             legacy = fs / 'backgrounds/bg_test'
             legacy.mkdir(parents=True)
             (legacy / 'FS_bkg_override.txt').write_text('reviewed choices\n')
-            self.assertEqual(discover_jobs(root), [(legacy, 'SGAS1527')])
-            self.assertEqual(group_for_job(legacy), group)
+            self.assertEqual(discover_jobs(root), [(directory, 'SGAS1527')])
+            self.assertIsNone(group_for_job(legacy))
             with patch('nirspec_ninja.pipeline.fs_background_groups.fit_background_group',
                        return_value='background.csv') as fit, contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(main(['--root', tmp, '--targets', 'SGAS1527']), 0)
-            self.assertEqual(fit.call_args.args, (fs, group))
+            self.assertEqual(fit.call_args.args, (fs.resolve(), group))
 
-    def test_dated_epoch_products_are_discovered_and_target_filter_keeps_them(self):
+    def test_archived_and_dated_legacy_products_are_not_discovered(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for epoch in ('2024-02-27', '2024-05-07'):
-                l3 = Path(tmp) / 'SGAS1110-IFU-POS1' / 'FS' / epoch / 'L3'
+            root = Path(tmp)
+            for relative in ('SGAS1110-IFU-POS1/FS/2024-02-27/L3',
+                             '.nirspec_ninja_archive/run/Target/FS/L3'):
+                l3 = root / relative
                 l3.mkdir(parents=True)
                 (l3 / 'Level3_SGAS1110_FS_G235H-F170LP_s200a1_s2d.fits').touch()
-            with patch('nirspec_ninja.diagnostics.fs_gradients.make_fs_gradient_report',
-                       return_value='plot.png') as report, contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(main(['--root', tmp, '--use-bkg-overrides',
-                                      '--targets', 'SGAS1110-IFU-POS1']), 0)
-            self.assertEqual(report.call_count, 2)
-            self.assertEqual({call.args[0].name for call in report.call_args_list},
-                             {'2024-02-27', '2024-05-07'})
+            self.assertEqual(discover_jobs(root), [])
 
     def test_cli_rejects_invalid_scales(self):
         for value in ('0', '-1', '1.1', 'nan', 'inf'):

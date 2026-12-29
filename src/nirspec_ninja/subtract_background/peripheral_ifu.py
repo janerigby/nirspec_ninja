@@ -71,7 +71,7 @@ def measure_cube(cube, directory, *, pixels=50, per_pointing=2, threshold=4., pa
     return spectrum
 
 
-def measure_target(target, *, cube_dir=None, **settings):
+def measure_target(target, *, cube_dir=None, preserve_settings=False, **settings):
     """Measure existing unsubtracted L3 cubes, retaining every configuration/scale."""
     target = Path(target).expanduser().resolve()
     cube_dir = Path(cube_dir) if cube_dir else target / 'L3'
@@ -81,7 +81,18 @@ def measure_target(target, *, cube_dir=None, **settings):
         if 'BGSUB' in cube.name.upper():
             continue
         try:
-            spectrum = measure_cube(cube, target / 'backgrounds' / 'peripheral_IFU' / cube.stem, **settings)
+            directory = target / 'backgrounds' / 'peripheral_IFU' / cube.stem
+            state = directory / 'measurement.json'
+            saved_settings = (json.loads(state.read_text()).get('inputs', {}).get('settings', {})
+                              if preserve_settings and state.is_file() else {})
+            overrides = settings
+            if preserve_settings:
+                from astropy.io import fits
+                grating = str(fits.getheader(cube)['GRATING']).upper()
+                relevant = ('prism_smoothing_fraction' if grating == 'PRISM' else
+                            'high_smoothing_fraction' if grating.endswith('H') else 'medium_smoothing_fraction')
+                overrides = {k: v for k, v in settings.items() if not k.endswith('_smoothing_fraction') or k == relevant}
+            spectrum = measure_cube(cube, directory, **dict(saved_settings, **overrides))
         except NoPeripheralSkyError as error:
             print(f'peripheral IFU unavailable for {cube.name}: {error}', flush=True)
             continue

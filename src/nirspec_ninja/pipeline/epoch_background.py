@@ -23,8 +23,7 @@ def background_directory(fs_root, row, *, method='FS'):
             return pooled
         from nirspec_ninja.subtract_background.paths import fs_background_root
         directory = fs_background_root(root) / row['background_group']
-        legacy = root / 'backgrounds' / row['background_group']
-        return directory if directory.exists() or not legacy.is_dir() else legacy
+        return directory
     if (root / 'background_groups.json').exists():
         from nirspec_ninja.pipeline.fs_background_groups import assign_background_groups
         assigned = assign_background_groups([row], root)
@@ -33,17 +32,9 @@ def background_directory(fs_root, row, *, method='FS'):
         return background_directory(root, assigned[0], method=method)
     if method in ('FS_no1600', 'FS_200'):
         raise ValueError(f'{method} requires reviewed shared background groups')
-    epoch_root = root / row['epoch'] if row['method'] == 'detector' else root
-    manifest = epoch_root / 'pointing_groups.json'
-    if manifest.exists():
-        groups = [g for g in json.loads(manifest.read_text())['groups']
-                  if (g['grating'], g['filter']) == (row['grating'], row['filter'])]
-        if len(groups) == 1:
-            return root / 'pointings' / groups[0]['id'] / 'diagnostics'
-        raise ValueError(f'{manifest}: {len(groups)} pointings for '
-                         f'{row["grating"]}/{row["filter"]}; epoch-wide background '
-                         'application requires an explicit reviewed background_provider')
-    return epoch_root / 'diagnostics'
+    from nirspec_ninja.subtract_background.paths import fs_background_root
+    canonical = fs_background_root(root)
+    return canonical / row['epoch'] if row['method'] == 'detector' else canonical
 
 
 def validate_backgrounds(rows, fs_root, *, method='FS'):

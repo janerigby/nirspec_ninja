@@ -70,18 +70,23 @@ The corresponding `FS/`, `FS_no1600/`, and `FS_200/` directories retain the
 subtraction backgrounds, which can include eligible sky-pointing measurements.
 Plots and comparison statistics remain in `backgrounds/comparisons/`.
 
-Background preparation renames existing `comparison_FS*` directories to these
-names. To rename saved products without recomputing backgrounds, run:
+For routine updates, the [preparation command](../../../docs/PREPARE_BACKGROUNDS.md)
+shares one membership plan and slit extraction across all FS methods, reuses valid
+pools, and reports readiness for every selected target. Pool replacements are
+published only after validation; failed updates preserve the previous completed set.
+
+Normal preparation reads and writes only these names. Convert older trees once
+using the separate migration tool (preview by default):
 
 ```tcsh
-python -m nirspec_ninja.subtract_background.fs_variants "$REDUCED_ROOT"/* --dry-run
-python -m nirspec_ninja.subtract_background.fs_variants "$REDUCED_ROOT"/*
+python -m nirspec_ninja.pipeline.migrate_background_layout --output-root "$REDUCED_ROOT"
+python -m nirspec_ninja.pipeline.migrate_background_layout --output-root "$REDUCED_ROOT" --apply
 ```
 
-This updates path references in JSON and CSV files within each target's
-`backgrounds/` tree, preserving spectral values and selection files. It refuses
-to merge directories if both names exist. External path references need a
-separate update. Older saved directory names remain readable.
+The tool backs up affected originals, preserves reviewed choices and spectral
+values, and reports conflicting copies before changing files. See the
+[migration guide](../../../docs/BACKGROUND_LAYOUT_MIGRATION.md). Older background
+locations and archived subtrees are not searched by normal processing.
 
 ## LEGGOS workflow: prepare and subtract backgrounds
 

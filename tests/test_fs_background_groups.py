@@ -14,6 +14,7 @@ from nirspec_ninja.pipeline import fs_background_groups as groups
 from nirspec_ninja.pipeline.epoch_background import background_directory, validate_backgrounds
 from nirspec_ninja.subtract_background import fs_background as bg
 from nirspec_ninja.diagnostics import fs_gradients as diag
+from nirspec_ninja.pipeline.migrate_background_layout import migration_plan, apply_plan
 
 
 def pointing(identifier, start, exposure):
@@ -49,10 +50,14 @@ class BackgroundGroupTests(unittest.TestCase):
             contents = ('pointing_id S200A2 S400A1 S1600A1 S200A1\n'
                         'p01 0 1 -1 0\np02 1 0 0 -1\n')
             legacy.write_text(contents)
+            (root / 'background_groups.json').write_text(json.dumps(dict(
+                schema_version=1, groups=[group], background_map_sha256=None)))
+            archive = apply_plan(migration_plan(Path(tmp)))
             groups.prepare_background_groups(root, records, 'Target')
             destination = root.parent / 'backgrounds/FS' / group['id']
             self.assertEqual((destination / 'FS_bkg_override.txt').read_text(), contents)
-            self.assertEqual(legacy.read_text(), contents)
+            self.assertFalse(legacy.exists())
+            self.assertEqual((archive / legacy.relative_to(Path(tmp))).read_text(), contents)
 
     def test_time_episodes_cross_visits_and_midnight_but_not_gaps_over_two_days(self):
         records = [pointing('p1', 60000.99, 'a'), pointing('p2', 60001.01, 'b'),
@@ -75,14 +80,18 @@ class BackgroundGroupTests(unittest.TestCase):
             local.parent.mkdir()
             local.write_text('target grating S200A2 S400A1 S1600A1 S200A1\nTarget PRISM 1 0 0 -1\n')
             before = {p: p.read_bytes() for p in slits}
-            group = groups.prepare_background_groups(root, records, 'Target')[0]
+            group = groups.plan_background_groups(records, 'Target')[0]
+            (root / 'background_groups.json').write_text(json.dumps(dict(
+                schema_version=1, groups=[group], background_map_sha256=None)))
+            archive = apply_plan(migration_plan(Path(tmp)))
+            groups.prepare_background_groups(root, records, 'Target')
             override = root.parent / 'backgrounds' / 'FS' / group['id'] / 'FS_bkg_override.txt'
             rows = groups.read_group_selection(override, group)
             self.assertEqual(list(rows['p01'].values()), [0, 1, -1, 0])
             self.assertEqual(list(rows['p02'].values()), [1, 0, 0, -1])
             self.assertFalse(shared.exists())
-            self.assertTrue(shared.with_suffix('.txt.migrated').exists())
-            self.assertTrue(local.with_suffix('.txt.migrated').exists())
+            self.assertTrue((archive / shared.relative_to(Path(tmp))).exists())
+            self.assertTrue((archive / local.relative_to(Path(tmp))).exists())
             edited = override.read_text().replace('p01 0 1 -1 0', 'p01 1 1 1 1')
             override.write_text(edited)
             groups.prepare_background_groups(root, records, 'Target')

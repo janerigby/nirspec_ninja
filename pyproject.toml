@@ -10,6 +10,8 @@ requires-python = ">=3.11"
 dependencies = ["jwst>=3.0.0", "numpy", "astropy", "gwcs", "stdatamodels", "scipy", "matplotlib", "pandas", "pysiaf", "astroquery", "requests", "shapely>=2"]
 
 [project.scripts]
+nirspec-prepare-backgrounds = "nirspec_ninja.pipeline.prepare_backgrounds:main"
+nirspec-cleanup = "nirspec_ninja.pipeline.cleanup.reduction:main"
 nirspec-leggos-fs = "nirspec_ninja.pipeline.leggos_fs:main"
 nirspec-leggos-fs-background-cubes = "nirspec_ninja.pipeline.leggos_fs_background_cubes:main"
 nirspec-background-subtract-ifucubes = "nirspec_ninja.pipeline.background_subtract_IFUcubes:main"
@@ -38,7 +40,8 @@ include = ["nirspec_ninja*"]
 "nirspec_ninja.fixed_slit" = ["*.md", "data/*.csv"]
 "nirspec_ninja.fixed_slit.experimental" = ["*.html"]
 "nirspec_ninja.subtract_background" = ["*.md", "report_figures/*.png"]
-"nirspec_ninja.diagnostics" = ["*.md"]
+"nirspec_ninja.diagnostics" = ["*.md", "figures/*.png"]
+"nirspec_ninja.pipeline.cleanup" = ["*.md"]
 
 "nirspec_ninja.nirspec_instrument" = ["*.md", "data/*.csv", "data/*.json", "data/*.fits", "data/*.txt"]
 "nirspec_ninja.line_fitting" = ["*.md", "data/*.csv", "data/*.json"]

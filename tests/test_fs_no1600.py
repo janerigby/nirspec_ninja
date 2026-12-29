@@ -75,8 +75,10 @@ def test_five_method_png_metrics_and_science_only_discovery(tmp_path):
     with patch.object(pools, 'fs_measurements', side_effect=measurements):
         variants = prepare_fs_variants(target)
     for method,directory in [('peripheral IFU', target/'backgrounds/peripheral_IFU/cube'),
-                             ('dedicated IFU pointing', sky/'backgrounds/dedicated_IFU/sky/cube')]:
+                             ('dedicated IFU pointing', sky/'backgrounds/dedicated_IFU'/sky.name/'cube')]:
         directory.mkdir(parents=True)
+        if method == 'peripheral IFU':
+            (directory/'measurement.json').write_text(json.dumps(dict(status='ok')))
         for kind in ['median','smoothed']:
             v=5.+.1*np.sin(wave*40) if kind=='median' else np.full_like(wave,5.)
             np.savetxt(directory/f'PRISM_CLEAR_{kind}_bkg.csv',np.column_stack([wave,v]),delimiter=',',header='wavelength_um,median_bkg_MJy_sr',comments='')

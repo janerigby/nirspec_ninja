@@ -4,6 +4,7 @@ import argparse
 import json
 
 from nirspec_ninja.subtract_background.peripheral_ifu import measure_target
+from nirspec_ninja.subtract_background.paths import spectrum_files
 from nirspec_ninja.subtract_background.compare_backgrounds import locate_method_directories, compare_methods, optional_dedicated_directory
 
 
@@ -42,14 +43,19 @@ def refresh_background_diagnostics(target, *, cube_dir=None, dedicated_dir=None,
     pooled = {}
     if not compare_saved_backgrounds:
         from nirspec_ninja.subtract_background.fs_variants import prepare_fs_variants
-        prepare_fs_variants(target, **smoothing)
-        cube_dir = Path(cube_dir) if cube_dir else target / 'L3'
-        if not cube_dir.is_dir() or not any(cube_dir.glob('**/*NOBG*_s3d.fits')):
-            return []
-        if measure:
-            measure_target(target, cube_dir=cube_dir, **measurement_settings)
+        from nirspec_ninja.subtract_background.pool_plan import make_pool_plan
+        from nirspec_ninja.subtract_background.pool_publication import PoolTransaction
         from nirspec_ninja.subtract_background.pool_backgrounds import pool_combined_backgrounds
-        pooled = pool_combined_backgrounds(target, measure=measure, **measurement_settings)
+        plan = make_pool_plan(target)
+        with PoolTransaction(plan.target) as transaction:
+            prepare_fs_variants(target, plan=plan, transaction=transaction, force=force_remeasure, **smoothing)
+            cube_dir = Path(cube_dir) if cube_dir else target / 'L3'
+            if not cube_dir.is_dir() or not any(cube_dir.glob('**/*NOBG*_s3d.fits')):
+                return []
+            if measure:
+                measure_target(target, cube_dir=cube_dir, **measurement_settings)
+            pooled = pool_combined_backgrounds(target, measure=measure, plan=plan,
+                transaction=transaction, **measurement_settings)
     if not compare:
         return []
     if dedicated_dir is None:
@@ -84,11 +90,7 @@ def refresh_background_diagnostics(target, *, cube_dir=None, dedicated_dir=None,
             from nirspec_ninja.subtract_background.paths import fs_background_root
             if fs_background_root(directory).is_dir():
                 directory = fs_background_root(directory)
-            elif (directory / 'backgrounds').is_dir():
-                directory = directory / 'backgrounds'
-            elif (directory / 'diagnostics').is_dir():
-                directory = directory / 'diagnostics'
-            if directory.is_dir() and any(directory.rglob('*_smoothed_bkg.csv')):
+            if directory.is_dir() and spectrum_files(directory, '*_smoothed_bkg.csv'):
                 fs_roots.append(directory)
         if fs_roots:
             roots['FS'] = list(dict.fromkeys(fs_roots))

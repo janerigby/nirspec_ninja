@@ -196,7 +196,7 @@ class PipelineMigrationTests(unittest.TestCase):
 
     def test_crds_preflight_finishes_before_workers_and_reuses_context(self):
         with patch.object(logistics, '_crds_preflight_context', None), \
-             patch.dict(logistics.os.environ, {}, clear=False), \
+             patch.dict(logistics.os.environ, {'CRDS_CONTEXT': ''}, clear=False), \
              patch('crds.get_default_context', return_value='jwst_test.pmap') as context, \
              patch('crds.client.api.dump_mappings') as mappings, \
              patch.object(logistics.subprocess, 'run') as command:
@@ -213,6 +213,15 @@ class PipelineMigrationTests(unittest.TestCase):
             self.assertIn('--check-sha1sum', args)
             self.assertIn('--repair-files', args)
             self.assertNotIn('--all', args)
+
+    def test_crds_preflight_preserves_explicit_context(self):
+        with patch.object(logistics, '_crds_preflight_context', None), \
+             patch.dict(logistics.os.environ, {'CRDS_CONTEXT': 'jwst_1584.pmap'}), \
+             patch('crds.get_default_context') as default, \
+             patch('crds.client.api.dump_mappings') as mappings:
+            self.assertEqual(logistics.preflight_crds([], 'Spec3'), 'jwst_1584.pmap')
+            default.assert_not_called()
+            mappings.assert_called_once_with('jwst_1584.pmap')
 
     def test_crds_repair_requires_clean_second_verification(self):
         import subprocess

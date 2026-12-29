@@ -38,7 +38,7 @@ def _interior_validity(data, dq, weight=None):
     Erode each wavelength plane's coverage footprint by two 8-connected pixel
     layers, then reject nonfinite SCI, DO_NOT_USE, NON_SCIENCE and missing coverage.
     Enclosed holes do not define an outer edge; their invalid pixels remain masked.
-    Other DQ bits are retained. Scatter is 1.4826 MAD, not a standard error.
+    Other DQ bits are retained.
     """
     data = np.asarray(data, dtype=float)
     if data.ndim != 3 or np.shape(dq) != data.shape:
@@ -62,6 +62,11 @@ def _interior_validity(data, dq, weight=None):
 def spatial_median(data, dq, weight=None, spatial_mask=None, *, _valid=None):
     """Return median, 1.4826 MAD, counts and the interior-masked cube.
 
+    Coverage is eroded by two 8-connected layers per wavelength plane, filling
+    enclosed holes only to define the outer boundary. Invalid SCI, DO_NOT_USE,
+    NON_SCIENCE and missing coverage are excluded; other DQ bits are retained.
+    Spatial scatter is not a standard error on the median.
+
     The private _valid argument reuses coverage within one cube's extractions;
     spatial selections are applied to a new mask, never to the shared mask.
     """
@@ -84,6 +89,7 @@ def spatial_median(data, dq, weight=None, spatial_mask=None, *, _valid=None):
 
 def _prepare_extraction(cube_path):
     """Load immutable inputs once for a single cube's candidate extractions."""
+    cube_path = Path(cube_path).expanduser().resolve()
     from nirspec_ninja.pipeline.epoch_cubes import require_single_epoch
     require_single_epoch(cube_path)
     wave = cube_wavelengths(cube_path)

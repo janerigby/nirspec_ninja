@@ -1,19 +1,19 @@
-"""Locations for background measurements, with legacy read compatibility."""
+"""Canonical locations for active background measurements."""
+import json
 from pathlib import Path
 
 
 def fs_background_root(fs_root, *, existing=False):
     root = Path(fs_root)
     canonical = root.parent / 'backgrounds' / 'FS'
-    legacy = root / 'backgrounds'
-    return legacy if existing and not canonical.exists() and legacy.is_dir() else canonical
+    return canonical
 
 
 def fs_root_for_group(directory):
     directory = Path(directory)
     if directory.parent.name == 'FS' and directory.parent.parent.name == 'backgrounds':
         return directory.parents[2] / 'FS'
-    return directory.parent.parent
+    raise ValueError(f'Not a canonical FS group directory: {directory}')
 
 
 def dedicated_output(cube):
@@ -22,11 +22,34 @@ def dedicated_output(cube):
     if level3 is not None:
         target = level3.parent
         return target / 'backgrounds' / 'dedicated_IFU' / target.name / cube.stem
-    return cube.parent / (cube.stem + '_background')
+    return cube.parent / 'backgrounds' / 'dedicated_IFU' / cube.stem
 
 
 def dedicated_spectra_root(directory):
     root = Path(directory)
     target = root.parent if root.name == 'L3' else root
-    canonical = target / 'backgrounds' / 'dedicated_IFU'
-    return canonical if canonical.is_dir() else root
+    if root.name == 'L3':
+        return target / 'backgrounds' / 'dedicated_IFU'
+    if root.name == 'dedicated_IFU' and root.parent.name == 'backgrounds':
+        return root
+    if any(root.glob('*_smoothed_bkg.csv')):
+        return root  # An explicitly supplied measurement directory.
+    return target / 'backgrounds' / 'dedicated_IFU'
+
+
+def spectrum_files(directory, pattern='*_bkg.csv'):
+    """Read known product levels, never recurse through archived subtrees."""
+    root = Path(directory)
+    if root.parent.name == 'backgrounds' and root.name == 'FS':
+        manifest = root.parent.parent / 'FS/background_groups.json'
+        if manifest.is_file():
+            groups = json.loads(manifest.read_text())['groups']
+            return sorted(p for group in groups for p in (root / group['id']).glob(pattern))
+        return sorted(root.glob(pattern))
+    if root.parent.name == 'backgrounds' and root.name == 'dedicated_IFU':
+        return sorted((root / root.parent.parent.name).glob('*/' + pattern))
+    if root.parent.name == 'backgrounds' and root.name == 'peripheral_IFU':
+        return sorted(p for state in root.glob('*/measurement.json')
+                      if json.loads(state.read_text()).get('status') == 'ok'
+                      for p in state.parent.glob(pattern))
+    return sorted(root.glob(pattern))  # Explicit measurement or pool directory.

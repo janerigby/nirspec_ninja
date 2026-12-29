@@ -54,10 +54,17 @@ def spatial_flatness(fraction, values):
 
 
 def diagnostic_trace(slit, threshold=2.5, enclosed_flux=float(erf(3 / np.sqrt(2))), clip_nan=5, use_error=True,
-                     center_hint=None):
-    """Detect the strongest continuum trace; default mask is ±3 Gaussian sigma."""
+                     center_hint=None, exclude_edges=True):
+    """Detect a continuum trace, optionally including all valid edge pixels.
+
+    exclude_edges=False bypasses spatial row exclusions for background screening.
+    Pixel validity checks remain; clip_nan still sets the margin when True.
+    The detected-source mask encloses ±3 Gaussian sigma by default.
+    """
     from nirspec_ninja.fixed_slit import source_detection as detector
     good, excluded = bg.spatial_pixel_mask(slit, clip_nan=clip_nan)
+    if not exclude_edges:
+        excluded = np.zeros(slit.brightness.shape[0], dtype=bool)
     usable_rows = int(np.count_nonzero(~excluded))
     if usable_rows < 4:
         passing_before_margin = int(np.count_nonzero(2 * np.sum(good, axis=1) > good.shape[1]))
@@ -83,6 +90,7 @@ def diagnostic_trace(slit, threshold=2.5, enclosed_flux=float(erf(3 / np.sqrt(2)
     for key in ['significance', 'raw_significance', 'center', 'fwhm']:
         value = record[key]
         record[key] = float(value) if value is not None and np.isfinite(value) else None
+    record['exclude_edges'] = bool(exclude_edges)
     record['threshold_sigma'] = threshold
     record['detected'] = (record['status'] == 'ok' and record['significance'] is not None
                           and record['significance'] >= threshold)

@@ -189,8 +189,12 @@ def run_jwst_det1_custom_mask(uncal_file, output_dir, paramdict):
 def run_extract(L3_destripedir, L3_extractdir, clip_nan=5, extract_sources=False,
                 source_significance_threshold=10., source_output_dir=None,
                 grating_smoothing_um=.5, prism_smoothing_um=.5, enclosed_flux=.84,
-                cal_based_sources=True, cal_artifact_detection=True):
-    """Extract CSVs with trace_sig2 and masked non-flat (%) diagnostic headers."""
+                cal_based_sources=True, cal_artifact_detection=True, exclude_edges=False):
+    """Extract backgrounds; screen for traces anywhere in the slit by default.
+
+    exclude_edges=True restores conservative trace screening with clip_nan.
+    Extraction and non-flatness retain their existing spatial exclusions.
+    """
     from pathlib import Path
     from nirspec_ninja.fixed_slit.extraction import wrap_median_combine_level3_nirspecFS
     report = {'directory': str(Path(L3_destripedir).resolve()),
@@ -198,7 +202,8 @@ def run_extract(L3_destripedir, L3_extractdir, clip_nan=5, extract_sources=False
               'status': 'ok', 'files': [], 'reason': None}
     try:
         report['files'] = wrap_median_combine_level3_nirspecFS(
-            L3_destripedir, L3_extractdir, clip_nan=clip_nan, return_report=True, detect_traces=True)
+            L3_destripedir, L3_extractdir, clip_nan=clip_nan, return_report=True, detect_traces=True,
+            exclude_edges=exclude_edges)
         if any(item['status'] in ('failed', 'unusable') for item in report['files']):
             report['status'] = 'failed'
         elif not report['files']:
@@ -216,7 +221,7 @@ def run_extract(L3_destripedir, L3_extractdir, clip_nan=5, extract_sources=False
                 raise ValueError('source_output_dir is required when extracting sources')
             report['sources'] = wrap_extract_sources(
                 L3_destripedir, source_output_dir, source_significance_threshold,
-                clip_nan, background_reports=report['files'],
+                clip_nan, background_reports=report['files'] if exclude_edges else (),
                 grating_smoothing_um=grating_smoothing_um, prism_smoothing_um=prism_smoothing_um,
                 enclosed_flux=enclosed_flux, cal_based=cal_based_sources,
                 cal_artifact_detection=cal_artifact_detection)

@@ -20,37 +20,16 @@ Calibrated fixed-slit data, group plans, and pointing products remain under
 
 ## Cleaning existing reductions
 
-Prefer regenerating derived measurements from saved S2Ds and NOBG cubes.
-Keep all `FS_bkg_override.txt` selections, group maps, membership files, and
-calibrated FITS inputs. No Detector1, Spec2, or Spec3 rerun is needed for this
-cleanup. Existing subtracted cubes are not relocated or regenerated.
-
-1. Back up the old `FS/backgrounds/` tree. Run
-   `nirspec-rerun-leggos-gradients --root /path/to/Reduced_v3.0p`.
-   This discovers existing shared groups, copies their reviewed selection files
-   if the new files do not exist, and refits into `backgrounds/FS/<group>/`.
-   Existing new-location selections take precedence and are never overwritten.
-2. Run `python -m nirspec_ninja.pipeline.background_diagnostics --output-root
-   /path/to/Reduced_v3.0p` on one line. This measures peripheral IFU backgrounds,
-   measures missing dedicated IFU spectra from saved sky NOBG cubes, and writes
-   comparisons under `backgrounds/comparisons/`. Valid cached peripheral products
-   are reused.
-3. Inspect outputs and reports before removing old `FS/backgrounds/`, sky
-   `L3/<cube-stem>_background/`, and `background_comparison/` directories.
-   Retain `FS/background_groups.json`, `FS/background_group_map.json`, and
-   `FS/pointings/`. Legacy ungrouped FS diagnostics remain supported and should
-   not be deleted until converted to shared groups.
-
-Readers support legacy FS and dedicated-sky locations when the corresponding
-new tree is absent. Avoid maintaining two active copies with differing choices.
-Moving files alone is less reliable: JSON provenance can contain old paths, and
-FS membership/selection hashes are checked before subtraction. Refit FS products
-after any move rather than editing hashes or provenance manually.
+Use the separate [one-time migration tool](BACKGROUND_LAYOUT_MIGRATION.md).
+It previews all changes, preserves reviewed selections, backs up affected files,
+and stops for conflicting copies before applying changes. Normal processing
+uses canonical paths only and never restores archived products.
 
 ## Shared backgrounds for combined pointings
 
-`background_diagnostics` automatically pools the contributing science pointings
-recorded in `L3/combined/<grating-filter>/inputs.json`. It writes:
+`background_diagnostics` pools contributing science pointings at the shared
+family directory. Membership comes from calibrated observations and recorded
+`L3/combined_<grating-filter>_inputs.json` manifests when present. It writes:
 
 ```
 <combined-target>/backgrounds/FS/pooled/<observing-episode>/

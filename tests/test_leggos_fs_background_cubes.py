@@ -23,7 +23,7 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
             caldir.mkdir(parents=True)
             with fits.open(self.output / self.name / 'L2b/sci/test_cal.fits') as hdus:
                 hdus.writeto(caldir / f'position{index}_cal.fits')
-        sky = self.output / 'SUNBURST1SKY' / 'L3'
+        sky = self.output / 'SUNBURST1SKY/backgrounds/dedicated_IFU/SUNBURST1SKY/sky_s3d'
         sky.mkdir(parents=True)
         (sky / 'PRISM_CLEAR_smoothed_bkg.csv').write_text(
             'wavelength_um,median_bkg_MJy_sr,interpolated\n1,0.1,0\n2,0.2,0\n')
@@ -71,7 +71,7 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
             'OBSERVTN': '004', 'VISIT': '001', 'DATE-OBS': '2023-02-25',
             'EXPSTART': 60000., 'EXPEND': 60000.001})).writeto(
             caldir / 'test_cal.fits')
-        self.curve = reduced / 'FS' / 'diagnostics' / 'PRISM_CLEAR_smoothed_bkg.csv'
+        self.curve = reduced / 'backgrounds' / 'FS' / 'PRISM_CLEAR_smoothed_bkg.csv'
         self.curve.parent.mkdir(parents=True)
         self.curve.write_text('wavelength_um,median_bkg_MJy_sr,interpolated\n1,0.1,0\n2,0.2,0\n')
         self.curve.with_suffix('.json').write_text(json.dumps(dict(members=[dict(start_mjd=60000., end_mjd=60000.001)])))
@@ -146,7 +146,7 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
         caldir.mkdir(parents=True)
         with fits.open(self.output / self.name / 'L2b' / 'sci' / 'test_cal.fits') as hdus:
             hdus.writeto(caldir / 'second_cal.fits')
-        curve = second / 'FS' / 'diagnostics' / self.curve.name
+        curve = second / 'backgrounds' / 'FS' / self.curve.name
         curve.parent.mkdir(parents=True)
         curve.write_text(self.curve.read_text())
         curve.with_suffix('.json').write_text(self.curve.with_suffix('.json').read_text())
@@ -168,7 +168,7 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
                 patch.object(cli.pipeline, 'run_jwst_spec3'), \
                 contextlib.redirect_stdout(io.StringIO()):
             cli.main(args)
-        path = self.output / 'SGAS1110/L3/combined/PRISM-CLEAR/inputs.json'
+        path = self.output / 'SGAS1110/L3/combined_PRISM-CLEAR_inputs.json'
         saved = json.loads(path.read_text())
         saved['backgrounds'] = [dict(epoch='legacy-background-key')]
         path.write_text(json.dumps(saved))
@@ -293,7 +293,7 @@ class BackgroundCubeLauncherTests(unittest.TestCase):
             caldir.mkdir(parents=True)
             with fits.open(self.output / self.name / 'L2b' / 'sci' / 'test_cal.fits') as hdus:
                 hdus.writeto(caldir / f'position{index}_cal.fits')
-            curve = reduced / 'FS' / 'diagnostics' / self.curve.name
+            curve = reduced / 'backgrounds' / 'FS' / self.curve.name
             curve.parent.mkdir(parents=True)
             curve.write_text(self.curve.read_text())
             curve.with_suffix('.json').write_text(self.curve.with_suffix('.json').read_text())

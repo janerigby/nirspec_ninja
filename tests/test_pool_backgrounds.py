@@ -8,7 +8,7 @@ import pytest
 from astropy.io import fits
 
 from nirspec_ninja.subtract_background.pool_backgrounds import (
-    pool_combined_backgrounds, load_pooled_roots, write_pool, fs_measurements,
+    pool_combined_backgrounds, load_pooled_roots, write_pool, fs_measurements, subtraction_pool_directory,
 )
 from nirspec_ninja.subtract_background.fs_background import SlitPixels
 from nirspec_ninja.subtract_background.compare_backgrounds import locate_method_directories
@@ -16,7 +16,7 @@ from nirspec_ninja.subtract_background.compare_backgrounds import locate_method_
 
 def setup_sources(tmp_path):
     target = tmp_path / 'SUNBURST'
-    manifest = target / 'L3/combined/PRISM-CLEAR/inputs.json'
+    manifest = target / 'L3/combined_PRISM-CLEAR_inputs.json'
     manifest.parent.mkdir(parents=True)
     names = ['SUNBURST-POS1', 'SUNBURST-POS2', 'SUNBURST-POS3']
     manifest.write_text(json.dumps(dict(grating='PRISM', filter='CLEAR', sources=names)))
@@ -67,8 +67,31 @@ def test_pooling_episodes_measurement_weights_sampling_and_comparison_precedence
     assert located['peripheral IFU'] == roots['peripheral IFU']
     path = tmp_path / 'SUNBURST-POS1/FS/background_groups.json'
     path.write_text(path.read_text() + '\n')
+    assert load_pooled_roots(target) == roots  # Formatting is not a scientific dependency.
+    changed = json.loads(path.read_text())
+    changed['groups'][0]['pointings'][0]['end_mjd'] += .001
+    path.write_text(json.dumps(changed))
     with pytest.raises(ValueError, match='Stale pooled backgrounds'):
         load_pooled_roots(target)
+
+
+def test_pointing_builds_family_pool_once_and_ignores_unused_stale_local_index(tmp_path):
+    owner, wave = setup_sources(tmp_path)
+    pointing = tmp_path / 'SUNBURST-POS1'
+    stale = pointing / 'backgrounds/pooling.json'
+    stale.write_text(json.dumps(dict(status='building')))
+
+    def measurements(root, group, **kwargs):
+        pid = group['pointings'][0]['id']
+        return [(pid, f'{root.parent.name}/S200A1', wave, np.ones_like(wave))], [], []
+
+    with patch('nirspec_ninja.subtract_background.pool_backgrounds.fs_measurements', side_effect=measurements):
+        roots = pool_combined_backgrounds(pointing)
+    assert all(path.is_relative_to(owner) for paths in roots.values() for path in paths)
+    selected = subtraction_pool_directory(pointing / 'FS', dict(
+        background_group='local0', grating='PRISM', filter='CLEAR'))
+    assert selected == roots['FS'][0]
+    assert json.loads(stale.read_text()) == dict(status='building')
 
 
 def test_pooling_never_bridges_unmeasured_gaps_in_raw_estimates(tmp_path):
@@ -99,8 +122,7 @@ def test_cube_spanning_multiple_episodes_is_rejected_without_reusing_old_pools(t
     with patch('nirspec_ninja.subtract_background.pool_backgrounds.fs_measurements', return_value=([], [], [])):
         with pytest.raises(ValueError, match='do not pool mixed epochs'):
             pool_combined_backgrounds(target)
-    with pytest.raises(ValueError, match='Incomplete pooled backgrounds'):
-        load_pooled_roots(target)
+    assert load_pooled_roots(target) == {}  # No incomplete index was published.
 
 
 def test_fs_pooling_reuses_reviewed_whole_slit_and_trace_settings(tmp_path):
@@ -170,6 +192,9 @@ def test_dedicated_sky_slits_join_matching_episode_only(tmp_path, science, sky_n
     assert load_pooled_roots(target) == roots
     plan = sky / 'background_groups.json'
     plan.write_text(plan.read_text() + '\n')
+    changed = json.loads(plan.read_text())
+    changed['groups'][0]['pointings'][0]['end_mjd'] += .001
+    plan.write_text(json.dumps(changed))
     with pytest.raises(ValueError, match='Stale pooled'):
         load_pooled_roots(target)
 
@@ -217,5 +242,8 @@ def test_single_science_pointing_can_pool_sky_without_combined_manifest(tmp_path
     np.testing.assert_allclose(estimate['brightness'], 5.)
     plan = sky / 'FS/background_groups.json'
     plan.write_text(plan.read_text() + '\n')
+    changed = json.loads(plan.read_text())
+    changed['groups'][0]['pointings'][0]['end_mjd'] += .001
+    plan.write_text(json.dumps(changed))
     with pytest.raises(ValueError, match='Stale pooled'):
         background_directory(target / 'FS', row)

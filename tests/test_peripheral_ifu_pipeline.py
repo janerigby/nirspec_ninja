@@ -12,10 +12,24 @@ from nirspec_ninja.subtract_background.compare_backgrounds import (
 )
 from nirspec_ninja.subtract_background.peripheral_ifu import measure_cube, NoPeripheralSkyError
 from nirspec_ninja.pipeline.background_diagnostics import refresh_background_diagnostics
+from nirspec_ninja.subtract_background.pool_plan import PoolPlan
 
 
 def pair(root, noise=.01, start=1., end=2.):
+    if 'L3' in root.parts:
+        level3 = next(p for p in (root, *root.parents) if p.name == 'L3')
+        level3.mkdir(parents=True, exist_ok=True)
+        root = level3.parent/'backgrounds/dedicated_IFU'/level3.parent.name/root.relative_to(level3)
     root.mkdir(parents=True, exist_ok=True)
+    if root.parent.name == 'peripheral_IFU':
+        (root/'measurement.json').write_text(json.dumps(dict(status='ok', smoothed_csv='G235M_F170LP_smoothed_bkg.csv')))
+    if root.parent.name == 'FS' and root.parent.parent.name == 'backgrounds':
+        plan = root.parents[2]/'FS/background_groups.json'
+        plan.parent.mkdir(parents=True, exist_ok=True)
+        saved = json.loads(plan.read_text()) if plan.exists() else dict(groups=[])
+        if not any(g['id'] == root.name for g in saved['groups']):
+            saved['groups'].append(dict(id=root.name, grating='G235M', filter='F170LP', pointings=[]))
+            plan.write_text(json.dumps(saved))
     wave=np.linspace(start,end,61)
     fit=1+wave*.2
     raw=fit+noise*np.sin(np.arange(len(wave))*2)
@@ -28,7 +42,7 @@ def pair(root, noise=.01, start=1., end=2.):
 
 def test_comparison_without_dedicated_and_then_all_three(tmp_path):
     target=tmp_path/'SGAS1050'
-    fs=target/'FS/backgrounds/group1'; peripheral=target/'backgrounds/peripheral_IFU/cube'
+    fs=target/'backgrounds/FS/group1'; peripheral=target/'backgrounds/peripheral_IFU/cube'
     pair(fs,.03);pair(peripheral,.01,start=1.1)
     # Individual region estimates must not be mistaken for the pooled method.
     pair(peripheral/'regions/P1_candidate_1',99)
@@ -58,12 +72,12 @@ def test_comparison_without_dedicated_and_then_all_three(tmp_path):
 
 def test_combined_sunburst_discovers_fs_from_recorded_source_positions(tmp_path):
     target = tmp_path / 'SUNBURST'
-    manifest = target / 'L3/combined/G235M-F170LP/inputs.json'
+    manifest = target / 'L3/combined_G235M-F170LP_inputs.json'
     manifest.parent.mkdir(parents=True)
     manifest.write_text(json.dumps(dict(grating='G235M', filter='F170LP',
                                         sources=['SUNBURST-POS1', 'SUNBURST-POS2'])))
     first = tmp_path / 'SUNBURST-POS1/backgrounds/FS/group'
-    second = tmp_path / 'SUNBURST-POS2/FS/backgrounds/group'
+    second = tmp_path / 'SUNBURST-POS2/backgrounds/FS/group'
     pair(first); pair(second)
     pair(target / 'backgrounds/peripheral_IFU/cube')
     (tmp_path / 'SUNBURST1SKY/L3').mkdir(parents=True)
@@ -79,7 +93,7 @@ def test_combined_sunburst_discovers_fs_from_recorded_source_positions(tmp_path)
 
 
 def test_missing_partner_and_ambiguous_dedicated_fail(tmp_path):
-    target=tmp_path/'T';pair(target/'FS/backgrounds/group');pair(target/'backgrounds/peripheral_IFU/cube')
+    target=tmp_path/'T';pair(target/'backgrounds/FS/group');pair(target/'backgrounds/peripheral_IFU/cube')
     for name in ['T-BACKGROUND','T-SKY']:pair(tmp_path/name/'L3/cube')
     with pytest.raises(ValueError):locate_method_directories(target)
     roots=locate_method_directories(target,ifu_dir=tmp_path/'T-SKY/L3')
@@ -90,8 +104,9 @@ def test_missing_partner_and_ambiguous_dedicated_fail(tmp_path):
 def test_pipeline_refresh_calls_measurement_then_comparison(tmp_path):
     target=tmp_path/'T';(target/'L3').mkdir(parents=True)
     (target/'L3/science_NOBG_s3d.fits').touch()
-    pair(target/'FS/backgrounds/group');pair(target/'backgrounds/peripheral_IFU/cube')
-    with patch('nirspec_ninja.pipeline.background_diagnostics.measure_target') as measure, \
+    pair(target/'backgrounds/FS/group');pair(target/'backgrounds/peripheral_IFU/cube')
+    with patch('nirspec_ninja.subtract_background.pool_plan.make_pool_plan', return_value=PoolPlan(target.resolve(), {}, False)), \
+         patch('nirspec_ninja.pipeline.background_diagnostics.measure_target') as measure, \
          patch('nirspec_ninja.pipeline.background_diagnostics.compare_methods',return_value=[]) as compare:
         refresh_background_diagnostics(target,medium_smoothing_fraction=.3)
     measure.assert_called_once_with(target.resolve(),cube_dir=target.resolve()/'L3',medium_smoothing_fraction=.3)
@@ -202,16 +217,20 @@ def test_redo_all_refreshes_measurements_and_pools(tmp_path):
 def test_plots_only_preserves_fits_and_never_extracts_or_pools(tmp_path):
     from nirspec_ninja.pipeline import background_diagnostics as cli
     target = tmp_path / 'T'
-    pair(target / 'FS/backgrounds/group', .03)
+    pair(target / 'backgrounds/FS/group', .03)
     pair(target / 'backgrounds/peripheral_IFU/cube', .01)
     roots = locate_method_directories(target)
     out = target / 'backgrounds/comparisons'
     plots = compare_methods(roots, out)
+    diagnostic = target/'backgrounds/peripheral_IFU/cube/regions/saved_diagnostic.png'
+    diagnostic.parent.mkdir(parents=True)
+    diagnostic.write_bytes(plots[0].read_bytes())
     before = {p: (p.read_bytes(), p.stat().st_mtime_ns)
               for p in target.rglob('*') if p.is_file() and p.suffix != '.png'}
     for plot in plots:
         plot.unlink()
     with patch('nirspec_ninja.subtract_background.compare_backgrounds.matched_comparison_fits', side_effect=AssertionError('refitting forbidden')), \
+         patch('nirspec_ninja.subtract_background.distant_sky.replot_candidates', return_value=diagnostic), \
          patch('nirspec_ninja.subtract_background.compare_backgrounds.method_table', side_effect=AssertionError('remeasuring summary forbidden')), \
          patch('nirspec_ninja.subtract_background.fs_variants.prepare_fs_variants', side_effect=AssertionError('FS extraction forbidden')), \
          patch('nirspec_ninja.subtract_background.pool_backgrounds.pool_combined_backgrounds', side_effect=AssertionError('pooling forbidden')), \
@@ -229,10 +248,10 @@ def test_replot_missing_inputs_requires_explicit_refresh(tmp_path):
 
 
 def test_comparison_accepts_fs_groups_from_multiple_pointing_directories(tmp_path):
-    pair(tmp_path/'P1/FS/group',.01);pair(tmp_path/'P2/FS/group',.02)
+    pair(tmp_path/'P1/backgrounds/FS/group',.01);pair(tmp_path/'P2/backgrounds/FS/group',.02)
     pair(tmp_path/'backgrounds/peripheral_IFU/cube',.03)
     out=tmp_path/'plots'
-    compare_methods({'FS':[tmp_path/'P1/FS',tmp_path/'P2/FS'],
+    compare_methods({'FS':[tmp_path/'P1/backgrounds/FS',tmp_path/'P2/backgrounds/FS'],
                      'peripheral IFU':tmp_path/'backgrounds/peripheral_IFU'},out)
     with (out/'2023-02-25/G235M_F170LP_background_methods_noise_metrics.csv').open() as f:rows=list(csv.DictReader(f))
     assert len(rows)==2
@@ -244,12 +263,13 @@ def test_missing_dedicated_csv_is_measured_from_saved_cube_without_reduction(tmp
     sky=tmp_path/'T-BACKGROUND/L3';sky.mkdir(parents=True)
     cube=sky/'sky_NOBG_s3d.fits'
     fits.PrimaryHDU(header=fits.Header(dict(GRATING='G235M',FILTER='F170LP',EXPSTART=60000.,EXPEND=60000.01))).writeto(cube)
-    pair(target/'FS/backgrounds/group');pair(target/'backgrounds/peripheral_IFU/cube')
+    pair(target/'backgrounds/FS/group');pair(target/'backgrounds/peripheral_IFU/cube')
     def extract(path,**settings):
         from nirspec_ninja.subtract_background.paths import dedicated_output
         pair(dedicated_output(path))
         return {'spectrum_path':'dedicated.csv'}
-    with patch('nirspec_ninja.pipeline.background_diagnostics.measure_target'), \
+    with patch('nirspec_ninja.subtract_background.pool_plan.make_pool_plan', return_value=PoolPlan(target.resolve(), {}, False)), \
+         patch('nirspec_ninja.pipeline.background_diagnostics.measure_target'), \
          patch('nirspec_ninja.subtract_background.ifu_background.extract_background',side_effect=extract) as measured, \
          patch('nirspec_ninja.pipeline.background_diagnostics.compare_methods',return_value=[]) as compare:
         refresh_background_diagnostics(target)

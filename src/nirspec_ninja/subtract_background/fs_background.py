@@ -437,7 +437,7 @@ def cube_wavelengths(filename):
     return wave
 
 
-def load_diagnostic_background(directory, grating, filt, output_wavelength):
+def load_diagnostic_background(directory, grating, filt, output_wavelength, *, spectrum_path=None):
     """Load the reviewed black diagnostic curve; never substitute raw FS estimates."""
     import hashlib
     directory = Path(directory)
@@ -446,7 +446,7 @@ def load_diagnostic_background(directory, grating, filt, output_wavelength):
                next((p for p in [directory, *directory.parents] if p.name == 'FS'), None))
     if fs_root and (fs_root / 'background_groups.json').exists() and directory.parent not in (fs_root / 'backgrounds', fs_background_root(fs_root)):
         raise ValueError('This reduction uses shared background groups; legacy pointing/epoch curves are inactive')
-    path = Path(directory) / f'{str(grating).upper()}_{str(filt).upper()}_smoothed_bkg.csv'
+    path = Path(spectrum_path) if spectrum_path is not None else Path(directory) / f'{str(grating).upper()}_{str(filt).upper()}_smoothed_bkg.csv'
     if not path.is_file():
         raise FileNotFoundError(f'FS background requires {path}; rerun the fixed-slit diagnostics')
     if (Path(directory) / 'members.json').exists():
@@ -607,6 +607,8 @@ def write_background_header(filename, used, application=None):
     for item in used:
         source = str(item.get('source', ''))
         origins.add('IFU' if source == 'dedicated_IFU_smoothed' else
+                    'PERIPHERAL_IFU' if source == 'peripheral_IFU_smoothed' else
+                    'USER_SUPPLIED' if source == 'user_supplied_smoothed' else
                     'FS_200' if source == 'diagnostic_smoothed_FS_200' else
                     'FS_no1600' if source == 'diagnostic_smoothed_FS_no1600' else
                     'FS' if source == 'diagnostic_smoothed_FS' or not source else 'SUPPLIED')

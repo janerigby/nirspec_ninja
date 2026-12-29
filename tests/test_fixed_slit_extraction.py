@@ -8,6 +8,29 @@ from astropy.io import fits
 from nirspec_ninja.fixed_slit import extraction
 
 class ExtractionTests(unittest.TestCase):
+    def test_inclusive_screening_recovers_edge_trace_without_changing_spectrum(self):
+        wave = np.linspace(1., 5., 180)
+        y = np.arange(22)[:, None]
+        science = 2 + .6 * np.exp(-.5 * ((y - 3) / 1.2)**2) + .01 * np.sin(wave[None, :] * 6)
+        for kind in ('s2d', 'cal'):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
+                infile = Path(tmp) / f'edge_s1600a1_{kind}.fits'
+                primary = fits.PrimaryHDU(); primary.header['EXPMID'] = 60000.
+                sci = fits.ImageHDU(science, name='SCI'); sci.header['SLTNAME'] = 'S1600A1'
+                hdus = [primary, sci, fits.ImageHDU(np.full_like(science, .01), name='ERR')]
+                if kind == 'cal':
+                    hdus.append(fits.ImageHDU(np.zeros_like(science, dtype=np.uint32), name='DQ'))
+                hdus.append(fits.ImageHDU(np.broadcast_to(wave, science.shape), name='WAVELENGTH'))
+                fits.HDUList(hdus).writeto(infile)
+                old = extraction.median_combine_level3_nirspecFS2(str(infile), 'S1600A1', tmp + '/')
+                new = extraction.median_combine_level3_nirspecFS2(str(infile), 'S1600A1', tmp + '/', exclude_edges=False)
+                np.testing.assert_array_equal(old.to_numpy(), new.to_numpy())
+                self.assertEqual(old.attrs['extraction_report']['spatial_flatness'], new.attrs['extraction_report']['spatial_flatness'])
+                trace = new.attrs['extraction_report']['trace']
+                self.assertEqual(trace['excluded_rows'], [])
+                self.assertEqual(trace['center'], 3.)
+                self.assertGreater(trace['significance'], 10.)
+
     def test_sparse_visit_writes_unusable_status_not_a_trace_fit_error(self):
         wave = np.linspace(1., 5., 100)
         science = np.full((32, 100), np.nan); science[:, :25] = 2.

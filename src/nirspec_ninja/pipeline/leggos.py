@@ -17,7 +17,6 @@ from nirspec_ninja.pipeline.dataset_settings import (
 )
 import jwst
 from copy import deepcopy
-from multiprocessing import current_process
 from nirspec_ninja.pipeline.multiprocessing import preflight_crds, run_pipeline_tasks
 from nirspec_ninja.pipeline.execution import (
     apply_pipeline_parameters, check_pipeline_step_statuses, close_pipeline_result,
@@ -98,7 +97,10 @@ spec3_param_nested_dict = {
     'outlier_detection': {'skip': False, 'ifu_second_check': True},
     'cube_build': {'coord_system': 'skyalign', 'linear_wave': False},
     'extract_1d': {'skip': True},
-    'adaptive_trace_model': {'skip': False, 'maximum_cores': 'half', 'oversample': 3.0, 'save_intermediate_results': True},
+    # Using spline fitting in adaptive trace for all pixels, based on testing in Cosmic Eye
+    'adaptive_trace_model': {'skip': False, 'maximum_cores': '14', 'oversample': 3.0,
+                             'fit_threshold': 0.0, 'slope_limit': 0.0,
+                             'save_intermediate_results': True},
 }
 
 
@@ -330,6 +332,12 @@ def run_jwst_spec3(spec3, input_file, fs_background_context=None, ifu_background
     """Build cubes, then measure dedicated sky or apply saved FS backgrounds."""
     if ifu_background_context is not None and fs_background_context is not None:
         raise ValueError('Dedicated IFU sky measurement requires unsubtracted cubes')
+    if ifu_background_context is not None:
+        # Retain spatial oversampling, using only linear interpolation for sky.
+        # Infinite cuts prevent fitting and selecting any spline pixels.
+        spec3.adaptive_trace_model.fit_threshold = float('inf')
+        spec3.adaptive_trace_model.slope_limit = float('inf')
+        spec3.adaptive_trace_model.psf_optimal = False
     from nirspec_ninja.pipeline.epoch_cubes import ensure_epoch_cubes
     from nirspec_ninja.subtract_background.fs_background import clone_spec3_parameters
     epoch_parameters = clone_spec3_parameters(spec3)
@@ -337,6 +345,8 @@ def run_jwst_spec3(spec3, input_file, fs_background_context=None, ifu_background
         from nirspec_ninja.pipeline.epoch_background import run_epoch_background
         result = run_epoch_background(spec3, input_file, fs_background_context)
         ensure_epoch_cubes(spec3, input_file, epoch_parameters)
+        from nirspec_ninja.diagnostics.adaptive_trace import generate_trace_diagnostics
+        generate_trace_diagnostics(spec3.output_dir)
         return result
     if fs_background_context is not None:
         # Save pristine step settings before Spec3 changes step output options.
@@ -349,6 +359,8 @@ def run_jwst_spec3(spec3, input_file, fs_background_context=None, ifu_background
     finally:
         close_pipeline_result(result)
     measurement_cubes = ensure_epoch_cubes(spec3, input_file, epoch_parameters)
+    from nirspec_ninja.diagnostics.adaptive_trace import generate_trace_diagnostics
+    generate_trace_diagnostics(spec3.output_dir)
     if ifu_background_context is not None:
         from nirspec_ninja.subtract_background.ifu_background import extract_background
         association = json.loads(Path(input_file).read_text())
@@ -625,11 +637,9 @@ def run_fixed_slit_pipeline(target, output_path, rate_files, cores2use=4,
 # Set up CRDS path and server environment variables
 os.environ["CRDS_PATH"] = os.path.join(dir_calib, "crds_cache/jwst_ops")
 os.environ["CRDS_SERVER_URL"] = "https://jwst-crds.stsci.edu"
-# Let CRDS select the build context associated with the installed JWST version.
-# Only the parent clears a possibly stale shell setting. Pool workers retain
-# the literal context selected dynamically by preflight_crds().
-if current_process().name == 'MainProcess':
-    os.environ.pop("CRDS_CONTEXT", None)
+# Keep LEGGOS reductions on the selected calibration context. Preserve explicit
+# shell settings and the literal context inherited by spawned workers.
+os.environ.setdefault("CRDS_CONTEXT", "jwst_1584.pmap")
 
 import zipfile
 import urllib.request
@@ -758,11 +768,11 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
         raise ValueError(f'Unknown FS background gap policy: {fs_background_gap_policy}')
     selected_background_source = ('FS'
                                   if str(background_source).lower() == 'auto' else background_source)
-    use_dedicated_background = str(selected_background_source).upper() == 'IFU'
+    use_measured_ifu_background = str(selected_background_source).upper() in ('IFU', 'DEDICATED_IFU', 'PERIPHERAL_IFU')
     fs_background_method = {'fs_no1600': 'FS_no1600', 'fs_200': 'FS_200'}.get(
         str(selected_background_source).casefold(), 'FS')
     expected_bgsub, fs_bgsub = resolve_background_selection(
-        run_bgsub, runfs_background, 'FS' if use_dedicated_background else selected_background_source)
+        run_bgsub, runfs_background, 'FS' if use_measured_ifu_background else selected_background_source)
     if background_provider is not None:
         if not callable(background_provider):
             raise ValueError('background_provider must be callable')
@@ -770,7 +780,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
             expected_bgsub, fs_bgsub = False, True
     if fs_bgsub and run_bgsub:
         print('Using supplied epoch background spectra.' if background_provider is not None else
-              'Using saved smoothed FS background instead of expected-background subtraction.')
+              'Using saved smoothed FS background.')
     run_bgsub, runfs_background = expected_bgsub, fs_bgsub
     if runfs_extract:
         load_fixed_slit_extractor()
@@ -816,7 +826,10 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
         if head['BKGDTARG'] == False: ifu += 1
         elif head['BKGDTARG'] == True: sky += 1
 
-    print(f'Number of IFU: {ifu}, Number of sky: {sky}')
+    if reuse_calibrated:
+        print(f'Reusing calibrated IFU data from {caldir}; raw IFU/sky exposure counts were not evaluated.')
+    else:
+        print(f'Number of IFU: {ifu}, Number of sky: {sky}')
 
 
     # checking that the file system is in place for these data
@@ -978,7 +991,7 @@ def run_pipeline(target, rundet1=True, runspec2=True, runspec3=True, runspec3_PR
         from nirspec_ninja.pipeline.fs_background_groups import plan_background_epochs
         epoch_rows = plan_background_epochs(sorted(product_caldir.glob('*_cal.fits')),
                                             Path(output_path) / 'FS', epoch_assignments)
-        diagnostic_dir = Path(output_path) / 'FS' / 'diagnostics'
+        diagnostic_dir = Path(output_path) / 'backgrounds' / 'FS'
         if background_provider is None:
             if fs_background_method in ('FS_no1600', 'FS_200'):
                 from nirspec_ninja.subtract_background.fs_variants import prepare_fs_variants

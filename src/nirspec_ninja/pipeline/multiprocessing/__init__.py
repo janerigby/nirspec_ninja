@@ -36,11 +36,11 @@ def preflight_crds(input_files, stage_name):
         import crds
         from crds.client import api as crds_api
 
-        context = crds.get_default_context('jwst')
+        context = os.environ.get('CRDS_CONTEXT') or crds.get_default_context('jwst')
         print(f'CRDS preflight: caching mapping closure for {context}')
         crds_api.dump_mappings(context)
 
-        # Spawned workers inherit the automatically selected literal context
+        # Spawned workers inherit the selected literal context
         # and do not repeat context resolution or race to cache mappings.
         os.environ['CRDS_CONTEXT'] = context
         _crds_preflight_context = context

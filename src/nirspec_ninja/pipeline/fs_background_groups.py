@@ -61,7 +61,7 @@ def plan_background_groups(records, target, assignments=None):
 
 
 def prepare_background_groups(fs_root, records, target):
-    """Migrate selections once, preserve products, and publish explicit membership."""
+    """Publish group membership, preserving reviewed canonical selections."""
     root = Path(fs_root)
     mapping_file = root / 'background_group_map.json'
     assignments = json.loads(mapping_file.read_text()) if mapping_file.exists() else None
@@ -69,64 +69,28 @@ def prepare_background_groups(fs_root, records, target):
     manifest = root / 'background_groups.json'
     plan = dict(schema_version=1, groups=groups,
                 background_map_sha256=digest(mapping_file) if mapping_file.exists() else None)
+    existing_plan = manifest.exists()
     if manifest.exists() and json.loads(manifest.read_text()) != plan:
         raise ValueError(f'Background membership changed in {manifest}; archive backgrounds/FS '
                          'and background_groups.json before regrouping (keep FS/L2b and pointings)')
-    migrated = set()
     for group in groups:
         destination = fs_background_root(root) / group['id']
         destination.mkdir(parents=True, exist_ok=True)
         selection = destination / 'FS_bkg_override.txt'
-        migrations = []
-        legacy_selection = root / 'backgrounds' / group['id'] / 'FS_bkg_override.txt'
-        if not selection.exists() and legacy_selection.is_file():
-            selection.write_bytes(legacy_selection.read_bytes())
         if not selection.exists():
-            rows = []
-            for record in group['pointings']:
-                local = root / 'pointings' / record['id'] / 'diagnostics' / 'FS_bkg_override.txt'
-                shared = root / 'diagnostics' / 'FS_bkg_override.txt'
-                # Archived selections remain usable if migration was interrupted.
-                candidates = [local, local.with_suffix('.txt.migrated'), shared,
-                              shared.with_suffix('.txt.migrated')]
-                source = next((p for p in candidates if p.is_file()), None)
-                if source:
-                    marks, _ = diag.read_bkg_override(source, root.parent.name,
-                        group['grating'], fallback_target=target)
-                    values = [(-1 if marks.get(s) == -1 else int(marks.get(s) is True))
-                              for s in diag.GRADIENT_SLITS]
-                    migrations.append(dict(pointing_id=record['id'], source=str(source), sha256=digest(source)))
-                    if source.suffix != '.migrated':
-                        migrated.add(source)
-                else:
-                    values = [1] * len(diag.GRADIENT_SLITS)
-                rows.append(record['id'] + ' ' + ' '.join(map(str, values)))
+            if existing_plan:
+                raise FileNotFoundError(f'Missing canonical reviewed selection: {selection}; '
+                                        'run migrate_background_layout before preparing existing reductions')
+            rows = [r['id'] + ' ' + ' '.join(['1'] * len(diag.GRADIENT_SLITS)) for r in group['pointings']]
             selection.write_text('# 1: mask sources; 0: exclude; -1: whole valid slit.\n'
                 '# One independent background measurement per pointing/slit.\n'
                 'pointing_id ' + ' '.join(diag.GRADIENT_SLITS) + '\n' + '\n'.join(rows) + '\n')
-            (destination / 'selection_migration.json').write_text(json.dumps(migrations, indent=2) + '\n')
         (destination / 'members.json').write_text(json.dumps(group, indent=2) + '\n')
         for record in group['pointings']:
             pointing_root = root / 'pointings' / record['id']
             (pointing_root / 'background_group.json').write_text(json.dumps(dict(
                 background_group_id=group['id'], directory=f'backgrounds/FS/{group["id"]}',
                 selection=f'backgrounds/FS/{group["id"]}/FS_bkg_override.txt'), indent=2) + '\n')
-    # All selections are copied before retiring the previous active tables.
-    for path in migrated:
-        backup = path.with_suffix('.txt.migrated')
-        if backup.exists():
-            if backup.read_bytes() != path.read_bytes():
-                backup = path.with_name(path.name + '.' + digest(path)[:12] + '.migrated')
-        if not backup.exists():
-            path.rename(backup)
-        elif backup.read_bytes() == path.read_bytes():
-            path.unlink()  # Identical recoverable copy already exists.
-    for directory in [root / 'diagnostics', *(root / 'pointings' / r['id'] / 'diagnostics' for r in records)]:
-        if directory.exists():
-            (directory / 'BACKGROUND_PRODUCTS_MOVED.txt').write_text(
-                'Background selection and final fits now live under backgrounds/FS/.\n'
-                'See FS/background_groups.json and each pointing/background_group.json.\n'
-                'Older plots/curves here are retained as legacy products, not used for subtraction.\n')
     manifest.write_text(json.dumps(plan, indent=2) + '\n')
     return groups
 
@@ -161,10 +125,7 @@ def fit_background_group(fs_root, group, *, detect_traces=True, jbt_background=T
     """Measure every pointing/slit once; pool selected measurements before fitting."""
     root = Path(fs_root)
     destination = fs_background_root(root) / group['id']
-    legacy_selection = root / 'backgrounds' / group['id'] / 'FS_bkg_override.txt'
     destination.mkdir(parents=True, exist_ok=True)
-    if not (destination / 'FS_bkg_override.txt').exists() and legacy_selection.is_file():
-        (destination / 'FS_bkg_override.txt').write_bytes(legacy_selection.read_bytes())
     members = destination / 'members.json'
     if not members.exists():
         members.write_text(json.dumps(group, indent=2) + '\n')
@@ -388,13 +349,24 @@ def build_background_groups(fs_root, records, target, **settings):
     return groups
 
 
-def load_background_plan(fs_root):
+def load_background_plan(fs_root, *, config=None):
     root = Path(fs_root)
     plan = json.loads((root / 'background_groups.json').read_text())
     mapping = root / 'background_group_map.json'
     current = digest(mapping) if mapping.exists() else None
     if plan.get('background_map_sha256') != current:
-        raise ValueError('Background group map changed; rebuild group membership and refit backgrounds')
+        selected = [g for g in plan['groups'] if (g['grating'], g['filter']) == config] if config else []
+        unchanged = False
+        if selected:
+            records = [r for group in selected for r in group['pointings']]
+            assignments = json.loads(mapping.read_text()) if mapping.exists() else {}
+            assignments = {r['id']: assignments[r['id']] for r in records if r['id'] in assignments}
+            expected = plan_background_groups(records, selected[0]['target'], assignments)
+            unchanged = sorted(expected, key=lambda g: g['id']) == sorted(selected, key=lambda g: g['id'])
+        if not unchanged:
+            raise ValueError('Background group map changed; rebuild group membership and refit backgrounds')
+    if config:
+        plan = dict(plan, groups=[g for g in plan['groups'] if (g['grating'], g['filter']) == config])
     return plan
 
 
@@ -407,7 +379,11 @@ def assign_background_groups(rows, fs_root):
     manifest = Path(fs_root) / 'background_groups.json'
     if not manifest.exists():
         return rows
-    groups = load_background_plan(fs_root)['groups']
+    if not rows:
+        load_background_plan(fs_root)
+        return []
+    configurations = {(r['grating'], r['filter']) for r in rows}
+    groups = [g for config in sorted(configurations) for g in load_background_plan(fs_root, config=config)['groups']]
     lookup = {}
     for group in groups:
         for pointing in group['pointings']:

@@ -91,3 +91,85 @@ their Spec2 calibration if explicitly requested.
 The new routing and configuration have offline tests. Actual WAZ/Sunburst
 reduction quality, including masks for their grating/filter combinations on both
 detectors, still needs inspection on real exposures.
+
+## Dedicated sky fixed slits: initial setup when needed
+
+FS subtraction for Sunburst and J1241+2219/WAZ includes eligible selected fixed
+slits from their dedicated sky observations. Science-only FS comparison pools
+exclude those sky slits. Dedicated IFU subtraction uses the sky pointing's IFU
+spectrum. Peripheral subtraction uses the science pointing's own epoch-matched
+peripheral measurement; comparison pools may combine science-pointing estimates.
+
+Sunburst uses `SUNBURST1SKY`; J1241+2219/WAZ uses its unambiguous same-family
+SKY/BKG/BACKGROUND sibling. Each sky pointing needs its own FS calibration,
+pointing S2Ds and reviewed `backgrounds/FS/<group>/FS_bkg_override.txt` choices.
+These are upstream inputs, not work to repeat after every pool update.
+
+Set `REDUCED_ROOT` to your reduction directory. If those sky FS products
+have not yet been built, use the existing sky RATEs:
+
+```tcsh
+python -u -m nirspec_ninja.pipeline.leggos_fs \
+  --output-root "$REDUCED_ROOT" \
+  --pids 02555 02566 --sky-only
+```
+
+Review the sky FS choices. If the CALs and pointing S2Ds already exist, add
+`--backgrounds-only` to refit without repeating Spec2, Spec3 or source extraction.
+Then run [background preparation](PREPARE_BACKGROUNDS.md). Missing reviewed sky FS inputs are
+reported rather than replaced with a science-only subtraction curve.
+
+Sky members must have the same grating/filter and lie within the allowed
+two-day science-epoch window. Sky cannot bridge separate science epochs.
+Each selected pointing/slit has equal weight, with smoothing after pooling.
+Shared pools live at the family directory under `backgrounds/FS/pooled/`,
+`backgrounds/FS_no1600/pooled/` or `backgrounds/FS_200/pooled/`.
+
+## Example: both pointings in PID09359
+
+**No PID argument is needed when the input path identifies the program.**
+Point `--input-root` directly to `PID09359`. Alternatively, supply the parent
+directory and use `--pids 09359` to select only that program.
+
+After completing the environment and reference-cache setup in [steps 1–3 of the LEGGOS guide](../REDUCE_LEGGOS_NIRSPEC.md#1-install-the-stsci-jwst-pipeline-currently-v300),
+use your existing raw data:
+
+```tcsh
+setenv RAW_ROOT "/Volumes/Rawdata/Raw_LEGGOS/PID09359"
+# Choose a writable destination for this program's calibrated products:
+setenv REDUCED_ROOT "$HOME/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p_PID09359"
+mkdir -p "$REDUCED_ROOT"
+
+# Preview the inputs and output destinations:
+python -m nirspec_ninja.pipeline.leggos_targets \
+  --input-root "$RAW_ROOT" --output-root "$REDUCED_ROOT" \
+  --skip-background-subtraction --dry-run
+
+# Run the initial reduction:
+python -u -m nirspec_ninja.pipeline.leggos_targets \
+  --input-root "$RAW_ROOT" --output-root "$REDUCED_ROOT" \
+  --cores 6 --skip-background-subtraction
+```
+
+With no `--targets` filter, this selects every immediate subdirectory of
+`PID09359` containing `*_uncal.fits` files (searched recursively). If the two
+pointings occupy separate raw directories, both are reduced separately, with
+their existing directory names directly under `REDUCED_ROOT`. Check that the
+preview lists the two expected directories. If both pointings are inside one
+raw target directory, it is one target job; fixed-slit placement grouping happens
+within that reduction. New target names do not require a code change.
+
+Follow [steps 7–9 of the LEGGOS guide](../REDUCE_LEGGOS_NIRSPEC.md#7-make-finder-charts-to-identify-contaminated-fixed-slits) using the same `REDUCED_ROOT` to inspect the slit selections
+and refit the backgrounds. Prepare and validate the isolated reduction root,
+then subtract backgrounds for this program:
+
+```tcsh
+python -u -m nirspec_ninja.pipeline.prepare_backgrounds \
+  --output-root "$REDUCED_ROOT"
+python -u -m nirspec_ninja.pipeline.background_subtract_IFUcubes \
+  --output-root "$REDUCED_ROOT" --pids 09359
+```
+
+The cube launcher reads existing calibrated products; it does not need
+`--input-root` or `--skip-background-subtraction`.
+

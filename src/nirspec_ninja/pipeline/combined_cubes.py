@@ -92,11 +92,11 @@ def build_combined_cubes(args, jobs):
     if len({Path(f).name for f in files}) != len(files):
         raise ValueError('Duplicate CAL filenames across selected pointings')
     grating, filt = next(iter(configurations))
-    output = args.output_root / target / 'L3' / 'combined' / f'{grating}-{filt}'
+    output = args.output_root / target / 'L3'
     print(f'Combined cube output: {output}; {len(files)} CALs from {len(sources)} pointings', flush=True)
     manifest = dict(target=target, grating=grating, filter=filt, sources=sources,
                     files=files, backgrounds=rows, cube_resolutions=args.cube_resolutions)
-    manifest_path = output / 'inputs.json'
+    manifest_path = output / f'combined_{grating}-{filt}_inputs.json'
     if manifest_path.exists() and not args.rebuild_nobg:
         previous = json.loads(manifest_path.read_text())
         # NOBG depends on the science inputs and cube settings, not on the
@@ -118,7 +118,7 @@ def build_combined_cubes(args, jobs):
 
     provider.science_epochs = selected_provider.science_epochs
 
-    offset = pipeline.make_offset_file(target, files, str(output / 'offsets.asdf'))
+    offset = pipeline.make_offset_file(target, files, str(output / f'combined_{grating}-{filt}_offsets.asdf'))
     for resolution in args.cube_resolutions:
         # stpipe treats a trailing decimal as a filename extension and strips
         # it when forming output paths. Keep the scale in the basename.
@@ -137,7 +137,7 @@ def build_combined_cubes(args, jobs):
         pipeline.apply_pipeline_parameters(spec3, parameters)
         pipeline.run_jwst_spec3(spec3, str(association), fs_background_context=dict(
             epoch_rows=rows, background_provider=provider, fs_root=output,
-            background_dir=output / 'background', target=target,
+            background_dir=output / f'background_{grating}-{filt}', target=target,
             gap_policy=args.gap_policy, rebuild_nobg=args.rebuild_nobg,
             output_tag=f'BGSUB_{source}' if source in ('FS_no1600', 'FS_200') else 'BGSUB'))
 
@@ -159,7 +159,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument('--output-root', type=Path, default=Path(pipeline.dir_outputdata))
     parser.add_argument('--targets', nargs='+', required=True)
-    parser.add_argument('--background-source', choices=['auto', 'FS', 'FS_no1600', 'FS_200', 'IFU'], default='auto')
+    parser.add_argument('--background-source', choices=['auto', 'FS', 'FS_no1600', 'FS_200', 'DEDICATED_IFU', 'PERIPHERAL_IFU', 'IFU'], default='auto')
     parser.add_argument('--dedicated-background-dir', type=Path)
     parser.add_argument('--cube-resolutions', nargs='+', type=float, default=[0.1])
     parser.add_argument('--grating', type=str.upper)

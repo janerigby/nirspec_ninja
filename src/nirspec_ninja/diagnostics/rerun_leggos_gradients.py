@@ -13,8 +13,7 @@ def group_for_job(directory):
     member_file = directory / 'members.json'
     if member_file.is_file():
         return json.loads(member_file.read_text())
-    if directory.parent.name != 'backgrounds' and not (
-            directory.parent.name == 'FS' and directory.parent.parent.name == 'backgrounds'):
+    if not (directory.parent.name == 'FS' and directory.parent.parent.name == 'backgrounds'):
         return None
     manifest = fs_root_for_group(directory) / 'background_groups.json'
     if manifest.is_file():
@@ -24,51 +23,28 @@ def group_for_job(directory):
 
 
 def discover_jobs(root):
-    """Infer product target names, preserving separate target/position folders."""
+    """Use active target plans and native FS inputs, never archived trees."""
     jobs = []
-    canonical = list(root.glob('**/backgrounds/FS/*/members.json'))
-    legacy = [p for p in root.glob('**/FS/backgrounds/*/members.json')
-              if not (p.parents[3] / 'backgrounds' / 'FS' / p.parent.name).exists()]
-    for member_file in sorted(canonical + legacy):
-        group = json.loads(member_file.read_text())
-        jobs.append((member_file.parent, group['target']))
-    # A saved plan still defines jobs if measurement directories were removed
-    # or a previous migration stopped before publishing members.json.
-    known = {(fs_root_for_group(directory), directory.name) for directory, _ in jobs}
-    for manifest in sorted(root.glob('**/FS/background_groups.json')):
+    planned = set()
+    for manifest in sorted(root.glob('*/FS/background_groups.json')):
+        planned.add(manifest.parent)
         for group in json.loads(manifest.read_text())['groups']:
-            key = (manifest.parent, group['id'])
-            if key in known:
-                continue
-            directory = fs_background_root(manifest.parent) / group['id']
-            legacy_directory = manifest.parent / 'backgrounds' / group['id']
-            if not (directory / 'FS_bkg_override.txt').is_file() and (legacy_directory / 'FS_bkg_override.txt').is_file():
-                directory = legacy_directory
-            jobs.append((directory, group['target']))
-            known.add(key)
-    candidates = (set(root.glob('**/FS/L3')) | set(root.glob('**/FS/????-??-??/L3')) |
-                  set(root.glob('**/FS/pointings/*/L3')))
-    for l3 in sorted(candidates):
-        fs_root = next((p for p in l3.parents if p.name == 'FS'), None)
-        if fs_root and (fs_root / 'background_groups.json').exists():
+            jobs.append((fs_background_root(manifest.parent) / group['id'], group['target']))
+    for l3 in sorted(root.glob('*/FS/L3')):
+        if l3.parent in planned:
             continue
-        if (l3.parent / 'pointing_groups.json').exists() or (l3.parent / 'pointings').is_dir():
-            continue  # Legacy combined products must not re-enter diagnostics.
         names = {p.name.removeprefix('Level3_').split('_FS_', 1)[0]
                  for p in l3.glob('Level3_*_FS_*_s2d.fits')}
-        if not names:
-            continue
-        if len(names) != 1:
+        if len(names) > 1:
             raise ValueError(f'Ambiguous product targets in {l3}: {sorted(names)}')
-        jobs.append((l3.parent, names.pop()))
+        if names:
+            jobs.append((l3.parent, names.pop()))
     return jobs
 
 
 def reduced_name(fs):
     if fs.parent.name == 'FS' and fs.parent.parent.name == 'backgrounds':
         return fs.parents[2].name
-    if fs.parent.name in ('pointings', 'backgrounds'):
-        return fs.parent.parent.parent.name
     return fs.parent.name if fs.name == 'FS' else fs.parent.parent.name
 
 
@@ -107,7 +83,7 @@ def main(argv=None):
     for fs, target in jobs:
         group = group_for_job(fs)
         is_group = group is not None
-        destination = (fs_background_root(fs_root_for_group(fs)) / fs.name if is_group else fs / 'diagnostics')
+        destination = (fs_background_root(fs_root_for_group(fs)) / fs.name if is_group else fs_background_root(fs))
         print(f'{reduced_name(fs)} (product target {target}) -> {destination}', flush=True)
         if args.dry_run:
             continue

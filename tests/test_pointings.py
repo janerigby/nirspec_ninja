@@ -36,6 +36,21 @@ def exposures(root):
 
 
 class PointingTests(unittest.TestCase):
+    def test_record_times_cover_both_cal_detectors_instead_of_rate_attitude(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rates, cals = exposures(Path(tmp))
+            for path in rates + cals:
+                with fits.open(path, mode='update') as hdus:
+                    h = hdus[0].header
+                    h['EXPSTART'] = 60338.6
+                    h['EXPEND'] = 60338.7
+                    if path in cals and '_nrs2_' in path.name:
+                        h['EXPSTART'] -= 2.24 / 86400
+                        h['EXPEND'] += 1. / 86400
+            for record in pointings.plan_pointings(cals, attitude_files=rates):
+                self.assertAlmostEqual(record['start_mjd'], 60338.6 - 2.24 / 86400)
+                self.assertAlmostEqual(record['end_mjd'], 60338.7 + 1. / 86400)
+
     def test_time_gap_over_two_days_splits_but_midnight_and_two_days_do_not(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

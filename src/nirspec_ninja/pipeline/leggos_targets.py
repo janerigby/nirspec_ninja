@@ -60,7 +60,7 @@ def main(argv=None):
     parser.add_argument('--skip-background-subtraction', '--prepare-only',
                         dest='skip_background_subtraction', action='store_true',
                         help='Run calibration, cubes and fixed-slit diagnostics without applying background subtraction (--prepare-only is a legacy alias)')
-    parser.add_argument('--background-source', choices=['auto', 'FS', 'FS_no1600', 'FS_200', 'IFU', 'expected'], default='auto',
+    parser.add_argument('--background-source', choices=['auto', 'FS', 'FS_no1600', 'FS_200', 'DEDICATED_IFU', 'PERIPHERAL_IFU', 'IFU', 'expected'], default='auto',
                         help='auto prefers contemporaneous dedicated IFU sky, otherwise reviewed FS pools; epochs split at gaps >2 days')
     parser.add_argument('--dedicated-background-dir', type=Path)
     parser.add_argument('--combine-pointings', action=argparse.BooleanOptionalAction, default=True,

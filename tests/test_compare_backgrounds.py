@@ -1,6 +1,7 @@
 """CSV discovery and FS/IFU comparison on independent wavelength grids."""
 from pathlib import Path
 import csv
+import json
 import tempfile
 import unittest
 
@@ -68,12 +69,12 @@ class BackgroundComparisonTests(unittest.TestCase):
 
     def test_discovery_prefers_shared_fs_and_finds_sibling_sky(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             science = root / 'J1241+2219-A'
-            fs = science / 'FS/backgrounds'
+            fs = science / 'backgrounds/FS'
             fs.mkdir(parents=True)
-            (science / 'FS/diagnostics').mkdir()
-            sky = root / 'J1241+2219-BACKGROUND/L3'
+            (science / 'FS/diagnostics').mkdir(parents=True)
+            sky = root / 'J1241+2219-BACKGROUND/backgrounds/dedicated_IFU'
             sky.mkdir(parents=True)
             self.assertEqual(locate_directories(science), (fs, sky))
             (root / 'J1241+2219-SKY').mkdir()
@@ -83,28 +84,33 @@ class BackgroundComparisonTests(unittest.TestCase):
 
     def test_background_pointing_uses_own_fs_and_l3(self):
         with tempfile.TemporaryDirectory() as directory:
-            target = Path(directory) / 'J1241+2219-BACKGROUND'
-            (target / 'FS/diagnostics').mkdir(parents=True)
+            target = Path(directory).resolve() / 'J1241+2219-BACKGROUND'
+            (target / 'backgrounds/FS').mkdir(parents=True)
             (target / 'L3').mkdir()
-            self.assertEqual(locate_directories(target), (target / 'FS/diagnostics', target / 'L3'))
+            (target / 'backgrounds/dedicated_IFU').mkdir()
+            self.assertEqual(locate_directories(target), (target / 'backgrounds/FS', target / 'backgrounds/dedicated_IFU'))
 
     def test_sunburst_numbered_sky_uses_own_directories(self):
         with tempfile.TemporaryDirectory() as directory:
-            target = Path(directory) / 'SUNBURST1SKY'
-            (target / 'FS/backgrounds').mkdir(parents=True)
+            target = Path(directory).resolve() / 'SUNBURST1SKY'
+            (target / 'backgrounds/FS').mkdir(parents=True)
             (target / 'L3').mkdir()
-            self.assertEqual(locate_directories(target), (target / 'FS/backgrounds', target / 'L3'))
-            science = Path(directory) / 'SUNBURST1'
-            (science / 'FS/diagnostics').mkdir(parents=True)
-            self.assertEqual(locate_directories(science), (science / 'FS/diagnostics', target / 'L3'))
+            (target / 'backgrounds/dedicated_IFU').mkdir()
+            self.assertEqual(locate_directories(target), (target / 'backgrounds/FS', target / 'backgrounds/dedicated_IFU'))
+            science = Path(directory).resolve() / 'SUNBURST1'
+            (science / 'backgrounds/FS').mkdir(parents=True)
+            self.assertEqual(locate_directories(science), (science / 'backgrounds/FS', target / 'backgrounds/dedicated_IFU'))
 
     def test_plot_with_two_fs_groups_and_independent_ifu_grid(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            fs, ifu = root / 'FS', root / 'IFU'
+            root = Path(directory).resolve()
+            fs, ifu = root / 'target/backgrounds/FS', root / 'sky/backgrounds/dedicated_IFU'
+            manifest = root / 'target/FS/background_groups.json'
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text(json.dumps(dict(groups=[dict(id='group1'), dict(id='group2')])))
             write_pair(fs / 'group1', [1., 2., 3.])
             write_pair(fs / 'group2', [1.1, 2.1, 3.1])
-            write_pair(ifu / 'cube_background', [1.2, 1.8, 2.4, 3.])
+            write_pair(ifu / 'sky/cube_background', [1.2, 1.8, 2.4, 3.])
             outputs = compare_backgrounds(fs, ifu, root / 'plots')
             self.assertEqual(len(outputs), 1)
             self.assertEqual(outputs[0].read_bytes()[:8], b'\x89PNG\r\n\x1a\n')
@@ -112,12 +118,12 @@ class BackgroundComparisonTests(unittest.TestCase):
                 rows = list(csv.DictReader(handle))
             self.assertEqual(len(rows), 2)  # Each FS group is compared separately.
             self.assertIn('robust_scatter_fs_over_ifu', rows[0])
-            _, _, flags = read_spectrum(ifu / 'cube_background/G235M_F170LP_smoothed_bkg.csv')
+            _, _, flags = read_spectrum(ifu / 'sky/cube_background/G235M_F170LP_smoothed_bkg.csv')
             np.testing.assert_array_equal(flags, [False, True, False, False])
 
     def test_missing_pair_fails(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             write_pair(root, [1., 2., 3.])
             (root / 'G235M_F170LP_median_bkg.csv').unlink()
             with self.assertRaisesRegex(ValueError, 'Missing raw/smoothed'):

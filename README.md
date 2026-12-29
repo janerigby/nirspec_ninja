@@ -15,7 +15,8 @@ nirspec_ninja/
 ├── <a href="src/nirspec_ninja/archive/README.md">archive/</a>                 Query and download large datasets
 ├── <a href="src/nirspec_ninja/finder/README.md">finder/</a>                  Make NIRSpec aperture finder charts│
 ├── <a href="src/nirspec_ninja/pipeline/README.md">pipeline/</a>                Aggressively parallelize JWST reductions
-│   └── <a href="src/nirspec_ninja/pipeline/patches/README.md">patches/</a>                fixes for pipeline bugs
+│   ├── <a href="src/nirspec_ninja/pipeline/patches/README.md">patches/</a>                fixes for pipeline bugs
+│   └── <a href="src/nirspec_ninja/pipeline/cleanup/README.md">cleanup/</a>                Preview and remove selected reduction intermediates
 ├── <a href="src/nirspec_ninja/masks/README.md">masks/</a>                   Mask illuminated detector pixels for 1/f correction
 ├── <a href="src/nirspec_ninja/artifacts/README.md">artifacts/</a>               Detect MSA short glow and column artifacts
 ├── <a href="src/nirspec_ninja/subtract_background/README.md">subtract_background/</a>     Use FS to estimate & subtract sky background│                            Use fixed-slit measurements of the sky

@@ -3,7 +3,21 @@
 These tools run the JWST pipeline on many NIRSpec exposures. The fixed-slit notebook and LEGGOS
 script use shared helpers while keeping their own reduction settings.
 
+## Cleanup
+
+[Diagnosing the adaptive trace method](../diagnostics/DIAGNOSING_ADAPTIVE_TRACE_METHOD.md)
+explains the adaptive trace plots using Cosmic Eye slice 11, before deciding
+whether the intermediate FITS files can be discarded.
+
+[Pipeline cleanup routines](cleanup/README.md) preview and remove selected intermediate products after their diagnostic purpose is complete or the reduction is validated.
+
 ## Choose a workflow
+
+For existing reductions, use [Prepare backgrounds for subtraction](../../../docs/PREPARE_BACKGROUNDS.md)
+to update each shared pool once and obtain a complete readiness report. It
+generates available method comparisons by default, preserves reviewed choices,
+and separates plotting failures from
+subtraction blockers.
 
 The full-target launcher automatically adds all-pointings cubes for shared
 grating/filter configurations after science reduction. Use
@@ -20,7 +34,7 @@ python -u -m nirspec_ninja.pipeline.combined_cubes \
   --background-source IFU
 ```
 
-Outputs are under `SUNBURST/L3/combined/<GRATING>-<FILTER>/`, at 0.1 arcsec
+Outputs are under `SUNBURST/L3/`, at 0.1 arcsec
 by default. The first run builds each missing NOBG mosaic once, then applies
 the validated same-epoch sky. Mixed epochs require separate backgrounds applied
 to CAL exposures before resampling. Later runs reuse
@@ -67,101 +81,194 @@ before applying subtraction. See the [background selection guide](../../../docs/
 See [installation and notebook setup](../../../INSTALL.md) before running.
 Set worker counts and scientific parameters in the workflow you use.
 
-## Extract LEGGOS fixed-slit sources
+## LEGGOS pointing and background groups
 
-Discrete-source extraction is enabled by default in `leggos.run_pipeline`
-(`runfs_sources=True`) and the `nirspec-leggos-targets` workflow. Disable it
-with `runfs_sources=False` in Python or `--no-fs-sources` in the target launcher.
-The dedicated IFU background-cube launcher keeps this stage disabled.
+FS placement grouping uses the same geometry and complete-link clustering as the
+finder: default `auto`, with no pair of IFU/fixed-slit centers more than 1 arcsec
+apart. Large moves and roll changes separate; nearby dithers stay together.
+Visits, named targets and grating/filter configurations remain separate.
+A gap strictly greater than two days between consecutive exposure intervals
+forces a new pointing, even for identical placements and in `visit` mode.
+Crossing midnight alone does not split a pointing. Precise EXPSTART/EXPEND
+timing is preferred, with DATE-OBS/TIME-OBS as the fallback.
+`--pointing-grouping auto|visit|exposure` and `--pointing-separation ARCSEC` are
+available on the target launcher and standalone source command; Python callers
+use `pointing_grouping` and `pointing_separation` on `run_pipeline` or
+`run_fixed_slit_pipeline`. Generate finders with the same settings and exposure
+selection. Matching RATE attitudes are preferred; original CAL attitudes are
+used when RATEs are unavailable.
 
-To extract sources from all existing LEGGOS reductions without rerunning the
-reduction or background diagnostics:
+For example, the finder
+`Target_jw04125_obs022_visit001_2024-02-27_PRISM-CLEAR_p01_03101_NRS_IFU_coverage_FSzoom.png`
+labels its FS products as
+`FS/pointings/Target_jw04125_obs022_visit001_2024-02-27_PRISM-CLEAR_p01_03101/`.
+Finder JSON records `pointing_id` and `fs_directory`; combined S2D primary FITS
+headers record `FSPOINT` and `FSDIR`. Display-only finder prefixes do not change
+that directory ID. Dates use the first date of the target/visit/configuration time block.
+
+Rerunning with the same membership reuses these directories. If the input
+selection or grouping settings change, archive the affected pointing directories
+and `pointing_groups.json` before regrouping. Original `FS/L2b` CALs are retained.
+Older combined `FS/L3` products are retained but excluded from pointing processing
+and diagnostic discovery after a pointing plan exists. Rerunning extraction
+without Spec3 requires existing S2Ds in each pointing's `L3`, rather than using
+older combined S2Ds.
+
+Pointing products and background groups have different boundaries. Each target
+reduction and grating/filter gets one background per observing episode, across
+visits and sky placements. A gap strictly greater than two days starts a new
+episode; midnight alone does not. Two pointings offer eight independently
+selectable measurements (four slits each). Their selected spectra are pooled
+with equal weight per pointing/slit at each wavelength before smoothing.
+Dithers inside one pointing are combined first, so extra dithers do not create
+extra background votes. Coverage is the union of selected measurements; no
+edge extrapolation is added.
+
+The background fit and its selection live only in `backgrounds/FS/<group-id>/`.
+`FS/background_groups.json` explicitly maps exposures to groups, and each
+pointing has a `background_group.json` reference. IFU subtraction follows this
+mapping: one shared group permits direct cube subtraction; multiple groups
+are applied to the matching detector exposures before combination. Saved fit
+signatures reject changed selections, membership or S2Ds until refitted.
+
+To separate widely displaced fields within an episode, optionally create
+`FS/background_group_map.json` with pointing-ID -> label assignments, e.g.
+`{"<pointing-a>": "field-a", "<pointing-b>": "field-b"}`. Unlisted pointings use
+`shared`. Labels cannot merge different configurations or bridge a >2-day gap.
+Changing membership requires archiving `backgrounds/FS/` and
+`FS/background_groups.json` first, preserving `FS/L2b/` and `FS/pointings/`.
+Retain the reviewed slit choices when doing so. This applies to an intentional
+membership change, not a routine pool refresh.
+
+A RATE is a count-rate image; a CAL is a calibrated exposure; an S2D is a
+rectified two-dimensional slit spectrum; an S3D is a cube with two spatial
+coordinates and one wavelength coordinate. Inspect cleaning/artifact reports as
+well as the final products before using the data for science.
+
+## Rebuild the LEGGOS fixed-slit branch
+
+Use the LEGGOS FS launcher from your JWST Python environment:
 
 ```tcsh
-python -u -m nirspec_ninja.pipeline.leggos_extract_fs_sources
+python -u -m nirspec_ninja.pipeline.leggos_fs --output-root "$REDUCED_ROOT"
 ```
 
-The default root is `~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p`. To select an
-object or another reduction root:
+It discovers target/position directories from their existing `L2a/sci/*_rate.fits`
+without requiring IFU CALs. It reruns FS Spec2, builds the pointing-separated
+S2Ds, measures background spectra and diagnostics, identifies discrete sources,
+and extracts them. Detector1 and IFU processing are not run.
+Set `REDUCED_ROOT` to your reduction directory before these commands.
+Without an explicit root, the default reduction root is `leggos.dir_outputdata`; use `--output-root PATH`
+to select another root, `--targets NAME ...` for selected target directories,
+and `--cores N` to control FS Spec2 workers. `--pids PID ...` filters input
+PROGRAM headers. Run with `--dry-run` first to list inputs and stages.
+
+To remake downstream products using original FS CALs without repeating Spec2:
+
+```tcsh
+python -u -m nirspec_ninja.pipeline.leggos_fs --output-root "$REDUCED_ROOT" --reuse-calibrated
+```
+
+The launcher prints job counts and progress, rejects an empty input selection,
+and writes `leggos_fs_summary.json` in the reduction root. Failed targets are
+reported while other targets continue, and any failure makes the command exit
+unsuccessfully. In tcsh, capture both output streams with:
+
+```tcsh
+python -u -m nirspec_ninja.pipeline.leggos_fs --output-root "$REDUCED_ROOT" |& tee leggos_fs.log
+```
+
+After installing/updating package entry points, `nirspec-leggos-fs` is the
+equivalent console command. Background slit selection always uses
+`backgrounds/FS/<group-id>/FS_bkg_override.txt`. The obsolete central crowding
+table is not read. Source significance defaults to 4 sigma and can be changed
+with `--source-significance-threshold`.
+
+**Keep the reviewed selection files, CALs and S2Ds.** Normal processing uses the
+canonical `backgrounds/` layout and preserves existing group choices. Older
+directory layouts require the separate [one-time migration](../../../docs/BACKGROUND_LAYOUT_MIGRATION.md);
+routine preparation does not migrate directories or restore archived choices.
+
+To refit backgrounds from existing pointing S2Ds without repeating calibration,
+S2D creation or source extraction:
+
+```tcsh
+python -u -m nirspec_ninja.pipeline.leggos_fs \
+  --output-root "$REDUCED_ROOT" --backgrounds-only
+```
+
+For slit review and refitting, follow
+[steps 8–9 of the LEGGOS guide](../../../REDUCE_LEGGOS_NIRSPEC.md#8-review-the-fixed-slit-plots-and-select-sky-slits).
+
+## Extract LEGGOS fixed-slit sources
+
+Set `REDUCED_ROOT` to your reduction directory.
+
+To process all targets with existing `FS/L2b/*_cal.fits`, without repeating
+the reduction or background diagnostics:
+
+```tcsh
+python -u -m nirspec_ninja.pipeline.leggos_extract_fs_sources --root "$REDUCED_ROOT"
+```
+
+For one target/position:
 
 ```tcsh
 python -u -m nirspec_ninja.pipeline.leggos_extract_fs_sources \
-  --root /path/to/reduction-root --targets SGAS1110-IFU-POS1
+  --root "$REDUCED_ROOT" --targets SGAS1110-IFU-POS1
 ```
 
-Use `--dry-run` to list targets, or `--threshold 6` to override the default 4σ detection threshold
-(corrected significance must exceed the threshold). After installing the package,
-`nirspec-leggos-extract-fs-sources` is an equivalent command.
+Add `--dry-run` to preview the selected targets. With no `--root`, the command
+uses `~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p`. The default detection threshold
+is corrected significance strictly above 4σ; change it with, for example, `--threshold 6`.
 
-This stage reads original `FS/L2b/*_cal.fits`, groups exposures by visit, slit,
-detector, grating and filter, and excludes S200B1. It uses CAL artifact detection,
-separates across-slit positions, and skips generic Stage3 outlier rejection.
-It extracts the strongest supported continuum source per group; additional
-sources in one slit require explicit coordinates via the single-source runner.
-Source extraction retains its own smoothing settings, independent of gradient-report smoothing.
-When the PSF aperture cannot be supported, detected sources are retried with a
-fixed, possibly partial aperture. Fallbacks can use one background row or rows
-outside the aperture but inside the usual wing guard, with contamination warnings.
-If no sky rows remain, background is explicitly left unsubtracted. CSV headers,
-plots and terminal output flag these cases. Fallback fluxes are observed aperture
-fluxes with total-flux extrapolation disabled; statistical errors do not include
-background systematic uncertainty.
-Spectra and plots go directly into `<target>/FS/sources/<SLIT>_<GRATING>_<FILTER>/`,
-for example `S200A2_G235M_F170LP/`. Reruns update matching products, removing stale
-spectra/plots when a previously extracted group is now skipped. Visit and detector
-remain in filenames and metadata rather than directory names.
-A single `FS/sources/source_extraction_summary.json` includes detection
-details and specific skip reasons, which are also printed in the terminal.
-Intermediate rectified FITS and per-position JSON reports are discarded by default.
-Use `--keep-intermediates` with the source-only command,
-`--keep-source-intermediates` with the full-target launcher, or
-`keep_source_intermediates=True` in `leggos.run_pipeline` to retain them.
-Retained intermediates go under the slit/configuration's `_intermediates/` directory.
-Older timestamp directories are not migrated.
-Failures are recorded and produce a nonzero exit status; other groups and
-targets are still attempted by the source-only command.
+The stage groups original CAL exposures by visit, slit, detector, grating and
+filter, excludes S200B1, and separates across-slit positions. CAL artifact
+detection is enabled; generic Stage3 outlier rejection is skipped for these
+source products. It extracts the strongest supported continuum source per
+group. Additional sources within one slit require explicit source positions
+through the [single-source runner](../fixed_slit/README.md#cal-input-for-discrete-sources).
+
+Detected sources that cannot support the PSF-width aperture are retried with a
+fixed aperture, retaining usable pixels even when clipped. Broad sources may
+use a single clean sky row, or the farthest rows outside the aperture if the
+usual three-sigma wing guard leaves none. Such nearby rows can contain source
+light and oversubtract the spectrum. If no local sky rows remain, the spectrum
+is saved without background subtraction. These fallback spectra carry warnings
+in the CSV header, plot and terminal summary. Their flux is the observed usable
+aperture flux; total-flux extrapolation is disabled. Statistical errors include
+the measured background noise where available, but exclude background systematic
+uncertainty. Review these warnings before interpreting the spectrum.
+
+Outputs go into `<target-or-position>/FS/pointings/<id>/sources/<SLIT>_<GRATING>_<FILTER>/`,
+for example `FS/pointings/<id>/sources/S200A2_G235M_F170LP/`, with spectra and plots directly
+inside that directory. There are no timestamp or random suffix directories.
+Visit and detector remain in filenames and metadata, preserving distinct spectra
+when more than one visit/detector shares a slit/configuration. Reruns update matching
+products and remove a group's old spectrum/plot if it is now skipped.
+Each pointing has a `sources/source_extraction_summary.json` recording detection and skip details.
+The standalone source command also writes an aggregate `FS/sources/source_extraction_summary.json`. Intermediate
+rectified FITS and per-position JSON reports are discarded by default. Add
+`--keep-intermediates` to the source-only command to retain them for debugging;
+the full-target launcher uses `--keep-source-intermediates`, and Python calls
+use `keep_source_intermediates=True`. Retained intermediates go under
+`<SLIT>_<GRATING>_<FILTER>/_intermediates/`. Older timestamp directories are not migrated.
+The launcher prints specific skip reasons. Inspect the summary for skipped or failed
+groups. The source-only command continues through other groups and targets,
+and returns a nonzero exit status if any failed. The later IFU background-cube
+launcher does not rerun source extraction.
 
 ## Review fixed-slit background diagnostics
 
-LEGGOS retains pointing-specific S2Ds and source products under
-`FS/pointings/<id>/L3`, `extracted_bkg/`, and `sources/`. Background fitting has
-separate groups under `backgrounds/FS/<group-id>/`: pointings in the same target
-reduction/configuration and observing episode contribute independent slit
-measurements to one fit. A gap >2 days starts a new episode, not UTC midnight.
+Use [steps 8–9 of the LEGGOS guide](../../../REDUCE_LEGGOS_NIRSPEC.md#8-review-the-fixed-slit-plots-and-select-sky-slits)
+for the slit-selection values, diagnostic plots and refitting procedure.
 
 ### Shared background choices and migration
 
-Do not delete `FS/`. Migrate existing selections and refit from existing S2Ds:
-
-```tcsh
-python -u -m nirspec_ninja.pipeline.leggos_fs --backgrounds-only |& tee leggos_fs_backgrounds.log
-```
-
-On first migration a pointing-local `diagnostics/FS_bkg_override.txt` takes
-precedence over the shared `FS/diagnostics/FS_bkg_override.txt`. These old tables
-are preserved as `.migrated` backups. Thereafter the sole editable selection is
-`backgrounds/FS/<group-id>/FS_bkg_override.txt`. Existing group tables are never
-overwritten. A row per pointing and four slit columns select independent
-measurements; two pointings offer eight candidates:
-
-```text
-pointing_id S200A2 S400A1 S1600A1 S200A1
-<pointing-a-id> 1 0 0 1
-<pointing-b-id> 0 1 -1 0
-```
-
-`1` excludes the fitted source out to ±3 Gaussian sigma plus two whole rows on each side, `0` excludes the
-measurement, and `-1` uses the whole otherwise-valid slit. Slit medians are
-combined with equal weight per pointing/slit over their union of wavelength
-coverage, then smoothed. Extra dithers do not add votes. Edge extrapolation
-is not added. Plots show four panels per pointing, followed by shared spatial
-and spectral comparisons, in the group's `diagnostics/` directory.
-
-After edits, regenerate the fit:
-
-```tcsh
-python -u -m nirspec_ninja.diagnostics.rerun_leggos_gradients
-```
+The editable choices are `backgrounds/FS/<group-id>/FS_bkg_override.txt`.
+For older layouts, follow the separate
+[one-time migration guide](../../../docs/BACKGROUND_LAYOUT_MIGRATION.md).
+Routine processing preserves canonical choices and does not migrate old tables.
 
 ### Background smoothing options
 
@@ -211,6 +318,32 @@ background membership, preserving the original CALs and pointing/source products
 
 ## Build LEGGOS background-subtracted cubes
 
+Using spline fitting in adaptive trace for all pixels, based on testing in Cosmic Eye.
+This applies to science target cubes. Dedicated background cubes instead use
+linear interpolation for every pixel, retaining the same spatial oversampling.
+Their adaptive trace `fit_threshold` and `slope_limit` are set to infinity,
+with `psf_optimal=False`, so no spline is fitted or applied. This also applies
+to their epoch measurement cubes, including the dedicated SPT OFFSET pointings.
+LEGGOS sets `fit_threshold=0.0` and `slope_limit=0.0`: these remove the
+brightness cut for fitting and the spatial-gradient cut for applying the spline.
+Pixels still require a valid spline fit and usable input data. The choice needs
+continued checking on other targets, especially faint diffuse emission.
+
+To rebuild all science `NOBG` and `BGSUB` cubes from existing CAL files with
+these defaults, including combined pointings, run:
+
+```tcsh
+python -u -m nirspec_ninja.pipeline.background_subtract_IFUcubes \
+  --output-root ~/SCIENCE/JWST_Data/LEGGOS/Reduced_v3.0p --rebuild-nobg
+```
+
+This uses saved, reviewed background selections. To also remake dedicated sky
+and epoch measurement cubes and refresh their background measurements first, run
+`python -u -m nirspec_ninja.pipeline.epoch_cubes` and then
+`python -u -m nirspec_ninja.pipeline.background_diagnostics` with the same
+`--output-root`, before the subtraction command above. Selection validation may
+require review when the background inputs change; preserve edited selections.
+
 The launcher builds separate pointing cubes and automatically adds combined
 cubes wherever two or more reduced pointing directories share a canonical
 target and a grating/filter configuration. It discovers every configuration
@@ -236,9 +369,31 @@ background assignments are subtracted from CALs before combination. The union
 of all selected exposures is resampled onto an automatic sky-aligned footprint,
 including SUNBURST pointings without its legacy P1/P2P3 split. Existing target
 astrometric corrections are retained. Outputs live in
-`<target>/L3/combined/<GRATING>-<FILTER>/`, with both NOBG and BGSUB cubes and
-an `inputs.json` provenance record. Use `--cube-resolutions 0.1 0.05` for both
+`<target>/L3/`, with both NOBG and BGSUB cubes and
+a `combined_<GRATING>-<FILTER>_inputs.json` provenance record. Use `--cube-resolutions 0.1 0.05` for both
 pixel scales and `--rebuild-nobg` when changing the selected inputs or settings.
+
+Individual and combined cubes both live directly in their owner's `L3/`.
+Combined filenames retain `COMBINED` and the grating/filter. Their offsets use
+`combined_<GRATING>-<FILTER>_offsets.asdf`; background reports remain separate in
+`background_<GRATING>-<FILTER>/` to avoid collisions between configurations.
+Readers also accept the older `L3/combined/<GRATING>-<FILTER>/` layout.
+
+To relocate existing combined products, run the migration script from this
+repository with a reduction root (or one target directory):
+
+```tcsh
+python scripts/flatten_combined_l3.py /path/to/reductions
+python scripts/flatten_combined_l3.py /path/to/reductions --apply
+```
+
+The first command previews all moves. The script refuses destination collisions,
+preserves FITS and ASDF contents, and updates JSON path references under the
+supplied root. Use the full reduction root to include references saved in sibling
+directories. References in external files or notebooks are outside its scope.
+Existing epoch catalogs receive configuration-specific filenames; the code reads
+them alongside newly generated catalogs. Unrecognized filename collisions require
+review rather than overwriting either product.
 
 The cube-only driver and its LEGGOS dependencies are maintained in this package;
 the old `JWST_pipeline` directory is not required. In your JWST environment:
@@ -255,6 +410,14 @@ python -u -m nirspec_ninja.pipeline.background_subtract_IFUcubes \
   --targets SGAS1110-IFU-POS1 --output-root /path/to/reductions
 ```
 
+For one target/position or different spatial pixel scales:
+
+```tcsh
+python -u -m nirspec_ninja.pipeline.background_subtract_IFUcubes \
+  --output-root "$REDUCED_ROOT" \
+  --targets SGAS1110-IFU-POS1 --cube-resolutions 0.1 0.05
+```
+
 This skips Detector1, Spec2, cleaning, fixed-slit reductions, extraction, and
 gradient diagnostics. It reuses existing `NOBG` cubes and creates additional
 `BGSUB` cubes under each object's `L3/`. `BGSOURCE` in the primary header
@@ -266,8 +429,11 @@ input/settings fingerprint. Matching product names identify reusable cubes.
 Before processing, FITS headers produce `background_epochs.csv` at the reduction
 root. Epochs split at observing gaps greater than two days, independently per
 grating/filter; midnight does not split an epoch. The shared selector creates
-one aligned, editable `background_selection.csv` at the reduction root, with a
-`target` column. Existing choices are preserved when new targets are appended.
+one editable `background_selection.csv` at the reduction root, with two spaces
+between columns and a `target` column. Edit `method` to select standard saved
+backgrounds automatically. Only `USER_SUPPLIED` requires a path in the optional
+final `user_background` column. Existing choices are preserved when new targets
+are appended.
 Every selected sky must belong to the science epoch. Unknown times, mixed-epoch
 backgrounds, and missing expected dedicated spectra stop processing.
 See [selection, overrides, and cube provenance](../../../docs/BACKGROUND_SELECTION.md).
@@ -278,8 +444,9 @@ saved cube wavelength grid and subtracted spatially. No second Spec3 call is
 needed when NOBG exists. WCS, errors and variances are retained; uncovered
 wavelengths are flagged or withheld according to `--gap-policy`.
 
-For multiple groups, each exposure receives its explicitly assigned group's
-background before Spec3 combines the corrected CALs. This works even when the
+For multiple epochs or assignments, subtraction uses temporary copies of the
+matching CAL exposures before Spec3 combines them into BGSUB. Each exposure
+receives its explicitly assigned background; original CALs are retained. This works even when the
 legacy epoch label is the same for two intentionally separate groups. Existing
 NOBG cubes provide the reference grid and are retained. The SGAS1110 observations
 on 2024-02-27 and 2024-05-07 remain separate because of the time gap.
@@ -350,6 +517,21 @@ using the custom mask. See [noise report columns](../diagnostics/README.md).
 Conflicting cleaning settings or skipped ramp fitting cause failures reported
 through crash files and worker return values. Restart the notebook kernel
 after updating the package so new workers use the updated code.
+
+## LEGGOS settings for Python callers
+
+The command-line workflow takes `--input-root` and `--output-root` explicitly.
+For direct calls to `leggos.run_pipeline`, `dir_inputdata` near the top of
+[leggos.py](leggos.py) is the fallback raw PID directory. Use full path strings,
+rather than a literal `~`, in these module settings.
+
+`dir_bkgfiles` serves the older supplied/expected-background subtraction path.
+The reviewed fixed-slit workflow uses saved diagnostic CSVs and does not read
+that directory. For custom backgrounds in the selection table, follow the
+[USER_SUPPLIED requirements](../../../docs/BACKGROUND_SELECTION.md#select-and-review-backgrounds).
+
+Discrete-source extraction defaults to `runfs_sources=True`; pass
+`runfs_sources=False` to `leggos.run_pipeline` to skip it.
 
 ## Use the helpers in your own workflow
 

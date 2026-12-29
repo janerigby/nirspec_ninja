@@ -18,7 +18,7 @@ from nirspec_ninja.subtract_background.fs_background import SlitPixels, spatial_
 
 def measure_extraction_diagnostics(infile, thisslit, intype, median_2D,
                                    median_wave_1D, sci_extension, clip_nan=5,
-                                   detect_traces=True):
+                                   detect_traces=True, exclude_edges=True, trace_median_2D=None):
     """Measure CSV diagnostics independently of the 1D extraction calculation."""
     use_error = False
     if intype == 'S2D':
@@ -41,12 +41,18 @@ def measure_extraction_diagnostics(infile, thisslit, intype, median_2D,
     slit = SlitPixels(thisslit, data, wave, error, dq)
     trace = diagnostic_trace(slit, clip_nan=diagnostic_clip, use_error=use_error) if detect_traces else dict(
         status='skipped', reason='trace detection disabled', detected=False)
+    flatness_trace = trace
+    if detect_traces and not exclude_edges:
+        trace_slit = slit if intype == 'S2D' else SlitPixels(
+            thisslit, trace_median_2D, wave, error, dq)
+        trace = diagnostic_trace(trace_slit, clip_nan=diagnostic_clip,
+                                 use_error=use_error, exclude_edges=False)
     flatness = dict(status='unavailable', reason='No usable spatial profile')
     try:
         x, _, values, _ = profile(slit, clip_nan=diagnostic_clip)
         _, excluded = spatial_pixel_mask(slit, clip_nan=diagnostic_clip)
         rows = np.flatnonzero(~excluded)
-        mask = trace_row_mask(trace, data.shape[0])
+        mask = trace_row_mask(flatness_trace, data.shape[0])
         values[mask[rows[0]:rows[-1] + 1]] = np.nan
         flatness = spatial_flatness(x, values)
         flatness['trace_masked'] = bool(mask.any())
@@ -100,7 +106,7 @@ def _nirspecfs_nan_mask_rows(sci_image, clip_nan):
     return mostly_nan_rows, neighbor_masked_rows, excluded_row_mask
 
 def median_combine_level3_nirspecFS2(infile, thisslit, outdir, sci_to_wave_off='Default', \
-                write2D=False, clip_nan=5, debug=False, detect_traces=True):
+                write2D=False, clip_nan=5, debug=False, detect_traces=True, exclude_edges=True):
     """  Makes a spatial (and exposure level, if CAL file) median combine of a level 3 JWST
     input spectral file.  Should handle L3 CAL or S2D files.  For making background measurements.
     v2.0.1 of JWST pipeline now makes a level 3 calfile that has an extension for every exposure.
@@ -127,6 +133,8 @@ def median_combine_level3_nirspecFS2(infile, thisslit, outdir, sci_to_wave_off='
     if len(sci_extensions[thisslit]) == 0:
         raise Exception('ERROR: no SCI extensions for this slit', thisslit, infile)
 
+    trace_images = []
+    trace_waves = []
     sci_images = []
     wave_images = []
     for sci_extension in sci_extensions[thisslit]:
@@ -136,6 +144,18 @@ def median_combine_level3_nirspecFS2(infile, thisslit, outdir, sci_to_wave_off='
             wave_image = np.array(
                 sfile[sci_extension + sci_to_wave_off].data,
                 dtype=float, copy=True)
+
+            if intype == 'CAL' and detect_traces and not exclude_edges:
+                version = sfile[sci_extension].header.get('EXTVER', 1)
+                raw = sci_image.copy()
+                valid = np.isfinite(raw) & np.isfinite(wave_image)
+                if ('ERR', version) in sfile:
+                    err = sfile['ERR', version].data
+                    valid &= np.isfinite(err) & (err > 0)
+                if ('DQ', version) in sfile:
+                    valid &= (sfile['DQ', version].data & 1) == 0
+                trace_images.append(np.where(valid, raw, np.nan))
+                trace_waves.append(wave_image.copy())
 
         mostly_nan_rows, neighbor_masked_rows, excluded_row_mask = \
             _nirspecfs_nan_mask_rows(sci_image, clip_nan)
@@ -292,6 +312,20 @@ def median_combine_level3_nirspecFS2(infile, thisslit, outdir, sci_to_wave_off='
             axis=(0, 1),
         )
 
+    trace_median_2D = None
+    if trace_images:
+        # Use untrimmed CAL pixels only for source-presence screening.
+        trace_cube = np.full_like(resampled_science_cube, np.nan)
+        for index, (science, wavelength) in enumerate(zip(trace_images, trace_waves)):
+            offset = (maximum_spatial_rows - science.shape[0]) // 2
+            for row in range(science.shape[0]):
+                if np.any(np.isfinite(science[row])) and np.any(np.isfinite(wavelength[row])):
+                    trace_cube[index, offset + row] = rebin_spec_new(
+                        wavelength[row], science[row], median_wave_1D)
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', RuntimeWarning)
+            trace_median_2D = np.nanmedian(trace_cube, axis=0)
+
     df = pandas.DataFrame({
         'wave': median_wave_1D, 'fnu': median_sci_1D,
         'stddev': std_1D, 'mad': mad})
@@ -303,7 +337,8 @@ def median_combine_level3_nirspecFS2(infile, thisslit, outdir, sci_to_wave_off='
     try:
         trace, flatness = measure_extraction_diagnostics(
             infile, thisslit, intype, median_2D, median_wave_1D,
-            sci_extensions[thisslit][0], clip_nan=clip_nan, detect_traces=detect_traces)
+            sci_extensions[thisslit][0], clip_nan=clip_nan, detect_traces=detect_traces,
+            exclude_edges=exclude_edges, trace_median_2D=trace_median_2D)
     except Exception as error:
         reason = f'{type(error).__name__}: {error}'
         trace = dict(status='failed', reason=reason, detected=False)
@@ -338,7 +373,7 @@ def median_combine_level3_nirspecFS2(infile, thisslit, outdir, sci_to_wave_off='
               f"{trace['reason']} | CSV written; trace_sig2 unavailable", flush=True)
     return df
 
-def wrap_median_combine_level3_nirspecFS(indir, outdir, clip_nan=5, return_report=False, detect_traces=True):
+def wrap_median_combine_level3_nirspecFS(indir, outdir, clip_nan=5, return_report=False, detect_traces=True, exclude_edges=True):
     """Return spectra, or compact per-file reports while continuing after errors.
 
     The default preserves the historical dictionary of DataFrames and raises
@@ -356,7 +391,7 @@ def wrap_median_combine_level3_nirspecFS(indir, outdir, clip_nan=5, return_repor
                 if thisslit == 'S200B1':
                     continue  # ignore this uncalibrated slit
                 frame = median_combine_level3_nirspecFS2(
-                    infile, thisslit, outdir, clip_nan=clip_nan, detect_traces=detect_traces)
+                    infile, thisslit, outdir, clip_nan=clip_nan, detect_traces=detect_traces, exclude_edges=exclude_edges)
                 if return_report:
                     reports.append(frame.attrs['extraction_report'])
                 else:

@@ -8,7 +8,7 @@ from astropy.io import fits
 from astropy.time import Time
 
 
-def plan_epochs(files, assignments=None):
+def plan_epochs(files, assignments=None, *, headers=None):
     """Group observing sequences by gaps greater than two days per configuration.
 
     Legacy date assignments may label episodes but cannot join separate episodes
@@ -18,7 +18,7 @@ def plan_epochs(files, assignments=None):
     sequences = defaultdict(list)
     for filename in files:
         path = str(Path(filename).resolve())
-        h = fits.getheader(path)
+        h = headers[path] if headers is not None else fits.getheader(path)
         try:
             key = '/'.join(str(h[k]).zfill(n) for k, n in
                            (('PROGRAM', 5), ('OBSERVTN', 3), ('VISIT', 3)))
